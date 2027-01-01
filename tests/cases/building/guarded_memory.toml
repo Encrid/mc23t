@@ -6,5 +6,6 @@
 name = "a write past the end of an array ends the program"
 run = ["{python}", "tests/projects/rule.py", "building/guarded_memory", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
+cost = [98, 43]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "building/guarded_memory", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

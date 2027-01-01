@@ -6,5 +6,6 @@
 name = "a commit with a wrong message and a push with a fault do not leave the machine"
 run = ["{python}", "tests/projects/rule.py", "setup/refused_commits", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
+cost = [12, 96]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "setup/refused_commits", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

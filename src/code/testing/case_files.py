@@ -14,6 +14,9 @@ faulted        A list of faults is 1 case for each fault. Else 1 fault that
 reads_checked  No program of another target can start here. So a case that
                reads the files of each target starts a tool, and no output.
 read_cases     Reads each fault, also when the run needs only the first one.
+               Each case gets its place in the file, so a share can name it.
+costs_checked  A project with no shares states no cost. If 1 case states one, a
+               case without it would go to a share by a guess.
 """
 from pathlib import Path
 
@@ -202,11 +205,21 @@ def first_fault(case, faults):
     return dict(case, false=faults[0]['false']) if isinstance(case.get('false'), list) else case
 
 
+def costs_checked(tables):
+    every = [(path, case) for path, table in tables for case in table.get('case', [])]
+    for path, case in every if any('cost' in case for _, case in every) else ():
+        if len(case.get('cost', ())) != 2:
+            die('%s: the case %s states no cost of 2 numbers: the seconds of its good form, and of its false variants'
+                % (path, case['name']))
+
+
 def read_cases(config, values, folder, broken=False):
     root, found, calls = Path(values['root']), [], failing_calls.failing_calls(config, values)
     systems = {*config['targets'], *(target.get('system') for target in config['targets'].values())}
-    for path, table in case_tables(root, config):
-        cases = table.get('case', [])
+    tables = case_tables(root, config)
+    costs_checked(tables)
+    for path, table in tables:
+        cases = [dict(case, at=at) for at, case in enumerate(table.get('case', []))]
         every = [each_fault(case, path) for case in cases]
         for case in (case for faults in every for case in faults):
             case_checked(case, path, config)

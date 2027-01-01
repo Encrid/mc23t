@@ -19,9 +19,10 @@ share_faults  The runs of 1 target divide its cases, and each target has a
               and all jobs are still green. Only the rows make jobs, since
               another key of the matrix can take a row away.
 step_faults   A step that its `if` skips is good for GitHub. The check runs in
-              the last share alone, since it has the fewest groups. The good
-              form of the tests runs in each one. The planted faults run only
-              before main.
+              the last share alone. The good form of the tests and the planted
+              faults run in each one. A push to main has no base, so it only
+              fills the caches. A pull request reads those of its base, and
+              never those of another pull request.
 last_faults   A ruleset asks for the last job alone, so the matrix can change
               with no change of the ruleset. That job waits for each other
               one, and only `success` is good. GitHub takes a skipped job as
@@ -69,8 +70,8 @@ READ = re.compile(r'\.github/(?:[^/]+/)*[^/]+\.ya?ml')
 TOOLCHAIN = '.github/workflows/toolchain.yml'
 LAST = {TOOLCHAIN: 'toolchain', '.github/workflows/ci.yml': 'check'}
 RESULT, TESTS = re.compile(r'\$\{\{ needs\.([\w-]+)\.result \}\}'), 'python project.py test --toolchain'
-STEPS = {'python project.py check': 'matrix.share == matrix.of', TESTS + ' --share': '',
-         TESTS + ' --break': "github.base_ref == 'main'"}
+STEPS = {'python project.py check': 'github.base_ref && matrix.share == matrix.of',
+         TESTS + ' --share': 'github.base_ref', TESTS + ' --break': 'github.base_ref'}
 SHARE = '--share ${{ matrix.share }}/${{ matrix.of }}'
 STEP = re.compile(r'(?m)^ +- (?=\w+: )|^  (?=[\w-]+:)')
 ROW = re.compile(r'^( *)- target: (\S+)[ \t]*\n((?:\1 .*\n|[ \t]*\n)*)', re.M)

@@ -6,6 +6,7 @@
 name = "a case is green exactly if its program ran to its end and each claim is true"
 run = ["{python}", "tests/projects/rule.py", "testing/judged_cases", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
+cost = [30, 186]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]

@@ -62,7 +62,7 @@ These options are for `test`:
 | --- | --- |
 | `--group <group>` | Runs 1 group of cases. |
 | `-k <text>` | Runs the cases with this text in their name. |
-| `--share <n>/<m>` | Runs share `n` of `m`, so `m` machines can test a project together. Each group is in exactly 1 share, with its false variants. The run stops without LLVM if a case of the share needs it and this machine has sanitizers. `fetch` with the same share gets it. |
+| `--share <n>/<m>` | Runs share `n` of `m`, so `m` machines can test a project together. Each case is in exactly 1 share, with its false variants. The `cost` of the cases divides them: `docs/cases.md`. The run stops without LLVM if a case of the share needs it and this machine has sanitizers. `fetch` with the same share gets it. |
 | `--break` | Runs the false variants. Each one must fail. If the true variant did not pass with the same files, it runs first and must pass. |
 | `--masks <n>` | Mixes the false rows of a table in more ways. |
 | `--branches` | Fails if a branch of the code did not run, or if a case is not as written. It gives no report if the time limit ended a case. |
@@ -209,10 +209,12 @@ my_toolchain holds the workflows. The files of a project only say when each one 
 | `ci.yml` | A pull request | Each gate on each target of the project, 1 job for each. |
 | `pull_request.yml` | A pull request | The title and the text. |
 | `cla.yml` | A pull request, and a comment on it | The signature of the author. |
-| `warm.yml` | A push to `dev` or `main` | A build that fills the caches for the next pull request. |
+| `warm.yml` | A push to a branch of the project | A build that fills the caches for the next pull request. |
 | `release.yml` | A tag | The zips, their digests and their provenance. |
 
 The rules of a branch ask for the check `ci / check (<branch>)`. If a pull request gets a different base, close it and open it again.
+
+A `[package]`, in the project or in a part of it, says that the project has releases. The guidelines tell which branches it then has: `pull_request.md`. The only branch of a project gets each gate.
 
 ### The full gate
 
@@ -228,9 +230,11 @@ The rules of a branch ask for the check `ci / check (<branch>)`. If a pull reque
 
 It runs the groups of the changed files only, and stops at a file of the code that has no group.
 
-my_toolchain runs its own tests too: `python project.py test --toolchain`, and into `main` also `python project.py test --toolchain --break --masks all`. On Linux these tests need bubblewrap (`bwrap`). It lets a planted fault write only into the folder of its test.
+my_toolchain runs its own tests too: `python project.py test --toolchain`, then `python project.py test --toolchain --break --masks all`. On Linux these tests need bubblewrap (`bwrap`). It lets a planted fault write only into the folder of its test.
 
-In CI, `toolchain.yml` runs them in shares, 1 job for each target and share. Each row of the matrix is 1 job, and no other place states the shares. Each target has its own number of them. The last share of a target also runs `check`, since it has the fewest groups. The last job, `toolchain`, is good only if each other job ended with success. A ruleset asks for this job, so a change of the matrix needs no change of the ruleset.
+In CI, `toolchain.yml` runs them in shares, 1 job for each target and share. Each row of the matrix is 1 job, and no other place states the shares. Each target has its own number of them. The last share of a target also runs `check`. The last job, `toolchain`, is good only if each other job ended with success. A ruleset asks for this job, so a change of the matrix needs no change of the ruleset.
+
+A push to `main` only fills the caches, and runs no test. GitHub gives a pull request the caches of its base, and not those of another pull request.
 
 A machine cannot run the tests of another target. It can build them: `fetch --target <target>`, then `test --build --branches --leaks --target <target>`.
 

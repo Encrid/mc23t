@@ -3,131 +3,227 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """shared_runs: the shares of a run have each case together exactly 1 time.
 
-The rule draws groups of cases with a drawn number of faults. It runs them all in
-1 run and then in shares, and compares the lines of the results. It does the same
-with the false variants.
+The rule draws groups of cases with a drawn cost. It runs them all in 1 run and
+then in shares, and compares the lines of the results. It does the same with the
+false variants.
 
-TIME    The lines that no 2 runs have in the same way.
-LONG    The groups with the most faults, 1 for each share. They must not meet in
-        1 share. By their names alone, 2 of them would.
-theirs  1 group is only for the other system. It has a place in a share too, since
+TIME    The lines that no 2 runs have in the same way: the times, and the sums of
+        a group, whose cases can be in 2 shares.
+EVEN    The share with the most work gets its last case when it has the least. So
+        it is never more than that case ahead of any other share.
+theirs  1 case is only for the other system. It has a place in a share too, since
         each machine makes the same list.
+FAR     The cases do nothing, so each takes about the same time. The cost of 1
+        group says much more. TELLS then gives drawn times to the same function,
+        for a slow and a fast machine.
+NONE    1 case for the other system has the highest cost, so share 1 has no
+        other one.
 WRONG   Words that name no share.
 BESIDE  Words that no share takes. A measure of 1 share would name each branch of
         the others as not run.
 OWN     The matrix of the tools themselves. For each target, its rows must have
-        each group of their own cases 1 time.
+        each of their own cases 1 time, and each cost is there.
 """
 import re
 import sys
+import tomllib
 
 from projects.claims import claim, need_refusal
-from projects.small_projects import HERE, draw_project
+from projects.small_projects import HERE, draw_project, files_of
 from projects.toml_text import toml_text
 
-EACH, WHOLE = 'each case runs in exactly 1 share', 'a group has its false variants in its own share'
-LONG, REFUSED = 'the groups with the most faults are in different shares', 'a word that names no share is refused'
-OWN, SAME = 'the matrix of the tools has each group 1 time', 'a run in shares has the results of the whole run'
+EACH, WHOLE = 'each case runs in exactly 1 share', 'a case has its false variants in its own share'
+EVEN, REFUSED = 'no share gets a case while another one has less work', 'a word that names no share is refused'
+OWN, SAME = 'the matrix of the tools has each case 1 time', 'a run in shares has the results of the whole run'
 BOTH = 'a share takes no word that chooses cases or measures them'
-CLAIMS = EACH, WHOLE, LONG, REFUSED, OWN, SAME, BOTH
+STATED, FAR = 'a case with no cost is refused', 'a cost that is far from the time is told, and the run is good'
+NONE = 'a share with no case for this machine tests nothing, and says so'
+CLAIMS = EACH, WHOLE, EVEN, REFUSED, OWN, SAME, BOTH, STATED, FAR, NONE
 CASES, SHARES = 'testing/cases.py', 'core/shares.py'
+RUNS = 'testing/test.py'
+CHOSEN = "[case for case in cases if (group, case['at']) in args.shared]"
 FAULTS = {
-    '2 shares begin with the same group': (SHARES, '[at - 1::count]', '[max(at - 2, 0)::count]', EACH),
-    'the false variants divide other groups': (
-        'testing/test.py', 'groups_shared(config, values, args.share)',
-        "groups_shared(config, values, '%d/%s' % (int(args.share[0]) % int(args.share[2:]) + 1, args.share[2:])\n"
-        '                                  if args.broken else args.share)', WHOLE),
-    'the order takes no notice of the faults': (SHARES, '(-faults_in(every[group]), group)', 'group', LONG),
-    'a share past the last one runs all groups': (
-        SHARES, 'if at <= count else []', 'if at <= count else things', REFUSED),
+    '2 shares have the same cases': (SHARES, '(least == mine - 1)', '(least == max(mine - 2, 0))', EACH),
+    'a share leaves 1 case out': (CASES, 'for case in here} & mine', 'for case in here} & {*sorted(mine)[1:]}', EACH),
+    'the false variants divide other cases': (
+        RUNS, 'cases_shared(config, values, args.share, args.broken)',
+        "cases_shared(config, values, '%d/%s' % (int(args.share[0]) % int(args.share[2:]) + 1, args.share[2:])\n"
+        '                               if args.broken else args.share, args.broken)', WHOLE),
+    'the case with the lowest cost comes first': (SHARES, "(-sum(one[2]['cost']), ", "(sum(one[2]['cost']), ", EVEN),
+    'the work of a share is only the good form': (
+        SHARES, "work[least] += sum(case['cost'])", "work[least] += case['cost'][0]", EVEN),
+    'a share past the last one runs all cases': (
+        SHARES, 'return found or die(', 'return found or every or die(', REFUSED),
     'a share can measure the branches': (
-        'testing/test.py', 'or args.k or args.branches or args.leaks)', 'or args.k or args.leaks)', BOTH),
+        RUNS, 'or args.k or args.branches or args.leaks)', 'or args.k or args.leaks)', BOTH),
     'the matrix has a share 2 times': (
-        '../../.github/workflows/toolchain.yml', 'share: 4\n            of: 4\n', 'share: 3\n            of: 4\n', OWN),
-    'a share leaves its last case out': (
-        CASES, 'groups = [(group, cases) for group, cases in groups if group in args.group]',
-        'groups = [(group, cases[:-1] or cases) for group, cases in groups if group in args.group]', SAME)}
-WRONG = '0/2', '3/2', '1/0', '2', 'one', '1/2/3', '-1/2'
+        '../../.github/workflows/toolchain.yml', 'share: 5\n            of: 5\n', 'share: 4\n            of: 5\n', OWN),
+    'a share runs 1 fault of each case': (
+        CASES, CHOSEN, "[*{case['at']: case for case in cases if (group, case['at']) in args.shared}.values()]", SAME),
+    'a case with no cost is one of a project with no costs': (
+        'testing/case_files.py', "case.get('cost', ())) != 2:", "case.get('cost', (1, 1))) != 2:", STATED),
+    'a share guesses a cost': (
+        SHARES, "        if 'cost' not in case:\n", "        case.setdefault('cost', [1, 1])\n        if False:\n",
+        STATED),
+    'a share with no case runs all of them': (RUNS, '        if not args.group:\n', '        if False:\n', NONE),
+    'no run tells of a cost': (RUNS, 'costs=bool(args.shared)', 'costs=False', FAR),
+    'the speed of the machine counts as a fault of the cost': (
+        SHARES, 'statistics.median(speeds.values()) if speeds else 0', '1', FAR),
+    'a group that is too fast is not far off': (SHARES, 'if group in speeds and not middle / 2 <= speeds[group] <=',
+                                                'if group in speeds and not speeds[group] <=', FAR)}
+WRONG = '0/2', '3/2', '1/0', '2', 'one', '1/2/3', '-1/2', '400/900'
 BESIDE = ('--branches',), ('--leaks',), ('--part', 'core'), ('-k', 'a')
 LISTS = '''import sys
 sys.path.insert(0, sys.argv[1])
 from pathlib import Path
 from core.settings import config_of
-from core.shares import shared_groups
-root = Path(sys.argv[2])
-config = config_of(root, True)
-for target, share in zip(sys.argv[3::2], sys.argv[4::2]):
-    print(target, *shared_groups(root, config, share))
+from core.shares import cases_of_share
+root, whole = Path(sys.argv[2]), sys.argv[3] == 'whole'
+config = config_of(root, whole)
+for target, share in zip(sys.argv[4::2], sys.argv[5::2]):
+    for group, at, case in cases_of_share(root, config, share):
+        print(target, share, group, at, *case['cost'])
 '''
+TELLS = '''import sys
+sys.path.insert(0, sys.argv[1])
+from core.shares import costs_told
+costs_told([(name, int(cost), float(spent)) for name, cost, spent in zip(*[iter(sys.argv[2:])] * 3)])
+'''
+MAIN, SAYS = 'main', 'the time is far from the stated cost: '
 ROW = re.compile(r'(?m)^ +- target: (\S+)\n +share: (\d+)\n +of: (\d+)$')
-TIME = re.compile(r'(?m)^(?:the build took|.*: its cases took) .*\n')
+TIME = re.compile(r'(?m)^(?:the build took|.*: its cases took|\S+: \d+ (?:cases|claims made false):) .*\n')
 
 
 def drawn_group(draw, count):
     cases = []
-    for _ in range(2 if count > 2 else 1 + draw.below(2)):
-        name, word = draw.word(), draw.word()
-        cases.append({'name': name, 'run': ['{python}', '-c', "print('%s')" % word], 'claims': {'line': [word]},
-                      'process': 'command', 'false': [
+    for _ in range(count):
+        word = draw.word()
+        cases.append({'name': draw.word(), 'run': ['{python}', '-c', "print('%s')" % word], 'claims': {'line': [word]},
+                      'process': 'command', 'cost': draw.order([10 + draw.below(9), 100 + draw.below(90)]), 'false': [
                           {'name': 'f%d' % at, 'run': ['{python}', '-c', "print('%d')" % at], 'breaks': 'line'}
-                          for at in range(count)]})
+                          for at in range(2 + draw.below(2))]})
     return cases
 
 
-def groups_in(said, groups):
-    return {line.partition(': ')[0] for line in said.lines() if line.partition(': ')[0] in groups}
+def cases_in(said, names):
+    found = {re.split(r', |: ', line)[0] for line in said.lines()}
+    return found & {*names}
 
 
-def own_groups(world):
-    flow = (world.tools.home / '.github' / 'workflows' / 'toolchain.yml').read_text(encoding='utf-8')
-    words = [word for target, share, of in ROW.findall(flow) for word in (target, '%s/%s' % (share, of))]
-    done = world.tools.stand(LISTS, world.tools.home / 'src' / 'code', HERE, *words)
-    wanted = sorted(path.relative_to(HERE / 'tests' / 'cases').with_suffix('').as_posix()
-                    for path in (HERE / 'tests' / 'cases').glob('*/*.toml'))
+def listed(world, root, whole, words):
+    done = world.tools.stand(LISTS, world.tools.home / 'src' / 'code', root, whole, *words)
     found = {}
     for line in done.stdout.splitlines():
-        target, *names = line.split()
-        found.setdefault(target, []).extend(names)
-    wrong = {target: sorted({*wanted} ^ {*names}) or 'a group 2 times' for target, names in found.items()
-             if sorted(names) != wanted}
-    claim(len(found) == 4 and not wrong, '%s: %s of %d groups, for %s: %s' % (
-        OWN, wrong, len(wanted), sorted(found), done.stderr[-2000:]))
+        target, share, group, at, good, false = line.split()
+        found.setdefault(target, {}).setdefault(share, []).append(((group, int(at)), int(good) + int(false)))
+    return found, done.stderr[-2000:]
+
+
+def own_cases(world):
+    flow = (world.tools.home / '.github' / 'workflows' / 'toolchain.yml').read_text(encoding='utf-8')
+    found, said = listed(world, HERE, 'whole', [
+        word for target, share, of in ROW.findall(flow) for word in (target, '%s/%s' % (share, of))])
+    folder = HERE / 'tests' / 'cases'
+    wanted = sorted((path.relative_to(folder).with_suffix('').as_posix(), at) for path in folder.glob('*/*.toml')
+                    for at, _ in enumerate(tomllib.loads(path.read_text(encoding='utf-8'))['case']))
+    wrong = {}
+    for target, shares in found.items():
+        names = sorted(name for cases in shares.values() for name, _ in cases)
+        if names != wanted:
+            wrong[target] = sorted({*wanted} ^ {*names}) or 'a case 2 times'
+    claim(len(found) == 4 and not wrong, '%s: %s of %d cases, for %s: %s' % (
+        OWN, wrong, len(wanted), sorted(found), said))
+
+
+def even_shares(world, root, shares):
+    found, said = listed(world, root, 'part', [word for share in shares for word in ('one', share)])
+    work = {share: [cost for _, cost in cases] for share, cases in found.get('one', {}).items()}
+    claim(len(work) == len(shares) and all(sum(mine) - min(mine) <= sum(other) for mine in work.values()
+                                           for other in work.values()), '%s: %s: %s' % (EVEN, work, said))
 
 
 def results(said):
     return sorted(TIME.sub('', said.text).partition(' slowest cases:\n')[0].splitlines()[:-1])
 
 
+def far_costs(draw, world, project, texts):
+    long = draw.pick([name for name, cases in sorted(texts.items()) if not any('systems' in case for case in cases)])
+    root = world.folder('far', with_cases(project, {
+        name: [{**case, 'cost': [9000 if name == long else 20] * 2} for case in cases]
+        for name, cases in texts.items()}))
+    said = world.good(root, 'test', '--share', '1/1')
+    lines = [line for line in said.lines() if line.startswith(SAYS)]
+    claim(len(lines) == 1 and long + ' ' in lines[0], '%s: %s: %s' % (FAR, long, said.text[-1500:]))
+    speed, rows = draw.pick((0.2, 5)), []
+    for at in range(5 + draw.below(4)):
+        cost = 100 + draw.below(900)
+        rows.append(['g%d' % at, cost, cost * speed * draw.pick((0.8, 1, 1.25))])
+    for name, times in (('', 1), *((rows[draw.below(len(rows))][0], times) for times in (4, 0.25))):
+        given = [str(word) for row in rows for word in (*row[:2], row[2] * (times if row[0] == name else 1))]
+        done = world.tools.stand(TELLS, world.tools.home / 'src' / 'code', *given)
+        told = re.findall(r'(g\d+) \d+ s by \d+', done.stdout)
+        claim(told == [name] * bool(name) and len(done.stdout.splitlines()) == bool(name), '%s: %s %s: %s %s' % (
+            FAR, name, rows, done.stdout, done.stderr[-900:]))
+
+
+def need_costs(draw, world, project, texts):
+    name = draw.pick(sorted(texts))
+    for why, groups, words in (
+            ('states no cost of 2 numbers', [name], ('test',)),
+            ('states none', sorted(texts), ('fetch', '--share', '1/1'))):
+        left = {one: [{key: value for key, value in case.items() if key != 'cost' or at and len(groups) == 1}
+                      for at, case in enumerate(texts[one])] for one in groups}
+        root = world.folder('no_cost_%d' % len(groups), with_cases(project, {**texts, **left}))
+        need_refusal(world.run(root, *words), STATED, why)
+
+
+def left_out(draw, world, project, texts):
+    name = draw.pick([name for name in sorted(texts) if name != MAIN])
+    away = [{**case, 'systems': ['posix' if sys.platform == 'win32' else 'windows'], 'cost': [9000, 9000]}
+            for case in texts[name][:1]]
+    root = world.folder('left_out', with_cases(project, {**texts, name: away}))
+    said = world.good(root, 'test', '--share', '1/2')
+    claim('so nothing was tested' in said.text and '1 cases for another system: %s' % away[0]['name'] in said.text
+          and ': as written' not in said.text, '%s: %s' % (NONE, said.text[-900:]))
+
+
+def with_cases(project, texts):
+    return project.changed(more=tuple(
+        ('tests/cases/%s.toml' % name, toml_text({
+            **({'code': ['src/*/*']} if name == MAIN else {}), 'case': cases}))
+        for name, cases in texts.items()))
+
+
 def holds(draw, world):
     if world.aimed in ('', OWN):
-        own_groups(world)
+        own_cases(world)
     if world.aimed == OWN:
         return ''
-    count = 2 + draw.below(2)
-    names = [draw.word() for _ in range(count + 3 + draw.below(4))]
-    order = sorted([*names, 'main'])
-    near = draw.pick([pair for pair in zip(order, order[count:]) if 'main' not in pair])
-    long = [*near, *(name for name in names if name not in near)][:count]
-    texts = {name: drawn_group(draw, 5 if name in long else 1 + draw.below(2)) for name in names}
-    theirs = draw.pick([name for name in names if name not in long])
-    for case in texts[theirs]:
-        case['systems'] = ['posix' if sys.platform == 'win32' else 'windows']
-    root = world.folder('project', draw_project(draw.inner('project'), languages=('python',)).changed(more=tuple(
-        ('tests/cases/%s.toml' % name, toml_text({'case': cases})) for name, cases in texts.items())))
+    count, groups = 2 + draw.below(2), [draw.word() for _ in range(4 + draw.below(3))]
+    texts = {name: drawn_group(draw, 1 + draw.below(3)) for name in groups}
+    project = draw_project(draw.inner('project'), languages=('python',))
+    texts[MAIN] = [{**case, 'cost': [10, 10]} for case in tomllib.loads(
+        files_of(project)['tests/cases/%s.toml' % MAIN])['case']]
+    theirs = draw.pick(texts[draw.pick(groups)])
+    theirs['systems'] = ['posix' if sys.platform == 'win32' else 'windows']
+    names = [case['name'] for cases in texts.values() for case in cases]
+    root = world.folder('project', with_cases(project, texts))
     shares, seen = ['%d/%d' % (at + 1, count) for at in range(count)], {}
+    even_shares(world, root, shares)
     for words in ((), ('--break',)):
         whole = world.good(root, 'test', *words)
         parts = [world.good(root, 'test', *words, '--share', share) for share in shares]
-        seen[words] = [groups_in(said, names) for said in parts]
+        seen[words] = [cases_in(said, names) for said in parts]
         every = sorted(name for part in seen[words] for name in part)
-        claim(every == sorted({*names} - {theirs}), '%s: %s: %s' % (EACH, words, every))
+        claim(every == sorted({*names} - {theirs['name']}), '%s: %s: %s' % (EACH, words, every))
         together, wanted = sorted(one for said in parts for one in results(said)), results(whole)
         claim(wanted and together == wanted, '%s: %s: %s, not %s' % (SAME, words, together, wanted))
     claim(seen[()] == seen[('--break',)], '%s: %s' % (WHOLE, seen))
-    met = [part & {*long} for part in seen[()]]
-    claim(all(len(one) == 1 for one in met), '%s: %s' % (LONG, met))
     for word in draw.order(WRONG):
         need_refusal(world.run(root, 'test', '--share=' + word), REFUSED, '--share %s has no case' % word)
-    for words in BESIDE + (('--group', names[0]),):
+    for words in BESIDE + (('--group', groups[0]),):
         need_refusal(world.run(root, 'test', '--share', shares[0], *words), BOTH, 'it takes no --group')
-    return repr((names, long, theirs, count))
+    need_costs(draw, world, project, texts)
+    far_costs(draw, world, project, texts)
+    left_out(draw, world, project, texts)
+    return repr((names, theirs['name'], count))

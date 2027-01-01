@@ -6,5 +6,6 @@
 name = "a name that means nothing stops the command before a build"
 run = ["{python}", "tests/projects/rule.py", "core/unknown_names", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
+cost = [18, 98]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "core/unknown_names", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

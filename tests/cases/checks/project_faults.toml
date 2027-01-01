@@ -6,5 +6,6 @@
 name = "a fault of a whole project is found, and a good project has none"
 run = ["{python}", "tests/projects/rule.py", "checks/project_faults", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
+cost = [17, 56]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "checks/project_faults", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

@@ -6,5 +6,6 @@
 name = "each place of [leaks] counts its own value, and a table that does not fit the code stops the run"
 run = ["{python}", "tests/projects/rule.py", "instrumenting/stated_places", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
+cost = [14, 34]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "instrumenting/stated_places", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

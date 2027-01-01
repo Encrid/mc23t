@@ -35,8 +35,8 @@ from instrumenting import branch_places, changed_copies, copied_trees, resource_
 from testing import affected_tests
 from testing.case_files import made_false
 from testing.case_seeds import seeds_added, seeds_told, swept
-from testing.cases import (GIVEN, LEFT, cases_of, chosen_groups, counted_modules, groups_here, groups_of,
-                           groups_shared, left_told, need_masks, needed_only, run_of, unbuilt)
+from testing.cases import (GIVEN, LEFT, cases_of, cases_shared, chosen_groups, counted_modules, groups_here, groups_of,
+                           left_told, need_masks, needed_only, run_of, unbuilt)
 from testing.claims import states_crash
 from testing.failing_places import changes_calls, parts_changed, unknown_places
 from testing.other_targets import read_elsewhere
@@ -209,6 +209,7 @@ def given(args):
     if args.share is not None and (args.group or args.part or args.k or args.branches or args.leaks):
         die('--share runs a part of all groups, and no measure is whole then: '
             'it takes no --group, --part, -k, --branches or --leaks')
+    args.shared = None
     GIVEN.update(masks=args.masks, seeds=args.seeds)
 
 
@@ -221,8 +222,10 @@ def options():
 
 def grouped(args):
     config, values = prepared(args, not args.built)
-    names = args.group if args.share is None else groups_shared(config, values, args.share)
-    return groups_here(config, values, names, args.broken)
+    if args.share is None:
+        return groups_here(config, values, args.group, args.broken)
+    args.shared = cases_shared(config, values, args.share, args.broken)
+    return sorted({group for group, _ in args.shared})
 
 
 def main():
@@ -250,7 +253,7 @@ def main():
         if rounds > 1:
             print('round %d of %d' % (done + 1, rounds))
         wrong = test(config, values, {name: paths[0] for name, paths in built}, groups, args.broken, copies,
-                     failing=failing, workers=workers_of(args, config))
+                     failing=failing, workers=workers_of(args, config), costs=bool(args.shared))
         wrong = [*wrong, *read_elsewhere(args, config, values, made_only)]
         if wrong or done + 1 == rounds:
             seeds_told()

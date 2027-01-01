@@ -3,7 +3,7 @@ name: toolchain
 on:
   pull_request:
   push:
-    branches: [dev]
+    branches: [main]
 
 permissions:
   contents: read
@@ -52,50 +52,61 @@ jobs:
             architecture: x64
           - target: aarch64-windows-gnu
             share: 1
-            of: 5
+            of: 6
             runner: windows-11-arm
             architecture: arm64
           - target: aarch64-windows-gnu
             share: 2
-            of: 5
+            of: 6
             runner: windows-11-arm
             architecture: arm64
           - target: aarch64-windows-gnu
             share: 3
-            of: 5
+            of: 6
             runner: windows-11-arm
             architecture: arm64
           - target: aarch64-windows-gnu
             share: 4
-            of: 5
+            of: 6
             runner: windows-11-arm
             architecture: arm64
           - target: aarch64-windows-gnu
             share: 5
-            of: 5
+            of: 6
+            runner: windows-11-arm
+            architecture: arm64
+          - target: aarch64-windows-gnu
+            share: 6
+            of: 6
             runner: windows-11-arm
             architecture: arm64
           - target: x86_64-linux-gnu
             share: 1
-            of: 4
+            of: 5
             runner: ubuntu-26.04
             architecture: x64
             llvm: 18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
           - target: x86_64-linux-gnu
             share: 2
-            of: 4
+            of: 5
             runner: ubuntu-26.04
             architecture: x64
             llvm: 18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
           - target: x86_64-linux-gnu
             share: 3
-            of: 4
+            of: 5
             runner: ubuntu-26.04
             architecture: x64
             llvm: 18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
           - target: x86_64-linux-gnu
             share: 4
-            of: 4
+            of: 5
+            runner: ubuntu-26.04
+            architecture: x64
+            llvm: 18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
+          - target: x86_64-linux-gnu
+            share: 5
+            of: 5
             runner: ubuntu-26.04
             architecture: x64
             llvm: 18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
@@ -178,15 +189,16 @@ jobs:
           path: ${{ env.STORE }}/archives/${{ matrix.llvm }}
           key: llvm-${{ matrix.llvm }}
       - name: Check
-        if: matrix.share == matrix.of
+        if: github.base_ref && matrix.share == matrix.of
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        run: python project.py check ${BASE:+--commits "$BASE..$HEAD"}
+        run: python project.py check --commits "$BASE..$HEAD"
       - name: Toolchain
+        if: github.base_ref
         run: python project.py test --toolchain --share ${{ matrix.share }}/${{ matrix.of }}
       - name: Break
-        if: github.base_ref == 'main'
+        if: github.base_ref
         run: python project.py test --toolchain --break --masks all --share ${{ matrix.share }}/${{ matrix.of }}
   toolchain:
     needs: share

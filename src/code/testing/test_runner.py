@@ -29,6 +29,7 @@ from core.memory import Room, floor_of
 from core.process_groups import end_all, lone_ended
 from core.report import die, need_nothing
 from core.settings import time_limit
+from core.shares import costs_told
 from core.tool_commands import status
 from fetching.used_pins import with_pins
 from testing.case_runs import run_copies
@@ -92,7 +93,7 @@ def report_possible(flag, wrong):
         die('%s: no report, because the time limit ended these cases: %s' % (flag, ', '.join(late)))
 
 
-def test(config, values, outputs, groups, broken, copies, counted=False, failing=None, workers=1):
+def test(config, values, outputs, groups, broken, copies, counted=False, failing=None, workers=1, costs=False):
     wrong, uses = {}, uses_of(config, values, {group for group, _ in groups})
     jobs = [[(group, index, case, concurrent.futures.Future()) for index, case in enumerate(cases)]
             for group, cases in groups]
@@ -130,7 +131,7 @@ def test(config, values, outputs, groups, broken, copies, counted=False, failing
         for one in working:
             need_nothing(one.result(), 'a worker')
     kept(times, trues, took)
-    timed(took, time.monotonic() - begun, limit, tables_of(groups))
+    timed(took, time.monotonic() - begun, limit, groups, broken, costs)
     return wrong
 
 
@@ -150,11 +151,17 @@ def start_of(config):
     return config['test'].get('thread_start', time_limits.START)
 
 
+def spent_by_cost(groups, took, broken):
+    return [(group, sum({case['at']: case['cost'][1 if broken else 0] for case in cases}.values()),
+             sum(seconds for seconds, whose, _ in took if whose == group)) for group, cases in groups]
+
+
 def tables_of(groups):
     return {(group, case['name']) for group, cases in groups for case in cases if 'rows' in case}
 
 
-def timed(took, seconds, limit, tables):
+def timed(took, seconds, limit, groups, broken, costs):
+    rows, tables = spent_by_cost(groups, took, broken) if costs else [], tables_of(groups)
     took = sorted(took, key=lambda one: -one[0])
     print('the %d slowest cases:' % min(10, len(took)))
     for spent, group, name in took[:10]:
@@ -163,6 +170,7 @@ def timed(took, seconds, limit, tables):
         if spent > limit / 2 and (group, name) not in tables:
             print('%s: %s took %.1f s, more than half of the %s s of [test] timeout' % (group, name, spent, limit))
     print('the run of the cases took %.1f s' % seconds)
+    costs_told(rows)
 
 
 def named_verdicts(config, values, outputs, group, index, case, broken, copies, counted, failing):
