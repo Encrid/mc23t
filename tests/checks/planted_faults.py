@@ -182,6 +182,9 @@ FAULTS = {
     'Python: only a function with a name makes what a stack of Python enters': (
         'syntax/python/dropped_results.py', 'for node in own_nodes(calls.graph.inner[key].node)) if',
         'for node in own_nodes(calls.nodes[key])) if', 'KeyError: ', ENDS % 'python_counts'),
+    'Python: a text asks for no field in the form of a field': (
+        'syntax/python/asked_methods.py', "(one, *string.Formatter().parse(one[2] or ''))", '(one,)',
+        FOUND % ("P8 'PlantOne.__str__' can reach itself use a loop, through PlantOne.__format__", 'python_values')),
     'Python: each text is right for format': (
         'syntax/python/asked_methods.py', 'suppress(ValueError)', 'suppress(KeyError)', 'ValueError: ',
         ENDS % 'python_counts'),

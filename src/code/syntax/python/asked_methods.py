@@ -47,7 +47,8 @@ by_index    `reversed` and `join` look for a method first. If the object has
 deep        The text of a table has the text of all that it holds.
 formatted   A text that asks for a field of an object does not ask the object
             for its text. No line shows that field, so it is counted. The same
-            holds if no line shows the text, or if Python refuses it.
+            holds if no line shows the text, or if Python refuses it. The form
+            of a field can name more fields, and they come after it.
 same_class  For 2 objects of 1 class, `+` and its kind ask only the first one.
 """
 import ast
@@ -124,9 +125,11 @@ def looped_in(name, given):
 
 
 def fields_asked(text):
+    if not isinstance(text, str):
+        return None
     with contextlib.suppress(ValueError):
-        return [one[1::2] for one in string.Formatter().parse(text) if one[1] is not None] if isinstance(
-            text, str) else None
+        rows = [row for one in string.Formatter().parse(text) for row in (one, *string.Formatter().parse(one[2] or ''))]
+        return [one[1::2] for one in rows if one[1] is not None]
     return None
 
 
