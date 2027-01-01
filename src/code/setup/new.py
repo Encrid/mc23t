@@ -34,6 +34,7 @@ HOLDER
 """
 import datetime
 import re
+import tomllib
 from pathlib import Path
 
 from building.build_graph import PACKED, TAKEN, has_libraries, name_free
@@ -44,7 +45,7 @@ from core.git import answer, commit_named, repository
 from core.languages import LANGUAGES, language_module
 from core.own_writes import text_given
 from core.report import die
-from core.settings import config_of, tools_table
+from core.settings import config_of
 from core.variables import this_target
 from fetching.pins import need_fetched
 
@@ -191,8 +192,7 @@ def main():
     texts = {'.toolchain/project.toml': SETTINGS.format(**values), 'readme.md': README.format(**values), **texts}
     texts['license'] = license_text(args.license)
     texts.update({name: (HERE / name).read_text(encoding='utf-8') for name in ('.gitattributes', '.gitignore')})
-    pin = {'repository': ADDRESS, 'commit': values['commit']}
-    texts.update(given_texts({'toolchain': pin, 'branches': tools_table()['branches']}, False))
+    texts.update(given_texts(tomllib.loads(texts['.toolchain/project.toml']), False))
     for name, text in texts.items():
         text_given(args.folder / name, text)
     print('made %s: %d files' % (args.folder.as_posix(), len(texts)))

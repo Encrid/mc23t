@@ -13,6 +13,9 @@ config_of   Keeps only the targets that the project names. With every, it
 kinds_of     A kind of the tools has 1 form for each language, as program.c. A
              kind of the project has 1 form only.
 time_limit   The seconds that a case has, and so a program of a package.
+branches_of  A project has releases if it or 1 of its parts states a package.
+            A change then goes into the branch `work`, and a release comes from
+            the branch `release`. With no releases, both are the same branch.
 no_exception Stops if a table states an exception. No check reads one, so it
             would look as if the fault was excused.
 own_debug   Stops if the debug build of a project changes a flag of the tools
@@ -99,6 +102,12 @@ def config_of(root, every=False):
     own_debug(whole)
     whole['kinds'], whole['test'] = kinds_of(whole['kinds']), whole.get('test', {})
     return whole
+
+
+def branches_of(config):
+    named = tools_table()['branches']
+    released = any('package' in table for table in (config, *config.get('parts', {}).values()))
+    return named if released else dict.fromkeys(named, named['release'])
 
 
 def time_limit(config):

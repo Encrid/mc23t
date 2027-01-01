@@ -12,6 +12,7 @@ made          An artifact copies the part of such a program into the build, and
               the program reads the copy. The part has an other name than the
               copy, so only the build gives the name that the program includes.
 proof_of      The package starts each program that it ships.
+unreleased    The project states no package, so it has no releases.
 only_tested   The programs of these names are only for the tests. A run always
               builds a program that the project ships.
 sources_of    A hidden number stands in a part that no program reads.
@@ -90,6 +91,9 @@ claims = {{ status = 0, line = ["{line}"] }}
 false = {{ run = ["{{python}}", "-c", "print()"], breaks = "line" }}
 
 '''
+
+
+PACKAGE = '.toolchain/config/package.toml'
 
 
 @dataclasses.dataclass(frozen=True)
@@ -178,7 +182,7 @@ def files_of(project):
         '"%s"' % program.folder for program in project.programs))
     built = [program for program in project.programs if LANGUAGES[program.language].built]
     texts['.toolchain/config/artifacts.toml'] = '\n'.join(map(artifact_of, built))
-    texts['.toolchain/config/package.toml'] = '[package]\nrun = [\n%s]\n' % ''.join(map(proof_of, built))
+    texts[PACKAGE] = '[package]\nrun = [\n%s]\n' % ''.join(map(proof_of, built))
     cases = [CASE.format(name=program.name, run=LANGUAGES[program.language].run.format(**program.words()),
                          line=program.line())
              for program in project.programs]
@@ -187,6 +191,10 @@ def files_of(project):
         texts.update(sources_of(program))
     texts.update(project.more)
     return texts
+
+
+def unreleased(project):
+    return project.changed(more=(*project.more, (PACKAGE, '')))
 
 
 def only_tested(project, names):

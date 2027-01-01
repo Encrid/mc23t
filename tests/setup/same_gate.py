@@ -17,6 +17,9 @@ fetch_faults  Only 1 gate needs LLVM, and it is for Linux. So the rule runs the
               fetch step of each gate on each machine.
 gate_faults   Each gate of CI runs its commands. A branch of the releases has all
               gates, so the rule runs these steps and the fetch steps for it.
+PROJECTS      The name of each one, if it has only Python, and if it has
+              releases. With none, it has 1 branch, and that branch gets the
+              gates of both. A person then names no branch.
 person_faults A person gets the commands of all gates of that branch, for each
               branch. The project of Python has fewer jobs, and no command of
               its own.
@@ -35,7 +38,7 @@ import tomllib
 from projects.claims import claim
 from projects.drawn_repository import committed, pointed, repository
 from projects.put_files import put_text
-from projects.small_projects import draw_project, files_of, write
+from projects.small_projects import draw_project, files_of, unreleased, write
 from setup.git_repository import GIT, need_git
 from setup.workflow_files import LINUX, READABLE, SAID, Job, filled, workflow_read
 
@@ -46,16 +49,25 @@ FETCHES = 'CI fetches what a gate needs'
 PERSON, RED = 'a person runs what CI runs', 'a red command makes its gate red'
 AFTER, LAST = 'a gate runs the commands after a red one', 'the last job runs after a red gate'
 RESULT, NAME = 'the last job is green only after a green gate', 'the last job has a name for each branch'
+ONLY = 'the only branch of a project gets each gate'
+TOLD = 'a gate for a branch that is not there names each branch of the project 1 time'
 LISTED = 'a list of jobs that fails makes its step red'
 MACHINE, STEPS = 'each job is on a machine of its target', 'each step of a good project is green'
-CLAIMS = ROWS, RUNS, FETCHES, PERSON, RED, AFTER, LAST, RESULT, NAME, LISTED, MACHINE, STEPS, GIT, *READABLE
+CLAIMS = (ROWS, RUNS, FETCHES, PERSON, RED, AFTER, LAST, RESULT, NAME, ONLY, TOLD, LISTED, MACHINE, STEPS, GIT,
+          *READABLE)
 FAULTS = {
     'a gate runs only for the first target': (
         'setup/gate.py', "for target, row in config['targets'].items()",
         "for target, row in [*config['targets'].items()][:1]",
         ROWS),
     'a gate of the releases runs for each branch': (
-        'setup/gate.py', "if side in gate['into'] and", 'if', ROWS),
+        'setup/gate.py', "if sides & set(gate['into']) and", 'if', ROWS),
+    'the only branch gets the gates of a work branch': (
+        'setup/gate.py', "if sides & set(gate['into']) and", "if max(sides) in gate['into'] and", ONLY),
+    'a person gets the gates of a branch that is not there': (
+        'setup/gate.py', "args.into or branches_of(config)['work']", "args.into or config['branches']['work']", ONLY),
+    'the only branch is named 2 times': (
+        'setup/gate.py', "' or '.join(dict.fromkeys(branches.values()))", "' or '.join(branches.values())", TOLD),
     'a gate for C runs in each project': (
         'setup/gate.py', "and set(gate.get('languages', languages)) & set(languages)", '', ROWS),
     'a gate with a sanitizer runs where there is none': (
@@ -103,6 +115,8 @@ def main():
     if red.is_file() and red.read_text(encoding='utf-8') == ' '.join(words[:2]):
         sys.exit('{name} is red')
 '''
+PROJECTS = ('first', False, True), ('second', True, True), ('third', False, False)
+ALONE = 'only'
 LOCAL = '[toolchain]\nfolder = "%s"\nstore = "%s"\n'
 
 
@@ -131,8 +145,8 @@ class Case:
     only_python: bool
 
     def rows(self):
-        return {(name, target) for name, gate in GATES.items() for target in self.targets if self.side in gate.into
-                and (not gate.only_c or 'linux' in target and not self.only_python)}
+        return {(name, target) for name, gate in GATES.items() for target in self.targets
+                if self.side in (*gate.into, ALONE) and (not gate.only_c or 'linux' in target and not self.only_python)}
 
     def commands(self, name, target):
         words = {'commits': '%s..%s' % (self.base, self.head), 'target': target, 'groups': '--group main'}
@@ -161,9 +175,12 @@ def commands_run(calls):
     return [one for one in called(calls) if not one.startswith('fetch')]
 
 
-def cases_of(draw, world, name, only_python, branches, targets):
+def cases_of(draw, world, kind, branches, targets):
+    name, only_python, released = kind
     tools, languages = world.tools, ('python',) if only_python else ('c', 'slang')
-    root, texts = world.place / name / 'work', files_of(draw_project(draw, least=len(languages), languages=languages))
+    project = draw_project(draw, least=len(languages), languages=languages)
+    root, texts = world.place / name / 'work', files_of(project if released else unreleased(project))
+    branches = branches if released else {ALONE: branches['release']}
     stated = '.toolchain/project.toml'
     texts[stated] = '\n'.join('targets = %s' % json.dumps(targets) if line.startswith('targets = ') else line
                               for line in texts[stated].splitlines()) + '\n'
@@ -184,7 +201,8 @@ def row_faults(case, rows):
     found = {(row['gate'], row['target']) for row in rows}
     what = 'a project of %s into %s' % ('Python' if case.only_python else 'C', case.side)
     if found != case.rows() or len(found) != len(rows):
-        yield '%s: %s has %s, and not %s' % (ROWS, what, sorted(found), sorted(case.rows()))
+        yield '%s: %s has %s, and not %s' % (ONLY if case.side == ALONE else ROWS, what, sorted(found),
+                                             sorted(case.rows()))
     for row in rows:
         right = ('windows' if 'windows' in row['target'] else 'ubuntu', 'aarch64' in row['target'])
         if (row['runner'].partition('-')[0], row['runner'].endswith('-arm')) != right:
@@ -210,12 +228,19 @@ def gate_faults(workflow, case, mine, calls):
 
 
 def person_faults(world, case, mine, calls):
-    said = world.run(case.root, 'gate', '--into', case.into)
+    alone = case.side == ALONE
+    said = world.run(case.root, 'gate', *() if alone else ('--into', case.into))
     ran = [one.replace('..HEAD', '..' + case.head) for one in commands_run(calls)]
     wanted = [one for row in mine for one in case.commands(row['gate'], row['target'])]
     if said.status or sorted(ran) != sorted(wanted):
         yield '%s: into %s it is %s, and not %s: %s' % (
-            PERSON, case.side, ran, wanted, said.text[-1000:])
+            ONLY if alone else PERSON, case.side, ran, wanted, said.text[-1000:])
+
+
+def told_faults(world, case, name):
+    said = world.run(case.root, 'gate', '--jobs', '--into', name)
+    if not said.status or not said.text.rstrip().endswith('no gate is for the branch %s: name %s' % (name, case.into)):
+        yield '%s: %s' % (TOLD, said.text)
 
 
 def red_faults(workflow, case, mine, calls):
@@ -249,11 +274,12 @@ def last_faults(workflow, case):
 
 def wrong_parts(world, workflow, case, jobs, calls):
     rows, mine = jobs
-    first = case.side == 'work'
+    first, last = case.side == 'work', case.side == 'release'
     for claims, runs, part in (
-            ((FETCHES, STEPS), not first, lambda: fetch_faults(workflow, case, rows, calls)),
-            ((RUNS, STEPS), not first, lambda: gate_faults(workflow, case, mine, calls)),
-            ((PERSON,), True, lambda: person_faults(world, case, mine, calls)),
+            ((FETCHES, STEPS), last, lambda: fetch_faults(workflow, case, rows, calls)),
+            ((RUNS, STEPS), last, lambda: gate_faults(workflow, case, mine, calls)),
+            ((ONLY if case.side == ALONE else PERSON,), True, lambda: person_faults(world, case, mine, calls)),
+            ((TOLD,), case.side == ALONE, lambda: told_faults(world, case, 'no_branch')),
             ((RED, AFTER), first, lambda: red_faults(workflow, case, mine, calls)),
             ((LAST, RESULT, NAME, LISTED), first, lambda: last_faults(workflow, case))):
         if runs and (not world.aimed or world.aimed in claims):
@@ -269,18 +295,18 @@ def holds(draw, world):
     machine = [platform.system(), platform.machine()]
     here = next(name for name, row in table['targets'].items() if row['runs_on'] == machine)
     wrong, answers = [], []
-    for name, only_python in draw.order((('first', False), ('second', True))):
+    for kind in draw.order(PROJECTS):
         others = draw.some([one for one in table['targets'] if one != here], 1)
         targets = draw.order([here, *others, *({'x86_64-linux-gnu', 'x86_64-windows-gnu'} - {here, *others})])
-        for case in cases_of(draw, world, name, only_python, table['branches'], targets):
+        for case in cases_of(draw, world, kind, table['branches'], targets):
             job = Job(workflow, 'jobs', case.root, case.names({}))
             passes, said = job.step('The jobs of this project')
             claim(passes, '%s: the list of jobs: %s' % (STEPS, said))
             rows = json.loads(job.outputs()['rows'])
             mine = [row for row in rows if row['target'] == here]
             wrong += row_faults(case, rows)
-            wrong += [] if only_python else wrong_parts(world, workflow, case, (rows, mine), calls)
-            answers.append([name, case.side, targets])
+            wrong += [] if case.only_python else wrong_parts(world, workflow, case, (rows, mine), calls)
+            answers.append([kind, case.side, targets])
     claim(not wrong, *wrong)
     print('bash ran each step' if LINUX else SAID)
     return repr(answers)

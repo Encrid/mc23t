@@ -120,7 +120,8 @@ def renamed(root, old, word):
 def settings(draw, world, root):
     branches = tomllib.loads((root / 'src' / 'code' / 'toolchain.toml').read_text(encoding='utf-8'))['branches']
     answers = world.place / 'answers.json'
-    put_text(answers, json.dumps(right_answers(draw, branches, ['toolchain', 'description', 'cla'])))
+    only = dict.fromkeys(branches, branches['release'])
+    put_text(answers, json.dumps(right_answers(draw, only, ['toolchain', 'description', 'cla'])))
     return world.run(root, 'github_settings', '--answers', str(answers))
 
 

@@ -8,21 +8,26 @@ A file gives the answers of GitHub, so no request leaves the machine.
 
 right_answers  What GitHub says of a repository with the right settings. The
              repository of the tools has checks of its own.
+FORMS        A package of the project or of 1 of its parts gives it releases, so
+             it has 2 branches. With no package it has only 1.
 wrong_rows     1 change of these answers each, and the words that the check must
-               say. The rule makes each one, and reads each result.
-             A workflow that is off gives no check to 2 branches, so it is 2.
+               say. Each method of a merge that the rule does not state is
+               wrong. The rule makes each one, and reads each result.
+             A workflow that is off gives no check to each branch, so 2 branches
+             are 2 faults.
 unread_rows    A token of a run cannot read each setting. The check then names
                it, and that is no fault.
 """
 import copy
 import json
-import tomllib
 
 from projects.claims import claim
 from projects.put_files import put_text
-from projects.small_projects import draw_project
+from projects.small_projects import PACKAGE, draw_project
+from projects.toml_text import toml_text
+from setup.drawn_messages import table_rules
 
-TOOL = 'checks/project/github_settings.py'
+TOOL, KNOWN = 'checks/project/github_settings.py', 'core/settings.py'
 FOUND, UNREAD = 'the check finds %s', 'a setting that nobody can read is no fault'
 TOLD = 'the check says which setting it did not read'
 RIGHT = {'allow_squash_merge': False, 'allow_rebase_merge': True, 'allow_merge_commit': True,
@@ -30,9 +35,11 @@ RIGHT = {'allow_squash_merge': False, 'allow_rebase_merge': True, 'allow_merge_c
 KINDS = ('deletion', 'non_fast_forward', 'required_linear_history', 'pull_request', 'required_status_checks')
 WRONG = ('the first branch', 'private reports', 'the branch of the signatures', 'a ruleset that is off',
          'a merge method too many', 'a lost check', 'a check too many', 'a workflow that is off')
-RIGHT_PASSES, ONE = 'the right settings are no fault', '1 wrong setting is 1 fault'
-CLAIMS = (*(FOUND % one for one in (*RIGHT, *WRONG)), *(FOUND % ('a lost rule ' + one) for one in KINDS), UNREAD, TOLD,
-          RIGHT_PASSES, ONE)
+RIGHT_PASSES, ONE = 'the right settings are no fault for a project with %s', '1 wrong setting is 1 fault'
+FORMS = WHOLE, PART, NONE = 'a package', 'a package of a part', 'no package'
+CLAIMS = (*(FOUND % one for one in (*RIGHT, *WRONG)),
+          *(FOUND % ('a lost rule ' + one) for one in KINDS), UNREAD, TOLD,
+          *(RIGHT_PASSES % one for one in FORMS), ONE)
 FAULTS = {
     'a setting of the repository can have any value': (
         TOOL, 'elif repo[key] != value:', 'elif False:', FOUND % 'allow_squash_merge'),
@@ -60,6 +67,13 @@ FAULTS = {
     'a setting that the token cannot read is a fault': (
         TOOL, '            unread.append(key)', "            found.append(key)",
         UNREAD),
+    'each project has releases': (
+        KNOWN, 'return named if released else', 'return named if True else', RIGHT_PASSES % NONE),
+    'a package of a part gives no releases': (
+        KNOWN, "for table in (config, *config.get('parts', {}).values())", 'for table in (config,)',
+        RIGHT_PASSES % PART),
+    'the only branch gets a merge commit': (
+        TOOL, "rebased = branch == branches['work']", "rebased = branch != branches['release']", RIGHT_PASSES % NONE),
     'nobody says that a setting was not read': (
         TOOL, "        print('not read with this token: %s' % name)", '        pass', TOLD)}
 REPO = 'repos/{owner}/{repo}'
@@ -81,8 +95,10 @@ def right_answers(draw, branches, own=None):
     kinds, flows = ('deletion', 'non_fast_forward'), ['ci', 'pull_request', 'cla', 'release', 'warm']
     names = {side: own or ['ci / check (%s)' % branch, 'pull_request / description', 'cla']
              for side, branch in branches.items()}
-    sets = [ruleset(1, branches['work'], (*kinds, 'required_linear_history'), 'rebase', draw.order(names['work'])),
-            ruleset(2, branches['release'], kinds, 'merge', draw.order(names['release'])), ruleset(3, CLA, kinds)]
+    rows = {branches['release']: ruleset(2, branches['release'], kinds, 'merge', draw.order(names['release']))}
+    rows[branches['work']] = ruleset(1, branches['work'], (*kinds, 'required_linear_history'), 'rebase',
+                                     draw.order(names['work']))
+    sets = [*rows.values(), ruleset(3, CLA, kinds)]
     return {REPO: {'default_branch': branches['release'], **RIGHT},
             REPO + '/actions/workflows': {'workflows': [
                 {'path': '.github/workflows/%s.yml' % one, 'state': 'active'} for one in draw.order(flows)]},
@@ -107,19 +123,21 @@ def wrong_rows(draw, answers, branches):
         enabled=False)), 'the private reports of vulnerabilities are off'))
     rows.append(('the branch of the signatures', changed(answers, REPO + '/rulesets', lambda one: one.remove(
         {'id': 3})), 'protects the branch ' + CLA))
-    number, branch = draw.pick(((1, branches['work']), (2, branches['release'])))
+    branch, number = draw.pick({branches['release']: 2, branches['work']: 1}.items())
     path = '%s/rulesets/%d' % (REPO, number)
     checks = next(one for one in answers[path]['rules'] if one['type'] == 'required_status_checks')
     at = answers[path]['rules'].index(checks)
     lost = draw.pick(checks['parameters']['required_status_checks'])
     more = draw.word()
+    right = answers[path]['rules'][at - 1]['parameters']['allowed_merge_methods']
+    method = draw.pick([one for one in ('merge', 'rebase', 'squash') if one not in right])
 
     def asked(one):
         return one['rules'][at]['parameters']['required_status_checks']
     rows.append(('a ruleset that is off', changed(answers, path, lambda one: one.update(enforcement='disabled')),
                  'no active ruleset protects the branch ' + branch))
     rows.append(('a merge method too many', changed(answers, path, lambda one: one['rules'][at - 1]['parameters'][
-        'allowed_merge_methods'].append('squash')), 'the ruleset of %s allows the merge methods' % branch))
+        'allowed_merge_methods'].append(method)), 'the ruleset of %s allows the merge methods' % branch))
     rows.append(('a lost check', changed(answers, path, lambda one: asked(one).remove(lost)),
                  'does not ask for the check ' + lost['context']))
     rows.append(('a check too many', changed(answers, path, lambda one: asked(one).append({'context': more})),
@@ -139,20 +157,19 @@ def answered_by(world, root, answers):
     return world.run(root, 'github_settings', '--answers', str(root / 'answers.json'))
 
 
-def holds(draw, world):
-    text = (world.tools.home / 'src' / 'code' / 'toolchain.toml').read_text(encoding='utf-8')
-    branches, wrong = tomllib.loads(text)['branches'], []
-    root = world.folder('project', draw_project(draw, languages=('python',)))
-    put_text(root / 'cla.md', '# The agreement\n')
-    answers = right_answers(draw, branches)
-    said = answered_by(world, root, answers)
-    claim(said.status == 0, '%s: %s' % (RIGHT_PASSES, said.text))
-    rows = draw.order(wrong_rows(draw, answers, branches))
+def stated(draw, form):
+    package = {'run': []}
+    part = {'name': draw.word(), 'folder': draw.word(), 'uses': [], 'third_party': [], 'package': package}
+    return toml_text({WHOLE: {'package': package}, PART: {'parts': {draw.word(): part}}, NONE: {}}[form])
+
+
+def judged(draw, world, root, answers, branches):
+    rows, wrong = draw.order(wrong_rows(draw, answers, branches)), []
     for what, given, words in rows:
         said = answered_by(world, root, given)
         if not said.status or words not in said.text:
             wrong.append('%s: %s' % (FOUND % what, said.text))
-        elif 'faults: %d' % (1 + (what == WRONG[-1])) not in said.lines():
+        elif 'faults: %d' % (len({*branches.values()}) if what == WRONG[-1] else 1) not in said.lines():
             wrong.append('%s: %s: %s' % (ONE, what, said.text))
     key = draw.pick(RIGHT)
     given = copy.deepcopy(answers)
@@ -162,4 +179,18 @@ def holds(draw, world):
     wrong += ['%s: not %s: %s' % (TOLD, one, said.text) for one in (
         key, 'private-vulnerability-reporting') if 'not read with this token: ' + one not in said.lines()]
     claim(not wrong, *wrong)
-    return repr([what for what, *_ in rows])
+    return [what for what, *_ in rows]
+
+
+def holds(draw, world):
+    named, root = table_rules(world, 'branches'), world.folder('project', draw_project(draw, languages=('python',)))
+    put_text(root / 'cla.md', '# The agreement\n')
+    answered = []
+    for form in draw.order(FORMS):
+        put_text(root / PACKAGE, stated(draw, form))
+        branches = dict.fromkeys(named, named['release']) if form == NONE else named
+        answers = right_answers(draw, branches)
+        said = answered_by(world, root, answers)
+        claim(said.status == 0, '%s: %s' % (RIGHT_PASSES % form, said.text))
+        answered.append((form, judged(draw, world, root, answers, branches) if form != PART else []))
+    return repr(answered)
