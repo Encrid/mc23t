@@ -15,9 +15,12 @@ made_only      Removes each output that this run does not need. Else a case
 grouped        The groups of a run that names some, or of its share. A gate
                names groups for each machine, so one with no case here is good.
                A share is for this machine alone, so it must test something.
+only_elsewhere With no case for this machine, a case can still read the files
+               of another target.
 built_of       Builds only what the chosen cases use. --build builds all.
 """
 import copy
+import itertools
 import os
 import time
 from pathlib import Path
@@ -211,7 +214,7 @@ def given(args):
     if args.share is not None and (args.group or args.part or args.k or args.branches or args.leaks):
         die('--share runs a part of all groups, and no measure is whole then: '
             'it takes no --group, --part, -k, --branches or --leaks')
-    args.shared = None
+    args.shared, args.named = None, args.group
     GIVEN.update(masks=args.masks, seeds=args.seeds)
 
 
@@ -220,6 +223,19 @@ def options():
                      ('--masks', str), ('--seeds', int), ('--share', str), broken='--break',
                      toolchain='--toolchain', branches='--branches', leaks='--leaks', built='--build',
                      unmeasured='--unmeasured')
+
+
+def only_elsewhere(args):
+    config, values = prepared(args, not args.built)
+    folder_held(Path(values['build']).resolve())
+    ends = [] if args.built or args.branches or args.leaks else read_elsewhere(args, config, values, made_only)
+    left_told()
+    differed([*itertools.chain(*ends)], args.broken)
+    if ends:
+        return lone_told()
+    if args.share:
+        die('the share %s has no case for this machine, so nothing was tested: take fewer shares' % args.share)
+    return print('none of these groups has a case for this machine, so nothing was tested')
 
 
 def grouped(args):
@@ -237,10 +253,7 @@ def main():
     if args.group or args.share is not None:
         args.group = grouped(args)
         if not args.group:
-            left_told()
-            if args.share:
-                die('the share %s has no case for this machine, so nothing was tested: take fewer shares' % args.share)
-            return print('none of these groups has a case for this machine, so nothing was tested')
+            return only_elsewhere(args)
     if (args.branches or args.leaks) and not args.built:
         return measured(args)
     config, values, built = built_of(args)
@@ -258,7 +271,7 @@ def main():
             print('round %d of %d' % (done + 1, rounds))
         wrong = test(config, values, {name: paths[0] for name, paths in built}, groups, args.broken, copies,
                      failing=failing, workers=workers_of(args, config), costs=bool(args.shared))
-        wrong = [*wrong, *read_elsewhere(args, config, values, made_only)]
+        wrong = [*wrong, *itertools.chain(*read_elsewhere(args, config, values, made_only))]
         if wrong or done + 1 == rounds:
             seeds_told()
             left_told()
