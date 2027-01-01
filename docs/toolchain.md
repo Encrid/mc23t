@@ -234,6 +234,8 @@ my_toolchain runs its own tests too: `python project.py test --toolchain`, then 
 
 In CI, `toolchain.yml` runs them in shares, 1 job for each target and share. Each row of the matrix is 1 job, and no other place states the shares. Each target has its own number of them. The last share of a target also runs `check`. The last job, `toolchain`, is good only if each other job ended with success. A ruleset asks for this job, so a change of the matrix needs no change of the ruleset.
 
+The last version of my_toolchain builds, checks and tests the next one. So the tools learn a new word of the settings in 1 pull request, and the settings of my_toolchain use it in the next one.
+
 A push to `main` only fills the caches, and runs no test. GitHub gives a pull request the caches of its base, and not those of another pull request.
 
 A machine cannot run the tests of another target. It can build them: `fetch --target <target>`, then `test --build --branches --leaks --target <target>`.
