@@ -6,6 +6,6 @@
 name = "a false variant counts only if the true one passes and its own claim fails"
 run = ["{python}", "tests/projects/rule.py", "testing/false_variants", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [12, 58]
+cost = [10, 45]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "testing/false_variants", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

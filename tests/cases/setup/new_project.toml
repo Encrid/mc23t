@@ -6,6 +6,6 @@
 name = "a new project passes each command at once, in each language and in a mix of them"
 run = ["{python}", "tests/projects/rule.py", "setup/new_project", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [33, 110]
+cost = [36, 110]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "setup/new_project", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

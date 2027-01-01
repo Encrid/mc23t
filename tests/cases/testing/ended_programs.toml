@@ -6,6 +6,6 @@
 name = "nothing that a case started still runs after its end or a stop of the tool"
 run = ["{python}", "tests/projects/rule.py", "testing/ended_programs", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [29, 82]
+cost = [28, 86]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "testing/ended_programs", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

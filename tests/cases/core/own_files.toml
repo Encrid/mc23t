@@ -6,6 +6,6 @@
 name = "a command changes only the files that it says it makes"
 run = ["{python}", "tests/projects/rule.py", "core/own_files", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [11, 55]
+cost = [8, 46]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "core/own_files", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

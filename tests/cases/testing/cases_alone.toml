@@ -6,6 +6,6 @@
 name = "a case that runs alone gives the result of the full run"
 run = ["{python}", "tests/projects/rule.py", "testing/cases_alone", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [28, 88]
+cost = [23, 80]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "testing/cases_alone", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

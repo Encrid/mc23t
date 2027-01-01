@@ -6,7 +6,7 @@
 name = "a sweep refuses each call of its parts 1 time, and a hold gives 2 threads 1 order"
 run = ["{python}", "tests/projects/rule.py", "instrumenting/swept_calls", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [33, 153]
+cost = [17, 101]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]

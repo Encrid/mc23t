@@ -6,6 +6,6 @@
 name = "a seed that failed is named, is kept, and runs first until it passes"
 run = ["{python}", "tests/projects/rule.py", "testing/kept_seeds", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [13, 116]
+cost = [17, 146]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "testing/kept_seeds", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

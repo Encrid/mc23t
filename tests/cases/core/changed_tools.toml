@@ -6,6 +6,15 @@
 name = "a planted fault runs, also right after another fault of the same file"
 run = ["{python}", "tests/projects/rule.py", "core/changed_tools", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [49, 322]
+cost = [45, 348]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
-false = { run = ["{python}", "tests/projects/rule.py", "core/changed_tools", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }
+
+[[case.false]]
+name = "part 1 of 2"
+run = ["{python}", "tests/projects/rule.py", "core/changed_tools", "{seeds}", "{build}", "{case}", "faults", "1/2"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 2 of 2"
+run = ["{python}", "tests/projects/rule.py", "core/changed_tools", "{seeds}", "{build}", "{case}", "faults", "2/2"]
+breaks = "lacks"

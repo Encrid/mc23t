@@ -6,7 +6,7 @@
 name = "the counted code does the same as the code that ships, and its report has each branch that did not run"
 run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_code", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [24, 432]
+cost = [25, 418]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]

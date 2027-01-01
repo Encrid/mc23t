@@ -3,49 +3,61 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 [[case]]
-name = "each planted fault is found at its line, and good code gives none, part 1 of 4"
-run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "part", "1/4"]
+name = "each planted fault is found at its line, and good code gives none, part 1 of 5"
+run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "part", "1/5"]
 seeds = [1, 2]
-cost = [71, 311]
+cost = [55, 225]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]
-name = "part 1 of 4"
-run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "faults", "1/4"]
+name = "part 1 of 5"
+run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "faults", "1/5"]
 breaks = "lacks"
 
 [[case]]
-name = "each planted fault is found at its line, and good code gives none, part 2 of 4"
-run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "part", "2/4"]
+name = "each planted fault is found at its line, and good code gives none, part 2 of 5"
+run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "part", "2/5"]
 seeds = [1, 2]
-cost = [71, 311]
+cost = [55, 225]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]
-name = "part 2 of 4"
-run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "faults", "2/4"]
+name = "part 2 of 5"
+run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "faults", "2/5"]
 breaks = "lacks"
 
 [[case]]
-name = "each planted fault is found at its line, and good code gives none, part 3 of 4"
-run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "part", "3/4"]
+name = "each planted fault is found at its line, and good code gives none, part 3 of 5"
+run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "part", "3/5"]
 seeds = [1, 2]
-cost = [71, 311]
+cost = [55, 225]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]
-name = "part 3 of 4"
-run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "faults", "3/4"]
+name = "part 3 of 5"
+run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "faults", "3/5"]
 breaks = "lacks"
 
 [[case]]
-name = "each planted fault is found at its line, and good code gives none, part 4 of 4"
-run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "part", "4/4"]
+name = "each planted fault is found at its line, and good code gives none, part 4 of 5"
+run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "part", "4/5"]
 seeds = [1, 2]
-cost = [71, 311]
+cost = [55, 225]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]
-name = "part 4 of 4"
-run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "faults", "4/4"]
+name = "part 4 of 5"
+run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "faults", "4/5"]
+breaks = "lacks"
+
+[[case]]
+name = "each planted fault is found at its line, and good code gives none, part 5 of 5"
+run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "part", "5/5"]
+seeds = [1, 2]
+cost = [55, 225]
+claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
+
+[[case.false]]
+name = "part 5 of 5"
+run = ["{python}", "tests/projects/rule.py", "checks/planted_faults", "{seeds}", "{build}", "{case}", "faults", "5/5"]
 breaks = "lacks"

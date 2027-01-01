@@ -6,6 +6,6 @@
 name = "a project runs the tools of the commit that it names, byte for byte"
 run = ["{python}", "tests/projects/rule.py", "fetching/pinned_tools", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [8, 46]
+cost = [6, 32]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "fetching/pinned_tools", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

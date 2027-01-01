@@ -6,6 +6,6 @@
 name = "a library of others can ask an object for its type, or the build stops"
 run = ["{python}", "tests/projects/rule.py", "building/asked_types", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [171, 27]
+cost = [35, 48]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "building/asked_types", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }
