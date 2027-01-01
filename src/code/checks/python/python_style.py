@@ -13,6 +13,7 @@ P5  A function and an argument have a name in lowercase words, and a class one
     in capitalized words. A name of the module has uppercase words. A name that
     a class of Python above ours states or asks for is right in each form. The
     same holds for a name that a module of Python asks our file for.
+    If no line shows a class above ours, the name is only counted.
 P6  A name means 1 thing: it is there, it is defined 1 time, and nothing hides
     it. The files of the systems have the same functions. Python can ask each
     file for the same name.
@@ -82,7 +83,8 @@ READS = ((CODE, TEST), ('python',))
 CIRCLE = "'%s' can reach itself: use a loop%s"
 UNTOLD = 'calls that no line explains: %d. No line shows which function runs there\n' \
     'places that could run a function of ours: %d. No line shows if they do\n' \
-    'calls that stand alone, and no line shows what they give: %d'
+    'calls that stand alone, and no line shows what they give: %d\n' \
+    'names below a class that no line shows: %d. No line shows if that class asks for them'
 
 
 def lines_of(text, limits):
@@ -227,21 +229,22 @@ def is_asked(path, name, trees):
 
 
 def cased_names(calls, trees):
-    found, every = [], [(path, node) for path, tree in trees.items() for node in ast.walk(tree)]
+    found, counted, every = [], [], [(path, node) for path, tree in trees.items() for node in ast.walk(tree)]
     for path, node in every:
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
             continue
         name, line, above = getattr(node, 'name', '_'), node.lineno, calls.python_above(node)
+        told = counted if calls.is_open(node) else found
         starts, words = zip(*map(asked_names, above)) if above else ((), ())
         if not (LOWER.match(name) or SPECIAL.match(name) or owners_of(above, name) or name.startswith(
                 tuple(itertools.chain(*starts))) or WORDS.match(name) and name in stated_names()
                 or node in trees[path].body and is_asked(path, name, trees)):
-            found.append((path, line, 'P5', "the function '%s' is not in lowercase words" % name))
-        found += [(path, one.lineno, 'P5', "the argument '%s' is not in lowercase words" % one.arg)
-                  for one in ast.iter_child_nodes(node.args)
-                  if isinstance(one, ast.arg) and not LOWER.match(one.arg)
-                  and not any((name, one.arg) in each for each in words)]
-    return found
+            told.append((path, line, 'P5', "the function '%s' is not in lowercase words" % name))
+        told += [(path, one.lineno, 'P5', "the argument '%s' is not in lowercase words" % one.arg)
+                 for one in ast.iter_child_nodes(node.args)
+                 if isinstance(one, ast.arg) and not LOWER.match(one.arg)
+                 and not any((name, one.arg) in each for each in words)]
+    return found, counted
 
 
 def broken_types(tree):
@@ -345,8 +348,7 @@ def main():
     tools = {path: trees[path] for path in taken(root, (CODE,), READS[1])}
     shared = {path: trees[path] for path in shared_of(trees) if path not in tools}
     found += unique_of(tools, trees) + unique_of(shared, trees) + lone_of(trees) + circles_told(calls)
-    found += cased_names(calls, trees)
-    dropped, unshown = lone_calls(calls)
-    found += [(path, line, 'P9', what) for path, line, what in dropped]
-    print(UNTOLD % (len(list(calls.untold())), len(list(calls.blind())), len(unshown)))
+    (dropped, unshown), (named, uncertain) = lone_calls(calls), cased_names(calls, trees)
+    found += named + [(path, line, 'P9', what) for path, line, what in dropped]
+    print(UNTOLD % (len(list(calls.untold())), len(list(calls.blind())), len(unshown), len(uncertain)))
     report(['%s:%d: %s %s' % fault for fault in sorted(found)], len(paths), absent=none_of(READS[1]))

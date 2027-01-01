@@ -172,10 +172,15 @@ class Calls:
         known = self.is_known(node.value) and all(one[0] in (OBJECT, SELF, SUPER) for one in values)
         return {one for value in values for one in self.graph.python_with(value, node.attr)} if known else set()
 
-    def python_above(self, node):
+    def class_of(self, node):
         scope = self.scope_of.get(node)
-        is_method = scope and scope.owner and scope.around.key == scope.owner
-        return self.graph.python_above((OBJECT, scope.owner)) if is_method else ()
+        return (OBJECT, scope.owner) if scope and scope.owner and scope.around.key == scope.owner else None
+
+    def python_above(self, node):
+        return self.graph.python_above(self.class_of(node)) if self.class_of(node) else ()
+
+    def is_open(self, node):
+        return bool(self.class_of(node)) and self.graph.is_open(self.class_of(node))
 
     def below_gives(self, node, givers):
         values = self.graph.read(node.value) - {NONE} if isinstance(node, ast.Attribute) else ()

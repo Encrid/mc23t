@@ -206,6 +206,15 @@ FAULTS = {
     'Python: only the imports of the file itself count': (
         'syntax/python/scopes.py', 'left += [file] if file and file not in left else []', 'left += []',
         ROW % ('a file of ours imports unittest for the other one', 'python_names')),
+    'Python: a name below a class from outside is a fault': (
+        'checks/python/python_style.py', 'told = counted if calls.is_open(node) else found', 'told = found',
+        ROW % ('a class from outside can ask for each name of a method and of its arguments', 'python_names')),
+    'Python: nobody counts a name below a class from outside': (
+        'checks/python/python_style.py', 'told = counted if calls.is_open(node) else found',
+        'told = [] if calls.is_open(node) else found', COUNTED % 'python_names'),
+    'Python: each class of Python asks for more names than it shows': (
+        'syntax/python/value_members.py', 'any(not is_shown(one[1]) if one[0] == PYTHON else',
+        'any(one[0] == PYTHON or', ROW % ('each class above is shown, and none asks for the name', 'python_names')),
     'Python: each text is right for format': (
         'syntax/python/asked_methods.py', 'suppress(ValueError)', 'suppress(KeyError)', 'ValueError: ',
         ENDS % 'python_counts'),
