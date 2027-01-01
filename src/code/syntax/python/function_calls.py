@@ -7,6 +7,9 @@ used_by     A function calls what its calls, decorators and errors name. A name
             alone calls nothing. So a `return`, a field and a table call
             nothing. The later call of that value is read at its own place. A
             class means its `__init__` and what makes its fields.
+nodes_run   The body of a class runs where it stands. So the function around it
+            runs that too. This has an end and gives each node 1 time: a class
+            has only the nodes below it. Its bases are nodes of the function.
 runs        A call hands on a function, and the one that gets it shows that it
             calls it. If no line shows it, the call is counted.
 unsure      The lines with a value of OPEN. Each one is counted.
@@ -50,12 +53,18 @@ class Calls:
         for name, values in self.graph.loose.items():
             self.having.setdefault(name, set()).update(values)
         functions = [key for key in self.graph.inner if not isinstance(self.nodes.get(key), (ast.ClassDef, ast.Module))]
-        self.inside = {key: scope_nodes(self.graph.inner[key].node) for key in functions}
+        self.inside = {key: self.nodes_run(self.graph.inner[key].node) for key in functions}
         self.unsure = set()
         self.runs_own = {key for key, nodes in self.inside.items() if any(
             isinstance(one, ast.Call) and ONE_OF in self.graph.read(one.func) for one in nodes)}
         self.uses = {key: self.used_by(key) for key in functions}
         self.graph.reader = None
+
+    def nodes_run(self, top):
+        nodes = [*scope_nodes(top)]
+        for one in nodes:
+            nodes += scope_nodes(one) if isinstance(one, ast.ClassDef) else []
+        return nodes
 
     def meant(self, values, called=False):
         found, left = set(), list(values)
