@@ -17,6 +17,9 @@ faults     A pull request into the branch of the releases makes a merge commit,
            takes changes, so it merges by rebase too. A token of a run cannot
            read each setting. The check then names the setting, and that is no
            fault.
+STRICT     With it, a pull request must hold the last commit of its branch. So
+           the files that its run tested are the files that land. MOVED and
+           BLOCKED tell which branch needs it, and which one it would close.
 ask        With --answers, a file gives the answers, and no gh runs.
 """
 import json
@@ -37,6 +40,11 @@ SIGNATURES = 'cla-signatures'
 SETTINGS = {'allow_squash_merge': False, 'allow_rebase_merge': True, 'allow_merge_commit': True,
             'delete_branch_on_merge': True, 'merge_commit_title': 'PR_TITLE', 'merge_commit_message': 'BLANK'}
 PROTECTS = ('deletion', 'non_fast_forward')
+STRICT = 'strict_required_status_checks_policy'
+MOVED = ('the ruleset of %s lets a pull request merge after the branch moved, so no run has tested the result: '
+         'set %s to true')
+BLOCKED = ('the ruleset of %s asks for a pull request that holds its last commit. That one is a merge commit, and the '
+           'branch of the changes never gets it, so no release can merge: set %s to false')
 
 
 def ask(root, path, answers):
@@ -71,7 +79,10 @@ def rule_faults(branch, ruleset, kinds, merge=None, checks=None):
         found.append('the ruleset of %s allows the merge methods %s, and only %s is allowed'
                      % (branch, ' '.join(methods or []), merge))
     if checks is not None and 'required_status_checks' in rules:
-        asked = sorted(one['context'] for one in rules['required_status_checks'].get('required_status_checks', []))
+        asks = rules['required_status_checks']
+        if asks.get(STRICT, False) != (merge == 'rebase'):
+            found.append((MOVED if merge == 'rebase' else BLOCKED) % (branch, STRICT))
+        asked = sorted(one['context'] for one in asks.get('required_status_checks', []))
         found += ['the ruleset of %s does not ask for the check %s' % (branch, name) for name in sorted(checks)
                   if name not in asked]
         found += ['the ruleset of %s asks for the check %s, which no active workflow gives' % (branch, name)

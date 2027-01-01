@@ -15,6 +15,8 @@ wrong_rows     1 change of these answers each, and the words that the check must
                wrong. The rule makes each one, and reads each result.
              A workflow that is off gives no check to each branch, so 2 branches
              are 2 faults.
+strict_rows  A branch that changes merge into by rebase is strict. A branch that
+             gets merge commits cannot be strict, or no release could merge.
 unread_rows    A token of a run cannot read each setting. The check then names
                it, and that is no fault.
 """
@@ -35,9 +37,11 @@ RIGHT = {'allow_squash_merge': False, 'allow_rebase_merge': True, 'allow_merge_c
 KINDS = ('deletion', 'non_fast_forward', 'required_linear_history', 'pull_request', 'required_status_checks')
 WRONG = ('the first branch', 'private reports', 'the branch of the signatures', 'a ruleset that is off',
          'a merge method too many', 'a lost check', 'a check too many', 'a workflow that is off')
+STRICT, LOOSE, CLOSED = ('strict_required_status_checks_policy', 'a branch of changes that is not strict',
+                         'a branch of merge commits that is strict')
 RIGHT_PASSES, ONE = 'the right settings are no fault for a project with %s', '1 wrong setting is 1 fault'
 FORMS = WHOLE, PART, NONE = 'a package', 'a package of a part', 'no package'
-CLAIMS = (*(FOUND % one for one in (*RIGHT, *WRONG)),
+CLAIMS = (*(FOUND % one for one in (*RIGHT, *WRONG, LOOSE, CLOSED)),
           *(FOUND % ('a lost rule ' + one) for one in KINDS), UNREAD, TOLD,
           *(RIGHT_PASSES % one for one in FORMS), ONE)
 FAULTS = {
@@ -72,6 +76,13 @@ FAULTS = {
     'a package of a part gives no releases': (
         KNOWN, "for table in (config, *config.get('parts', {}).values())", 'for table in (config,)',
         RIGHT_PASSES % PART),
+    'a branch of changes can move after the last run': (
+        TOOL, "if asks.get(STRICT, False) != (merge == 'rebase'):", "if asks.get(STRICT, False) and merge != 'rebase':",
+        FOUND % LOOSE),
+    'a branch of merge commits can be closed for each release': (
+        TOOL, "if asks.get(STRICT, False) != (merge == 'rebase'):",
+        "if merge == 'rebase' and not asks.get(STRICT, False):",
+        FOUND % CLOSED),
     'the only branch gets a merge commit': (
         TOOL, "rebased = branch == branches['work']", "rebased = branch != branches['release']", RIGHT_PASSES % NONE),
     'nobody says that a setting was not read': (
@@ -86,7 +97,8 @@ def ruleset(number, branch, kinds, merge=None, checks=()):
     if merge:
         rules += [{'type': 'pull_request', 'parameters': {'allowed_merge_methods': [merge]}},
                   {'type': 'required_status_checks',
-                   'parameters': {'required_status_checks': [{'context': one} for one in checks]}}]
+                   'parameters': {STRICT: merge == 'rebase',
+                                  'required_status_checks': [{'context': one} for one in checks]}}]
     return {'id': number, 'enforcement': 'active', 'conditions': {'ref_name': {'include': ['refs/heads/' + branch]}},
             'rules': rules}
 
@@ -112,6 +124,15 @@ def changed(answers, path, change):
     if change(answers[path]) is not None:
         raise OSError('the change of %s gives a value' % path)
     return answers
+
+
+def strict_rows(answers, branches):
+    sides = [('release', CLOSED, 2, 'asks for a pull request that holds its last commit')] * (
+        branches['work'] != branches['release'])
+    for side, what, number, words in [*sides, ('work', LOOSE, 1, 'lets a pull request merge after the branch moved')]:
+        given = changed(answers, '%s/rulesets/%d' % (REPO, number), lambda one, what=what: one['rules'][-1][
+            'parameters'].update({STRICT: what == CLOSED}))
+        yield what, given, 'the ruleset of %s %s' % (branches[side], words)
 
 
 def wrong_rows(draw, answers, branches):
@@ -149,7 +170,7 @@ def wrong_rows(draw, answers, branches):
     for rule in answers[path]['rules']:
         rows.append(('a lost rule ' + rule['type'], changed(answers, path, lambda one, rule=rule: one['rules'].remove(
             rule)), 'the ruleset of %s has no rule %s' % (branch, rule['type'])))
-    return rows
+    return [*rows, *strict_rows(answers, branches)]
 
 
 def answered_by(world, root, answers):
