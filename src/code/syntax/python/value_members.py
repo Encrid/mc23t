@@ -282,9 +282,7 @@ class Members(Flow):
     def held(self, site):
         top = self.root(site)
         tokens = {one for one in self.got(self.contents, top) if one[0] == GIVEN}
-        while isinstance(top, tuple):
-            top = top[0]
-        home = self.homes.get(top)
+        home = self.home_of(top)
         is_other = tokens and home != self.reader and isinstance(self.inner[home].node, (*FUNCTIONS, ast.Lambda))
         return super().held(site) | (self.one_of(self.seen(tokens, None)) if is_other else NOTHING)
 

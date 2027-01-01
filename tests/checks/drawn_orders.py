@@ -8,6 +8,8 @@ circle.
 PLACES    Where the function stands: what the file states for it, the first line
           of `put`, and the text that names the place.
 OWN       Each run of `put` makes such a place again.
+KEPT      `put` makes the table of such a place too. But it also gives the table
+          to a place outside, and the next run takes it back from there.
 WAYS      What the new function calls. With `around` it is the function that
           stood there before, and that is no circle. With `itself` it is what
           stands there at the call, so the new function calls itself.
@@ -18,7 +20,7 @@ turns     The second run of `put` keeps the function that the first run made. So
           there is a circle then, if the place is not of its own.
 hidden    The reader only counts such a call: it does not know how often `put`
           runs. It also counts the call of a field that each object has for
-          itself.
+          itself. What the closure gives can come from the run before.
 """
 PLACES = {
     'class': ('class Place:\n    call = first\n', '', 'Place.call'),
@@ -29,6 +31,14 @@ PLACES = {
     'table': ("PLACE = {{'a': first}}\n", '', "PLACE['a']"),
     'own name': ('', 'place = first', 'place'), 'own table': ('', "place = {{'a': first}}", "place['a']")}
 OWN = 'own name', 'own table'
+KEPT = {
+    'kept by a table': ('KEPT = {{}}\n', "place = KEPT.setdefault('a', {{'a': first}})"),
+    'kept by a field': ('class Place:\n    held = None\n', "place = Place.held = Place.held or {{'a': first}}"),
+    'kept by an argument': ('', "place = old or {{'a': first}}"),
+    'kept by a result': ('', "place = GIVEN[0] or {{'a': first}}"),
+    'kept by a closure': ('class Place:\n    held = None\n',
+                          "place = {{'a': first}}\nPlace.held = Place.held or (lambda: place)\nplace = Place.held()")}
+PLACES.update({name: (*row, "place['a']") for name, row in KEPT.items()})
 WAYS = {'around': 'kept', 'itself': '{p}'}
 LOOPS = 'none', 'both', 'kept'
 FORMS = {
@@ -51,15 +61,17 @@ class After:
         return 0 if done() else (self.call(), 0)[1]
 
 
+GIVEN = [None]
 {place}
 
-def put():
+def put(old):
 {body}
+    return {back}
 
 
 def begin():
     for _ in range({turns}):
-        put()
+        GIVEN[0] = put(GIVEN[0])
 '''
 
 
@@ -70,17 +82,18 @@ class Order:
         keeps, puts, made = FORMS[self.form]
         words = {'p': where, 'c': WAYS[way].format(p=where)}
         keeps, puts = ([line.format(**words) for line in lines] for lines in (keeps, puts))
-        again = self.turns > 1 and place not in OWN
+        again, is_closed = self.turns > 1 and place not in OWN, place == 'kept by a closure'
         self.circle = way == 'itself' or loop == 'both' or again
-        self.hidden = self.circle and (self.form == 'object' or way == 'around' and loop != 'both')
+        self.hidden = self.circle and (self.form == 'object' or way == 'around' and loop != 'both' or is_closed)
         self.step = 'After.__call__' if self.form == 'object' else 'put.' + made
         lines = {'none': [*keeps, *puts], 'both': ['for _ in range(2):', *('    ' + one for one in (*keeps, *puts))],
                  'kept': ['for _ in range(2):', *('    ' + one for one in keeps or ['pass']), *puts]}[loop]
-        body = [one for one in (before, *lines, where + '()') if one]
+        body = [one for one in (*before.splitlines(), *lines, where + '()') if one]
+        back = 'place' if place in ('kept by an argument', 'kept by a result') else 'None'
         is_import = above.startswith('import ')
         self.ways = [place, way, loop, self.form, str(self.turns)]
         self.text = TOP.format(imports=above if is_import else '', place='' if is_import else above + '\n',
-                               body='\n'.join('    ' + line for line in body), turns=self.turns)
+                               body='\n'.join('    ' + line for line in body), turns=self.turns, back=back)
 
     def names(self):
         return [(self.name + '_a.py', self.step)]

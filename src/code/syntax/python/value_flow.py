@@ -27,6 +27,10 @@ in_time     A line has no value that only later lines of its own function put
             gives UNKNOWN there.
 is_later    The order of 2 lines says nothing if a loop has both. A generator
             can run later than its line. A call can give what it just put.
+outside     A table that goes anywhere but into a name of its own function can
+            still be there in the next run. So it is not new in each one. `add`
+            sees each such place: a table, a field, an argument or a result.
+            A table in a table of the same function counts as outside too.
 homes       The function that makes the table. There the table holds what this
             call gives it, and each other place sees the values of all calls.
 GIVEN       An argument has the value of its call. The function that gives it
@@ -122,7 +126,7 @@ class Flow:
         self.hidden, self.loose, self.makers, self.free, self.foreign, self.fields = {}, {}, {}, {}, {}, {}
         self.joined_to, self.closed, self.wants, self.unclear, self.lent, self.readers = {}, {}, {}, {}, {}, {}
         self.blind, self.kinds, self.key_rows, self.runs, self.can_run, self.begun_with = {}, {}, {}, {}, {}, {}
-        self.stores = {}
+        self.stores, self.outside = {}, {}
         self.asked, self.changed, self.mixed, self.wide, self.unsure = set(), set(), set(), set(), set()
         self.last, self.noted, self.added, self.crowds, self.closers = False, {}, {}, [], {}
 
@@ -258,6 +262,9 @@ class Flow:
         values = self.rooted(values)
         if table is self.places or table is self.contents:
             self.note(self.stores, key, {(one, self.at) for one in values if one[0] in PUT})
+        for site in sites_of(values) if table is not self.facts else ():
+            if table is not self.places or key[0] != self.home_of(site):
+                self.note(self.outside, site, {True})
         if not values <= table.get(key, NOTHING):
             self.added.setdefault((id(table), key), (table, key, set()))[2].update(values)
 
@@ -306,12 +313,16 @@ class Flow:
         self.joined_to.update(dict.fromkeys(passed[:-1], passed[-1]))
         return passed[-1]
 
+    def home_of(self, site):
+        while isinstance(site, tuple):
+            site = site[0]
+        return self.homes.get(site)
+
     def held(self, site):
-        site = top = self.root(site)
-        while isinstance(top, tuple):
-            top = top[0]
-        scope = self.inner.get(self.homes.get(top)) if site not in self.mixed else None
-        is_own, values = bool(scope) and scope.key == self.reader, self.got(self.contents, site)
+        site = self.root(site)
+        scope = self.inner.get(self.home_of(site)) if site not in self.mixed else None
+        is_own = bool(scope) and scope.key == self.reader and not self.got(self.outside, site)
+        values = self.got(self.contents, site)
         values = values if site in self.mixed else self.in_time(site, values, is_own)
         return self.seen(values, scope if scope and scope.key == self.reader else None)
 

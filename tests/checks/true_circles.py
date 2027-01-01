@@ -182,6 +182,8 @@ FAULTS = {
         HELD, '\n                    and isinstance(one.target, ast.Name)]', ']', "has no attribute 'id'", RIGHT),
     'a line has each function that a later line puts there': (
         FLOW, 'in values and all(map(self.is_later, every))}', 'in values and not every}', WRONG),
+    'a table that a function makes is new in each run': (
+        FLOW, ' and not self.got(self.outside, site)', '', LOST),
     '2 parts of 1 line have no order': (FLOW, 'return made in reads or ', 'return ', WRONG),
     'the order of 2 lines counts in a loop too': (
         FLOW, ' or isinstance(one, LOOPS) and one in puts for', ' for', NAMED),
