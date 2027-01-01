@@ -61,7 +61,8 @@ trees   2 runs need 1 tree of a source, and one more needs a place that others
 nested  A command in a case waits for ever if it takes the uses of that case
         again. ASKS sees that the command waits for a use, and ends it there.
         The 2 copies of the case wait for other things, such as the folder of
-        the project, and that is no fault.
+        the project, and that is no fault. The name of the outer case looks
+        like a text with a variable (BRACED), and the command gets it as it is.
 memory  A setting asks for more free memory than a machine has. Then 1 case runs
         at a time, and all of them still end. Tools that take notice of the
         memory ask the system for it while a case runs (ASKED). The programs of
@@ -149,6 +150,8 @@ FAULTS = {
         'testing/held_uses.py', "None if 'slots' in case else count", 'count', WHOLE),
     'a command in a case takes the uses of the case again': (
         'testing/case_runs.py', 'USES: uses or False', 'USES: False', NESTED),
+    'the name of a case is a text with variables': (
+        'testing/test_process.py', 'env[name] = str(value)', 'env[name] = expand(str(value), values)', NESTED),
     'a command in a case takes any other use': ('testing/held_uses.py', '    if lost:\n', '    if False:\n', NEEDS),
     'a command in a case takes each slot': ('testing/held_uses.py', '    if part:\n', '    if False:\n', NEEDS),
     'the locks of another folder count as held': (
@@ -157,7 +160,8 @@ FAULTS = {
         'fetching/download.py', 'part = own_name(kept)',
         "part = kept.with_name('%s.%d.part' % (kept.name, __import__('os').getpid()))", PARTS_OF),
     'a text has 1 fixed name before it is whole': (
-        'core/files.py', 'part = own_name(path)', "part = path.with_name(path.name + '.part')", PARTS_OF),
+        'core/files.py', '_put_by_part(own_name(path), path', "_put_by_part(path.with_name(path.name + '.part'), path",
+        PARTS_OF),
     'fetch works in the folder of another run': (
         'fetching/fetch.py', "            folder_held(Path(values['build']).resolve())\n", '            pass\n', HELD),
     'the cases of the tools run in the folder of another run': (
@@ -392,6 +396,7 @@ sys.exit(subprocess.run(
     [sys.executable, *hook, *words], cwd=root, env={**os.environ, 'MTC_ROOT': root, **own}).returncode)
 ''' % (with_stand_ins(ASKS),)
 ALL_MEMORY, FORMS = 1 << 60, ('plain', 'rows', 'seeds')
+BRACED = 'reads {%s} 2 times', '%s goes to {out}'
 
 
 def worked(draw, count, act, **keys):
@@ -520,6 +525,7 @@ def nested(draw, world, project):
         case['run'] = ['{python}', '{root}/tests/inner.py', inner.as_posix(), place,
                        (world.tools.home / 'src' / 'code' / 'commands.py').as_posix(), 'test']
         case['claims'], case['false'] = {'status': 0}, {**case['false'], 'breaks': 'status'}
+        case['name'] = BRACED[at % len(BRACED)] % case['name']
         outer = with_cases(project, [case], uses_of(slots))
         root = world.folder('outer%d' % at, outer.changed(more=(*outer.more, ('tests/inner.py', INNER))))
         said = world.tools.end(world.tools.begin(root, 'test'), late=what)

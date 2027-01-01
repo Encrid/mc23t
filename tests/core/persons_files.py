@@ -26,7 +26,8 @@ named    A run waits while the folder and its lock go away. Windows keeps a file
 BESIDE   Another program removes each file of a folder 1 moment before the tool.
 deep     A program of a test can make a path that is too long for each call of
          the system. This builds it from the lowest folder up, so no path that
-         it uses is long.
+         it uses is long. On Linux, nobody has the right to write into the
+         highest folder.
 TOO_LONG The error of Python on Windows for such a path. Linux gives an error of
          the system, which the tools tell in their own words.
 no_right A folder on Linux with no right, or a file on Windows that is read only.
@@ -88,6 +89,7 @@ FAULTS = {
 FAULTS_OF = {'Windows': {'the first answer of Windows counts': (
     'core/systems/windows.py', '    return found.replace(', '    return found or found.replace(',
     RACED)}, 'Linux': {
+    'the highest folder gets no right': (DOOR, '            SYSTEM.let_delete(top)\n', '', DEEP),
     'a link is what it shows': (DOOR, '    return stat.S_ISLNK(found.st_mode) or', '    return', LINKED),
     'a lock with no name is a lock': (
         'core/locks.py', '        return os.path.samestat(', '        return True or os.path.samestat(', NAMED)}}
@@ -401,6 +403,7 @@ def deep(draw, world):
         high.mkdir()
         os.rename(low, high / ('0' * 200))
         os.rename(high, low)
+    low.chmod(stat.S_IRUSR | stat.S_IXUSR)
     said = world.run(root, 'clean')
     claim(said.status == 0 and not low.exists(), '%s: %d, the folder is there: %s: %s' % (
         DEEP, said.status, low.exists(), said.text[-1500:]))

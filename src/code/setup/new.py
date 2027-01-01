@@ -80,7 +80,7 @@ Report a vulnerability in private: {repository}/security/advisories/new.
 
 ## Install
 
-Python 3.11.4 or a later version, and git.
+Python and git. `project.py` names the version of Python that it needs, if yours is too old.
 
 ## Usage
 

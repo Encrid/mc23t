@@ -36,6 +36,20 @@ late     A case ignores the interrupt, and a fault sends another signal after 2
          so it hears that signal at each speed of the machine.
 held     Windows cannot put a file in the place of one that a program holds. The
          run must then stop and name the file. Linux can.
+untaken  A step names a file that is not there, or a folder. The run must then stop
+         and name the case and the file. A later step sends a signal, or the case ignores one, so
+         on Windows the program has a console. In the second round the program
+         ends by itself, and AT_END lets the tools stop it only after that. The
+         run must then tell its status too.
+inherited
+         The tools ignore each signal, as below `nohup`. A case sends 1 of them
+         to its program, and the program looks first if it ignores 1 of them too.
+         Then it ends at once with the status DEAF. Else it holds the signal back
+         before it is ready, and takes it then. So the signal is never too early.
+         Only Linux has such signals.
+absent   A case runs a program that is not there. With a signal that is ignored,
+         something else starts it: a console, a shell or a small Python. The run
+         must say the same in each way.
 """
 import platform
 import re
@@ -50,10 +64,14 @@ from projects.languages import LANGUAGES
 from projects.put_files import put_text
 from projects.small_projects import HERE, draw_project, files_of
 from projects.speaker import OVER, SENT, TOLD
+from projects.states import with_stand_ins
 from projects.toml_text import toml_text
 
 RIGHT, PORTS = '%s has its right result', 'each run of a case has a port of its own'
 READ = 'a case that reads the files of each target runs for each one'
+UNTAKEN = 'a run names the case and the file of a wrong step, and how its program had ended'
+INHERITS = 'a program hears the signal of its case, also if the tools ignore it'
+ABSENT = 'a run says which program of a case is not there'
 OTHERS, HELD = 'the last lines name each case that does not run here', 'a run names the file that a program holds'
 SLOWEST = 'a run names its 10 slowest cases in their order'
 COUNTS, ROUNDS = 'a red case tells how many of its copies are bad', 'a run of rounds ends at its first red round'
@@ -134,11 +152,53 @@ FAULTS = {
         "for start in [use['run'][0], use['helper']['run'][0]]:", "KeyError: 'helper'", READ),
     'the run that counts the branches hides the red cases': (
         'testing/test.py', 'reports += [left_told, lambda: differed(wrong, False)]', 'reports += [left_told]',
-        'the run of the branches ends with the red cases')}
+        'the run of the branches ends with the red cases'),
+    'nobody tells that the program had ended before': (
+        'testing/test_process.py', "over = running['proc'].poll() is not None", 'over = False', UNTAKEN),
+    'nobody tells which case has a wrong script': (
+        'testing/test_process.py', "'name': (use or {}).get('name')}", "'name': None}", UNTAKEN),
+    'a program that is not there gets the text of the system alone': (
+        'testing/process_signals.py', 'except FileNotFoundError:', 'except KeyError:', ABSENT)}
 FAULTS_OF = {'Windows': {
+    'a console gives the number of the error alone': (
+        'testing/systems/windows.py', 'in NOT_THERE:', 'in ():', ABSENT),
+    'a program in a console does not tell if it has ended': (
+        'testing/systems/windows.py', '    def poll(self):\n', '    def unasked(self):\n',
+        "AttributeError: 'Console' object has no attribute 'poll'", UNTAKEN),
     'a held file stops the tool with its own error': (
-        'testing/test_process.py', 'except PermissionError:', 'except KeyError:', HELD)}}
+        'testing/test_process.py', 'except PermissionError:', 'except KeyError:', HELD)}, 'Linux': {
+    'a shell tells that a program is not there': (
+        'testing/systems/posix.py', '    if not shutil.which(place,', '    if False and (place,', ABSENT),
+    'a program inherits the ignored signals of the tools': (
+        'testing/systems/posix.py', '    if lost:\n', '    if False:\n', INHERITS),
+    'a program inherits the ignored signals that its script does not send': (
+        'testing/systems/posix.py', 'name) for name in SIGNALS.values())', 'SIGNALS[name]) for name in names)',
+        INHERITS)}}
 TABLES, COPIES = 5, 2
+DEAF, IGNORES_ALL = 4, '''import signal
+for one in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+    signal.signal(one, signal.SIG_IGN)
+'''
+LISTENS = '''import signal, sys
+number = getattr(signal, sys.argv[1])
+if signal.SIG_IGN in map(signal.getsignal, (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)):
+    sys.exit(%d)
+signal.pthread_sigmask(signal.SIG_BLOCK, [number])
+print('ready', flush=True)
+sys.exit(signal.sigwait([number]) != number)
+''' % DEAF
+ENDS_WITH, AT_END = 3, '''from testing import test_process
+stop = test_process.script_stop
+
+
+def at_end(running, text):
+    while running['proc'].poll() is None:
+        time.sleep(0.01)
+    stop(running, text)
+
+
+test_process.script_stop = at_end
+'''
 STORES = {'no_llvm': ('archives', 'llvm')}
 ARTIFACTS = '.toolchain/config/artifacts.toml'
 READABLE = 'read.txt'
@@ -169,7 +229,7 @@ STATED = HANGS, IGNORES, CUTS, PAUSES, MUTES, LONG, RAW, HELPS, WAITS, SILENT = 
 CLAIMS = (*(RIGHT % name for name in STATED), *(RIGHT % shape.name for shape in (ENDED, *SHAPES)),
           RIGHT % 'a drawn table', RIGHT % 'a drawn case', 'a run with a red case ends with 1',
           'the run of the branches ends with the red cases', 'a red case keeps its files',
-          PORTS, OTHERS, READ, HELD, SLOWEST, COUNTS, ROUNDS, THEIRS, NO_GROUP)
+          PORTS, OTHERS, READ, HELD, UNTAKEN, INHERITS, ABSENT, SLOWEST, COUNTS, ROUNDS, THEIRS, NO_GROUP)
 
 
 HOOK = '''import os
@@ -309,6 +369,53 @@ def held(draw, world, root):
           '%s: %d: %s' % (HELD, said.status, said.text[-2000:]))
 
 
+def untaken(draw, world, root):
+    for ends in (False, True):
+        ready, lost = draw.word(), 'tests/%s.txt' % draw.word()
+        text, step = draw.pick((
+            ('removes %s/%s, and it does not exist' % (root.as_posix(), lost), {'remove': ['{root}/' + lost]}),
+            ('removes %s/tests, and it is not a file' % root.as_posix(), {'remove': ['{root}/tests']}),
+            ('puts %s/%s, and it does not exist' % (root.as_posix(), lost), {'put': {'{case}/new.txt': lost}}),
+            ('puts %s/tests, and it is not a file' % root.as_posix(), {'put': {'{case}/new.txt': 'tests'}})))
+        name = draw.pick(('interrupt', 'termination', 'hang-up', ''))
+        case = {'name': ready, 'run': ['{python}', '{root}/' + SPEAKER, 'say=' + ready, *(
+            ['end=%d' % ENDS_WITH] if ends else ['read'])], 'claims': {'line': [ready]}, 'process': 'command',
+                'script': [{'wait': ready, **step}] + [{'signal': name}] * bool(name),
+                **({} if name else {'ignore': ['interrupt']}),
+                'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'}}
+        put_text(root / 'tests' / 'cases' / 'untaken.toml', toml_text({'case': [case]}))
+        said = world.run(root, 'test', '--group', 'untaken', hook=with_stand_ins(AT_END if ends else ''))
+        wanted = 'the case %s: the script %s%s' % (
+            ready, text, ', and its program had ended with %d ' % ENDS_WITH if ends else '\n')
+        claim(said.status == 1 and wanted in said.text and 'Traceback' not in said.text, '%s: not %r: %d: %s' % (
+            UNTAKEN, wanted, said.status, said.text[-2000:]))
+
+
+def inherited(draw, world, root):
+    cases = [{'name': name.replace('-', '_') + '_' + draw.word(), 'run': ['{python}', 'tests/listens.py', number],
+              'script': [{'wait': 'ready', 'signal': name}], 'claims': {'status': 0}, 'process': 'status',
+              'false': {'run': ['{python}', '-c', 'raise SystemExit(5)'], 'breaks': 'status'}}
+             for name, number in draw.order((
+                 ('interrupt', 'SIGINT'), ('termination', 'SIGTERM'), ('hang-up', 'SIGHUP')))]
+    put_text(root / 'tests' / 'listens.py', LISTENS)
+    put_text(root / 'tests' / 'cases' / 'inherited.toml', toml_text({'case': cases}))
+    said = world.run(root, 'test', '--group', 'inherited', hook=with_stand_ins(IGNORES_ALL))
+    lost = [case['name'] for case in cases if case['name'] + ': as written' not in said.lines()]
+    claim(said.status == 0 and not lost, '%s: not %s: %d: %s' % (INHERITS, lost, said.status, said.text[-2000:]))
+
+
+def absent(draw, world, root):
+    for ignores, hook in ((False, ''), (True, ''), *([] if WINDOWS else [(False, IGNORES_ALL)])):
+        lost = draw.pick(('', 'tests/')) + draw.word() + '_lost'
+        case = {'name': draw.word(), 'run': [lost, 'word'], 'claims': {'status': 0}, 'process': 'status',
+                **({'ignore': ['interrupt']} if ignores else {}),
+                'false': {'run': ['{python}', '-c', 'raise SystemExit(5)'], 'breaks': 'status'}}
+        put_text(root / 'tests' / 'cases' / 'absent.toml', toml_text({'case': [case]}))
+        said = world.run(root, 'test', '--group', 'absent', hook=with_stand_ins(hook))
+        claim(said.status == 1 and 'a case runs %s, and that program is not there' % lost in said.text
+              and 'Traceback' not in said.text, '%s: %s: %d: %s' % (ABSENT, lost, said.status, said.text[-2000:]))
+
+
 def repeated(draw, world, root):
     count, name = 2 + draw.below(4), draw.word()
     for group, claimed, words, wanted in (
@@ -390,7 +497,7 @@ def holds(draw, world):
         ('tests/cases/drawn.toml', text), (SPEAKER, speaker), (WORDS, 'the words'),
         (ARTIFACTS, files_of(project)[ARTIFACTS] + PLACING))))
     keeps, branches = list(AIMED)[:2]
-    if world.aimed not in (HELD, COUNTS, ROUNDS, THEIRS, NO_GROUP, branches):
+    if world.aimed not in (HELD, UNTAKEN, INHERITS, ABSENT, COUNTS, ROUNDS, THEIRS, NO_GROUP, branches):
         said = tested(world, root)
         if world.aimed in ('', OTHERS, READ):
             read_by_each(whole, said)
@@ -406,8 +513,10 @@ def holds(draw, world):
         repeated(draw, world, root)
     if world.aimed in ('', THEIRS, NO_GROUP):
         elsewhere(draw.inner('theirs'), world, root)
-    if world.aimed in ('', HELD):
-        held(draw, world, root)
+    for name, judge in {HELD: held, UNTAKEN: untaken, ABSENT: absent,
+                        **({} if WINDOWS else {INHERITS: inherited})}.items():
+        if world.aimed in ('', name):
+            judge(draw.inner(name), world, root)
     return repr(sorted(wanted.items()))
 
 

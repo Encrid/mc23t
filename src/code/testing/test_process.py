@@ -4,6 +4,8 @@
 """test_process runs the program of a case, types its input and does the steps of
 its script.
 
+environment  What the tools tell a program, for example the name of a case. No
+             name in it is a variable: only what a case states has these.
 free_port    Asks the system for a port that nobody uses.
 timed_start  The time of a table starts again at each answer, so it is the time
              of 1 row. A case whose own run waits for a lock gets its
@@ -17,6 +19,7 @@ fed          Waits for the end of the program too. The end of its group
 scripted     Copies all files of a step first, and then renames them. So a
              program sees them change close together. It gives the text that
              the program never wrote, since no later step ran then.
+script_stop  A wrong script is a fault of the table, so the whole run ends.
 MARK         The first line of the answer of a row.
 """
 import collections
@@ -47,7 +50,7 @@ def environment(changes, values):
                **values.get('program_environment', {}))
     for name, value in changes.items():
         if value is not False:
-            env[name] = expand(str(value), values)
+            env[name] = str(value)
         elif name in env:
             del env[name]
     return {**env, **SYSTEM.memory_environment(env)}
@@ -74,7 +77,8 @@ def free_port():
 
 def timed_start(argv, root, timeout, env=None, use=None, processor=None):
     proc = process_signals.started(argv, root, env, use or {}, processor)
-    running, waits = {'proc': proc, 'late': threading.Event(), 'said': []}, Path((env or {}).get('MTC_WAITS', ''))
+    running = {'proc': proc, 'late': threading.Event(), 'said': [], 'name': (use or {}).get('name')}
+    waits = Path((env or {}).get('MTC_WAITS', ''))
 
     def stop():
         with contextlib.suppress(OSError):
@@ -144,7 +148,8 @@ def script_stop(running, text):
     over = running['proc'].poll() is not None
     running['proc'].kill()
     code = running['proc'].wait()
-    die('%s, and its program had ended with %s' % (text, status(code)) if over else text)
+    die('the case %s: %s%s' % (running['name'], text, ', and its program had ended with %s' % status(code) if over
+                               else ''))
 
 
 def removals_of(running, step, values):

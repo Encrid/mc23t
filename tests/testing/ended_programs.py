@@ -45,6 +45,11 @@ DEEP     The ends whose programs start more programs.
 after    The 1 worker of `stop` has a second case. The stop ends the program of the
          first one, and that says nothing about the case. So it is not red, and
          the second one never starts.
+script   The script of the case removes a file that is not there, when all programs
+         run. This is a fault of the table, so the run ends, and it leaves no
+         program. A later step has a signal, so Windows gives the case a console.
+         The first program ends by itself. Else the tools would wait for it with
+         no end, if a fault lets them lose its group.
 LATER    The last step of the tool after a stop waits until no worker has a case.
          So a case that goes on after the stop has judged it then, or started
          the next one. If the stop left a program, the worker waits for that
@@ -65,6 +70,11 @@ ELSE     The main thread waits for the case. Then another thread gets the signal
          the tools in that thread. If the tools take the signal and do not wake
          the main thread, the stand-in says so and ends the tool. SENT has the
          status after each signal. Only Linux has them.
+NOHUP    The tools start with 1 signal ignored, as below `nohup`. When the main
+         thread waits for the case, this thread gets that signal. Then it lets
+         the case end. Linux drops an ignored signal at once. Else Python calls
+         the function of the tools before the main thread goes on, so the run
+         cannot end well before that.
 over     At its end the rule writes a file for all programs, so those of a fault
          end too. Else the case of this rule would leave programs. The file is
          outside of the folder of the seed, since the next seed removes that
@@ -88,20 +98,24 @@ from projects.small_projects import Project
 from projects.states import need_met, need_unseen, second_look, with_stand_ins
 from projects.toml_text import toml_text
 
-ENDS, KINDS = (('good',), ('soon',), ('stop',), ('hang', 'helper'), ('fail', 'clean')), ('held', 'free', 'alone')
+ENDS = ('good',), ('soon',), ('stop',), ('hang', 'helper'), ('fail', 'clean'), ('script',)
+KINDS = 'held', 'free', 'alone'
 WINDOWS = sys.platform == 'win32'
 NAMED, UNNAMED = 'leaves programs that still run: ', 'the output does not name each program that is left'
 LEFT, LATE, SOON, ALONE = 'a program of the case still runs', 'the tool does not end', 40, 90
-DEEP = 'good', 'soon', 'stop', 'fail'
+DEEP = 'good', 'soon', 'stop', 'fail', 'script'
 SHORT, LIMIT, COPIES = ('good', 'hang', 'helper'), 12, 2
 READERS, MOMENTS = ('test', 'package'), 3
 STARTED, STATUS = 'the case starts each program', 'the end %s has a wrong status'
 UNJUDGED = 'a stop judges no case and starts no other one'
+WRONG = 'a wrong script leaves a program that still runs'
 TWICE = 'a stop ends a run that ends already'
 OTHER = 'a stop ends the run, also if another thread gets the signal'
+STAYS = 'a signal that was ignored at the start does not end the run'
 HIDDEN = 'a limit hides no program that a good case leaves'
-CLAIMS = HIDDEN, UNNAMED, LEFT, LATE, STARTED, UNJUDGED, TWICE, OTHER, *(STATUS % end for ends in ENDS for end in ends)
-AIMED = {UNNAMED: 0, STATUS % 'soon': 1, LEFT: 2, UNJUDGED: 2, LATE: 3}
+CLAIMS = (HIDDEN, UNNAMED, LEFT, LATE, STARTED, UNJUDGED, WRONG, TWICE, OTHER, STAYS,
+          *(STATUS % end for ends in ENDS for end in ends))
+AIMED = {UNNAMED: 0, STATUS % 'soon': 1, LEFT: 2, UNJUDGED: 2, LATE: 3, WRONG: 5}
 FAULTS = {
     'a program that holds the output keeps the run': (
         'testing/test_process.py', "set_result(running['proc'].wait())",
@@ -121,11 +135,18 @@ FAULTS = {
         'core/process_groups.py', 'return self.group.looked', 'return self.returncode is not None', HIDDEN),
     'the time limit ends no program': (
         'testing/test_process.py', '        proc.kill()\n        return None\n', '        return None\n', LATE),
+    'a wrong script leaves the programs of the case': (
+        'core/systems/windows.py', 'if not _job_calls().AssignProcessToJobObject(job, handle):',
+        'if not _job_calls():', WRONG) if WINDOWS else (
+        'core/process_tree.py', 'left = [(one, True) for one in sorted(first) if one == self.pid or one not in '
+        'self.groups]', 'left = []', WRONG),
     'a stop of the tool leaves the programs': (
         'core/systems/windows.py', 'Limits(flags=KILL_ON_CLOSE)', 'Limits(flags=0)', LEFT) if WINDOWS else (
         'core/systems/posix.py', 'if signal.signal(number, run) not in', 'if signal.getsignal(number) not in',
         LEFT)}
 FAULTS_OF = {'Linux': {
+    'the tools take a signal that was ignored': (
+        'core/systems/posix.py', ' if signal.getsignal(one) != signal.SIG_IGN]', ']', STAYS),
     'the mark for the end has a lock': (
         'core/process_groups.py', 'threading.Lock(), Mark(), []', 'threading.Lock(), threading.Event(), []', TWICE),
     'nothing wakes the main thread': (
@@ -235,7 +256,30 @@ def profiled(frame, event, _):
 signal.signal(signal.SIGINT, signal.default_int_handler)
 sys.setprofile(profiled)
 '''
-ELSE = FRAMES + '''import signal
+WAITS = FRAMES + '''def waits():
+    names = [one.f_code.co_name for one in main_frames()]
+    with open('/proc/self/stat') as file:
+        state = file.read().rpartition(')')[2].split()[0]
+    return names[0] == 'wait' and 'group_results' in names and state == 'S'
+
+
+'''
+NOHUP = WAITS + '''import signal
+number = %d
+signal.signal(number, signal.SIG_IGN)
+
+
+def sent():
+    while not waits():
+        time.sleep(0.01)
+    signal.pthread_kill(threading.get_ident(), number)
+    met('the ignored signal')
+    Path(%r).touch()
+
+
+threading.Thread(target=sent, daemon=True).start()
+'''
+ELSE = WAITS + '''import signal
 from core.machine import SYSTEM
 woken, signals, kills = [], [], signal.pthread_kill
 
@@ -255,13 +299,6 @@ class Clock:
         if signals and not woken and threading.current_thread() != threading.main_thread():
             seen('the tools took the signal and did not wake the main thread')
         time.sleep(seconds)
-
-
-def waits():
-    names = [one.f_code.co_name for one in main_frames()]
-    with open('/proc/self/stat') as file:
-        state = file.read().rpartition(')')[2].split()[0]
-    return names[0] == 'wait' and 'group_results' in names and state == 'S'
 
 
 def sent(number):
@@ -389,6 +426,8 @@ def project_of(draw, end, folder, over, rows):
             'false': {'run': ['{python}', '-c', 'raise SystemExit(5)'], 'breaks': 'status'}}
     case.update({'run': ['{python}', '-c', 'print()'], 'helper': {'run': run, 'wait': 'ready'}} if end == 'helper'
                 else {'run': run})
+    case.update({'script': [{'wait': 'ready', 'remove': ['tests/data/lost.txt']}, {'signal': 'termination'}]}
+                if end == 'script' else {})
     after = {**case, 'name': draw.word(), 'run': ['{python}', '-c', AFTER, (folder / 'after').as_posix()]}
     return Project(draw.word(), (), (
         ('.toolchain/project.toml', STATED.format(name='ended', layers='"src"').replace(
@@ -409,11 +448,11 @@ def has_ended(path):
         os.close(handle)
 
 
-def living(folder, over):
+def living(folder, over, what):
     put_text(over.with_suffix('.asked'), '')
     left, found, end = started(folder), [], time.monotonic() + SOON
     while left and not found:
-        claim(time.monotonic() < end, '%s: %s: no end and no answer in %d s' % (LEFT, left, SOON))
+        claim(time.monotonic() < end, '%s: %s: no end and no answer in %d s' % (what, left, SOON))
         time.sleep(0.02)
         left = [path for path in left if not has_ended(path)]
         found = [path.relative_to(folder).as_posix() for path in left if path.with_suffix('.lives').is_file()]
@@ -489,8 +528,9 @@ def judged(world, root, folder, end, count, rows, over):
     marks = [path.name for path in (root / 'build').rglob('*.failed')]
     claim(end != 'stop' or not marks and not (folder / 'after').exists(), '%s: %s: %s' % (
         UNJUDGED, marks, said[-2000:]))
-    left = living(folder, over)
-    claim(not left, '%s: after the end %s of %s, these answer: %s' % (LEFT, end, rows, left))
+    what = WRONG if end == 'script' else LEFT
+    left = living(folder, over, what)
+    claim(not left, '%s: after the end %s of %s, these answer: %s' % (what, end, rows, left))
     return rows
 
 
@@ -521,6 +561,20 @@ def stopped_elsewhere(draw, world):
         claim(said.status == SENT[name], '%s: %s: it ended with %d: %s' % (OTHER, name, said.status, said.text[-2000:]))
 
 
+def stayed(draw, world):
+    for name in draw.order(sorted(SENT)):
+        folder, over = world.place / ('stays_' + name), world.place / ('stays_%s.over' % name)
+        folder.mkdir(parents=True)
+        root = world.folder('stays_root_' + name, project_of(draw, 'stop', folder, over, []))
+        try:
+            said = world.tools.end(world.tools.begin(
+                root, 'test', hook=with_stand_ins(NOHUP % (getattr(signal, name), over.as_posix()))), SOON, STAYS)
+        finally:
+            put_text(over, '')
+        need_met('%s: %s' % (STAYS, name), said, 'the ignored signal')
+        claim(said.status == 0, '%s: %s: it ended with %d: %s' % (STAYS, name, said.status, said.text[-2000:]))
+
+
 def hidden(world):
     (world.place / 'build').mkdir(parents=True)
     for way, moment in [(way, moment) for way in READERS for moment in range(1, 1 + MOMENTS)]:
@@ -540,7 +594,9 @@ def holds(draw, world):
         stopped_twice(draw.inner('marks'), world)
     if not WINDOWS and world.aimed in ('', OTHER):
         stopped_elsewhere(draw.inner('else'), world)
-    if world.aimed in (TWICE, OTHER):
+    if not WINDOWS and world.aimed in ('', STAYS):
+        stayed(draw.inner('stays'), world)
+    if world.aimed in (TWICE, OTHER, STAYS):
         return ''
     rows = [at for at in range(len(ENDS)) if AIMED.get(world.aimed, at) == at]
     with concurrent.futures.ThreadPoolExecutor(len(rows)) as pool:

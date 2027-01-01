@@ -42,6 +42,8 @@ real_path     Python asks Windows more than 1 time. If the folder comes or goes
               between 2 questions, the answer has a prefix, or names the place
               of deleted files.
 let_delete    Windows deletes no file that is read only.
+long_paths    Windows has a setting for them, and it is off at first. Without
+              it, each path of 260 letters or more counts as not there.
 plain_archive The tar of Windows 11 reads zstd since October 2023. It writes
               the same files into a tar with no compression, since no Python
               before 3.14 can read it.
@@ -67,7 +69,8 @@ PROGRAMS, MOST, ASKS, LONGEST = 3, 1024, 0x1000, 32768
 WAITS, ENDED, NOBODY, TOO_SMALL = 0x100000, 0, 87, 122
 FLAGS_AT, FILLED, A_CORE = 0xBC, 0x20, 0
 BUSY = (errno.EACCES, errno.EDEADLOCK)
-MACHINE = r'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
+CONTROL = r'SYSTEM\CurrentControlSet\Control'
+MACHINE, FILES = CONTROL + r'\Session Manager\Environment', CONTROL + r'\FileSystem'
 GONE, WHOLE = '\\$Extend\\$Deleted\\', '\\\\?\\'
 DELETE, SHARED, EXISTING, REPLACES, RENAMES = 0x10000, 7, 3, 3, 22
 
@@ -342,6 +345,12 @@ def plain_archive(archive, plain):
 
 def let_delete(path):
     os.chmod(path, stat.S_IWRITE)
+
+
+def long_paths():
+    with contextlib.suppress(FileNotFoundError), winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, FILES) as key:
+        return winreg.QueryValueEx(key, 'LongPathsEnabled')[0] == 1
+    return False
 
 
 def _rename_calls():

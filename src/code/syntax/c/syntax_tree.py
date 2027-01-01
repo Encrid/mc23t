@@ -74,7 +74,7 @@ from pathlib import Path
 
 from core import locks, time_limits
 from core.file_states import Held
-from core.files import read_whole, stored_text
+from core.files import old_removed, read_whole, stored_text
 from core.own_writes import cleared, need_at
 from core.report import die
 from core.tool_commands import compiler_env, status
@@ -424,6 +424,8 @@ def read_tree(path, key):
 
 def pruned(folder, keys):
     old, gone = time.time() - UNREAD_DAYS * 86400, 0
+    for place in (folder, *folder.glob('*/')):
+        old_removed(place)
     for path in (*folder.glob('*.json'), *folder.glob('*.facts')):
         with contextlib.suppress(OSError):
             if path.stem not in keys and path.stat().st_mtime < old:

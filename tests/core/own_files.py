@@ -33,8 +33,8 @@ FAULTS = {
         'setup/git_hooks.py', "if hook.is_file() and MARK not in", "if hook.is_file() and MARK in",
         'the hook of a person stays'),
     'a build writes beside the sources': (
-        'core/files.py', "    path.parent.mkdir(parents=True, exist_ok=True)\n    part =",
-        "    path.parent.mkdir(parents=True, exist_ok=True)\n    open('kept.txt', 'w').close()\n    part =",
+        'core/files.py', "    path.parent.mkdir(parents=True, exist_ok=True)\n    try:",
+        "    path.parent.mkdir(parents=True, exist_ok=True)\n    open('kept.txt', 'w').close()\n    try:",
         'a command changes no file of a project')}
 CLAIMS = ('the hook of a person stays', 'a command changes no file of a project',
           USER, 'an output with a folder of its own stays', 'git lists no settings of 1 machine')

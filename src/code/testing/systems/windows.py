@@ -5,7 +5,9 @@
 posix.py has the same functions.
 
 Console  Windows sends such an event only to a console, so the program gets one
-         that nobody sees. Its input and its output stay pipes.
+         that nobody sees. Its input and its output stay pipes. It has each
+         name that test_process and case_runs ask of a Program: stdin, stdout,
+         group, ended, poll, wait and kill.
 TRIES    Counts the tries and not the time, since a busy machine can need
          seconds for 1 try.
 """
@@ -23,6 +25,7 @@ from core.report import die
 from core.systems.windows import SUSPENDED, TOO_SMALL
 
 EVENTS, TRIES, REFUSED = {'interrupt': 0, 'termination': 1}, 40, 0xFFFFFFFF
+RUNS, NO_LIMIT, NOT_THERE = 0x102, 0xFFFFFFFF, (2, 3)
 EVENT = ("import ctypes, sys; k = ctypes.WinDLL('kernel32', use_last_error=True); pid, event = map(int, sys.argv[1:]); "
          "sys.exit(0 if k.AttachConsole(pid) and k.SetConsoleCtrlHandler(None, True) "
          "and k.GenerateConsoleCtrlEvent(event, pid * event) else ctypes.get_last_error() or 1)")
@@ -110,9 +113,11 @@ class Console:
                            errors=out_write, attributes=ctypes.cast(attributes, ctypes.c_void_p))
         info, flags = process_type(), 0x80000 | 0x400 | SUSPENDED | (0x200 if grouped else 0)
         line = ctypes.create_unicode_buffer(subprocess.list2cmdline(argv))
-        self.check(k.CreateProcessW(None, line, None, None, True,
-                                    flags, _environment_block(given['env']),
-                                    str(given['cwd']), ctypes.byref(start), ctypes.byref(info)), 'CreateProcessW')
+        made = k.CreateProcessW(None, line, None, None, True, flags, _environment_block(given['env']),
+                                str(given['cwd']), ctypes.byref(start), ctypes.byref(info))
+        if not made and ctypes.get_last_error() in NOT_THERE:
+            raise FileNotFoundError(argv[0])
+        self.check(made, 'CreateProcessW')
         self.group = Group(given['processor'])
         try:
             self.group.take(info.pid, info.process)
@@ -182,11 +187,18 @@ class Console:
     def kill(self):
         self.group.kill()
 
-    def wait(self):
-        code = ctypes.c_ulong()
-        self.check(self.k.WaitForSingleObject(self.process, 0xFFFFFFFF) == 0, 'WaitForSingleObject')
+    def code_after(self, most):
+        code, state = ctypes.c_ulong(), self.k.WaitForSingleObject(self.process, most)
+        self.check(state in (0, RUNS), 'WaitForSingleObject')
         self.check(self.k.GetExitCodeProcess(self.process, ctypes.byref(code)), 'GetExitCodeProcess')
+        return None if state else code.value
+
+    def poll(self):
+        return self.code_after(0)
+
+    def wait(self):
+        code = self.code_after(NO_LIMIT)
         self.ended = True
         self.group.close()
         self.close()
-        return code.value
+        return code

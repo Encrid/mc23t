@@ -5,6 +5,8 @@ This page tells what each command does, what the tools leave in the output folde
 A project does not change it: `settings.md` holds the law and each key that a project can state.
 Each tool starts with a header that says why it works as it does. Read it before you change the tool.
 
+A PC with Windows needs long paths: give the value `LongPathsEnabled` of `HKLM\SYSTEM\CurrentControlSet\Control\FileSystem` a 1. `fetch` says it if they are off.
+
 ## Commands
 
 | Command | Result |

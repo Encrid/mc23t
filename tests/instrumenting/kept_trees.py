@@ -49,6 +49,9 @@ shares   The project of `spends` asked for the macros before. A run with a fault
          of this claim has a small project for that.
 ONLY_SHADERS
          A header whose code no tree of C shows.
+STOPPED  Keeps an answer with the tools, and the system ends the program just
+         before the answer gets its name. A day later, the next run does the
+         same work. The part of the first run goes then, and a younger one stays.
 NAMES    The names and the macros in the headers of a compiler stay in files beside
          them. A compiler that a person installed gets no file.
 bodies   The macros of 1 header: 2 bodies of 1 name, a body of 2 lines, and a name
@@ -184,6 +187,26 @@ told(locked, 'three', 'commands.py')
 told(locked, 'three', 'commands.py')
 print('beside' if (locked / 'macros').is_dir() else 'alone')
 """
+ENDS = 9
+STOPPED = """import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(sys.argv[2]))
+from building.c import predefined_macros as macros
+from syntax.c import syntax_tree
+
+way, build, name, ends = sys.argv[1].split('|')
+build = Path(build)
+macros.said_by, macros.store_folder = lambda command: '#define ONE 1\\n', lambda: build
+if ends:
+    os.replace = lambda *_: os._exit(%d)
+if way == 'macros':
+    macros.macros_given({'zig': str(build / 'zig.exe'), 'build': str(build / 'one'), 'jobs': 1}, [('a-b-c', [])])
+else:
+    syntax_tree.pruned(build / 'trees', ())
+    syntax_tree.stored_at(build / name / 'answer.json', {})
+""" % ENDS
 SPENT = """import concurrent.futures.process as processes
 import os
 import runpy
@@ -240,12 +263,13 @@ ASKED = 'a question about a command links nothing'
 SPARED = 'a check plans each artifact 1 time for a language, and starts the readers of the trees 1 time'
 RENEWED = 'another environment or another compiler gives new macros'
 LOCKED = 'a store that this run cannot write gives its answers and keeps none'
+LEFT = 'what a stopped run left beside the kept answers goes'
 LOCKED_PLACE = Path(__file__).resolve().parents[2] / 'src' / 'code'
 SHARED = 'the projects of a store ask a compiler 1 time for its macros'
 ASIDE = 'a check asks 1 time what the shaders take of all headers'
 READ = {SPARED: ('c', 'cxx'), ASIDE: ('c', 'slang')}
 CLAIMS = (CODE, KEPT, GONE, ANSWER, STAYS, BESIDE, EDITED, ASKED, BODIES, FETCHED, SPARED, ASIDE, SHARED,
-          RENEWED, LOCKED)
+          RENEWED, LOCKED, LEFT)
 FAULTS = {
     'each group of trees starts its own readers': (
         'syntax/c/tree_facts.py', '        if not self.pool:', '        if True:', SPARED),
@@ -255,6 +279,13 @@ FAULTS = {
         'building/c/predefined_macros.py', 'if zig.is_relative_to(store_folder())', 'if zig', BESIDE),
     'a store that nobody can write stops the check': (
         'building/c/predefined_macros.py', 'with contextlib.suppress(OSError):', 'if True:', OF_SYSTEM, LOCKED),
+    'a part has a name that nobody knows later': (
+        'core/files.py', '_put_by_part(part_beside(path), path',
+        "_put_by_part(path.with_name(part_beside(path).name[-13:]), path", LEFT),
+    'the parts beside the trees stay': (
+        'syntax/c/syntax_tree.py', '        old_removed(place)\n', '        pass\n', LEFT),
+    'the parts beside the macros stay': (
+        'building/c/predefined_macros.py', '                old_removed(folder)\n', '', LEFT),
     'an old environment gives the macros': (
         'building/c/predefined_macros.py', '[asked, words, ', '[asked, ', RENEWED),
     'an old compiler gives the macros': (
@@ -420,6 +451,28 @@ def macros_beside(world, root):
         RENEWED, said.text[-1500:]))
 
 
+def stopped(draw, world):
+    root = world.folder('stopped', draw_project(draw.inner('stopped'), languages=('c',)))
+    script, now = world.place / 'stopped.py', time.time()
+    put_text(script, STOPPED)
+    for way, name in (('macros', 'macros'), ('trees', 'trees'), ('trees', 'trees/' + draw.word())):
+        build = root / 'build' / draw.word()
+        build.mkdir(parents=True)
+        put_text(build / 'zig.exe', 'a compiler')
+        words = '%s|%s|%s|' % (way, build.as_posix(), name)
+        said = world.run(root, 'clean', hook=(str(script), words + 'ends'))
+        parts = list((build / name).glob('*.part'))
+        claim(said.status == ENDS and len(parts) == 1, '%s: %s: the run ends with %d and leaves %s: %s' % (
+            LEFT, name, said.status, parts, said.text[-1500:]))
+        then, young = now - (2 + draw.below(9)) * 86400, build / name / ('%s.json.%016x.part' % (way, draw.number()))
+        os.utime(parts[0], (then, then))
+        put_text(young, 'it')
+        said = world.run(root, 'clean', hook=(str(script), words))
+        left = list((build / name).glob('*.part'))
+        claim(said.status == 0 and left == [young], '%s: %s: %d, and there is %s: %s' % (
+            LEFT, name, said.status, left, said.text[-1500:]))
+
+
 def edited(draw, world):
     root = world.folder('edited', draw_project(draw.inner('edited'), languages=('c',)))
     script, tools = world.place / 'edits.py', world.tools.copied(world.place / 'tools')
@@ -474,6 +527,8 @@ def holds(draw, world):
         shares(draw, world)
     if world.aimed in ('', ASKED):
         asks_only(draw, world)
+    if world.aimed in ('', LEFT):
+        stopped(draw.inner('stopped'), world)
     if world.aimed in ('', EDITED):
         edited(draw, world)
     if world.aimed in ('', BESIDE, BODIES, FETCHED, RENEWED, LOCKED):

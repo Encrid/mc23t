@@ -21,7 +21,8 @@ cleared     Removes a file, a link or a whole folder. A link goes, and what it
             gets its right first.
 _nearer     A program of a test can make a path that is too long for a call of
             the system: Linux takes 4095 bytes. So a folder that is FAR goes up
-            to the top before anybody asks for its names.
+            to the top before anybody asks for its names. The top can lack the
+            right for a new name.
 when_free   Windows refuses a file for a moment while another run gives it its
             name, and a new text for a file that somebody reads. So it tries
             again, for `most` seconds.
@@ -39,7 +40,8 @@ own_word    A word that no other run has. The number of a process is no such
             word: in 2 containers with 1 store, 2 processes can have the same.
 part_beside The form of a name of a part.
 old_parts   A run that stopped leaves its file or folder there. Nobody has that
-            name again, so each later one removes what is OLD.
+            name again, so each later one removes what is OLD. In a folder of
+            a person, only the parts of 1 name are ours.
 OLD         The seconds after which no run still works on such a file.
 text_given  The only way out of our folders, for the files that a project gets
             from us. It makes a new file, or changes one whose text the caller
@@ -54,7 +56,6 @@ need_same   Looks again just before the change, since the text took some time.
 """
 import contextlib
 import functools
-import glob
 import os
 import re
 import shutil
@@ -67,7 +68,7 @@ from core.folders import build_folder, lock_folder, machine_folder, start_root, 
 from core.machine import SYSTEM
 from core.report import die
 
-HELD, OLD, FAR, PART = 5, 86400, 2000, re.compile(r'\.[0-9a-f]{16}\.part')
+HELD, OLD, FAR, PART = 5, 86400, 2000, re.compile(r'(.+)\.[0-9a-f]{16}\.part')
 REFUSED = 'refused for %g seconds, since another program holds it or this user has no right'
 OUT = 'MTC_OUT'
 NAMES = (OUT, 'MTC_ROOT', 'MTC_STORE', 'MC23T_LOCKS', 'MC23T_MACHINE')
@@ -178,6 +179,7 @@ def _nearer(folder, top):
             if refused:
                 raise
             _let_change(folder)
+            SYSTEM.let_delete(top)
 
 
 def cleared(path, sure=True, inside=None):
@@ -317,10 +319,11 @@ def part_beside(path):
     return path.with_name('%s.%s.part' % (path.name, own_word()))
 
 
-def old_parts(path):
-    for left in path.parent.glob(glob.escape(path.name) + '.*.part'):
+def old_parts(folder, name=None):
+    for left in folder.glob('*.part'):
+        whole = PART.fullmatch(left.name)
         with contextlib.suppress(OSError):
-            if PART.fullmatch(left.name[len(path.name):]) and time.time() - left.stat().st_mtime > OLD:
+            if whole and name in (None, whole[1]) and time.time() - left.stat().st_mtime > OLD:
                 yield left
 
 
@@ -344,7 +347,7 @@ def text_given(path, text, old=None, mode=None):
     need_same(path, old, text)
     path.parent.mkdir(parents=True, exist_ok=True)
     place = Path(SYSTEM.real_path(path))
-    for left in old_parts(place):
+    for left in old_parts(place.parent, place.name):
         with contextlib.suppress(OSError):
             left.unlink(missing_ok=True)
     part = part_beside(place)

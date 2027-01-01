@@ -6,6 +6,10 @@
 Each project has this file, with the same bytes. It holds no tool: the project
 names 1 commit of my_toolchain, and the tools of that commit do the work.
 
+PYTHON      The oldest Python that CI proves. No other place states it. An
+            older one reads this file and gets 1 sentence. So the file has
+            only what Python 3.8 can read, and main asks for the version first.
+
 ask_git     A hook of git gives its own variables to this program. They would
             send each call of git below to the wrong repository.
 main_clone  All worktrees of a clone share its store. The files of git name it,
@@ -31,12 +35,12 @@ import sys
 import tarfile
 import tempfile
 import time
-import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 CODE = Path('src') / 'code'
 SIGN = CODE / 'toolchain.toml'
+PYTHON = 3, 13
 PARTS = (CODE.as_posix(), 'project.py', 'license', '.gitattributes', '.gitignore')
 STATED = Path('.toolchain') / 'project.toml'
 LOCAL = Path('.toolchain') / 'config' / 'toolchain.local.toml'
@@ -65,7 +69,7 @@ def main_clone():
 
 def table(path, keys):
     try:
-        found = tomllib.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+        found = importlib.import_module('tomllib').loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
     except (OSError, ValueError) as error:
         stop('%s cannot be read: %s' % (path.as_posix(), error))
     mine = found.get('toolchain', {})
@@ -134,6 +138,8 @@ def chosen_tools(given, store):
 
 
 def main():
+    if sys.version_info < PYTHON:
+        stop('this Python is %d.%d, and the tools need %d.%d or a later one' % (sys.version_info[:2] + PYTHON))
     if len(sys.argv) < 2:
         stop("name a command, for example 'fetch', 'check' or 'message'")
     clone = main_clone()

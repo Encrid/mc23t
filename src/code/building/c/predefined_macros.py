@@ -36,7 +36,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from core.files import only_newest
+from core.files import old_removed, only_newest
 from core.folders import store_folder
 from core.own_writes import text_written
 from core.tool_commands import compiler_env
@@ -77,6 +77,7 @@ def macros_given(values, rows):
         with contextlib.suppress(OSError):
             stored_at(folder / (key + '.json'), stored)
             if folder != trees:
+                old_removed(folder)
                 only_newest(folder.glob('*.json'), KEPT)
     return {name: set(names) for name, names in stored.items()}
 

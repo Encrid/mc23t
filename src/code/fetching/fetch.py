@@ -20,6 +20,7 @@ license_paths    The first file is the license of the source itself. Each other
                  one is that of code of others in the same archive.
 licenses_there   The archive can move a license in a new version. So each run
                  looks for the files.
+SHORT            A person reads this at the first command that a project needs.
 """
 from pathlib import Path
 
@@ -28,6 +29,7 @@ from core.file_classes import languages_in
 from core.files import read_whole, sha256, write_whole
 from core.languages import LANGUAGES, language_module
 from core.locks import folder_held
+from core.machine import SYSTEM
 from core.own_writes import need_own, own_path
 from core.report import die
 from core.settings import config_of
@@ -49,6 +51,7 @@ def language_values(config, values):
 
 
 THIRD = '{build}/third_party'
+SHORT = 'Windows has LongPathsEnabled off, so a tool can lose a path of 260 letters or more: docs/toolchain.md'
 
 
 def license_paths(source, values):
@@ -116,6 +119,8 @@ def pins_needed(config, args):
 
 def main():
     args = arguments('--share', toolchain='--toolchain', llvm='--llvm', tests='--tests')
+    if not SYSTEM.long_paths():
+        print(SHORT)
     args.tests = args.tests or args.toolchain
     config = config_of(args.root, args.toolchain)
     home = this_target(config['targets']) or die('fetch runs on a machine of a target')

@@ -22,12 +22,14 @@ SOURCE    An archive that nobody fetched. A build must stop and tell its name.
           Its store has a folder of its own for archives, so a build that
           fetches can also write there. The guard of the rules must stop the
           request of a fetch for it, since it stops each request of a rule.
+SETTING   Gives Windows another value for its long paths, or none.
 """
 import sys
 
 from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.proxy import Proxy
+from projects.put_files import put_text
 from projects.small_projects import draw_project
 from projects.toml_text import toml_text
 from projects.tools import SHARED
@@ -37,7 +39,9 @@ EACH, STOPS = 'fetch --toolchain gets each tool that a rule can use', 'the guard
 OURS = 'a project gets no tool that only the tests of the tools need'
 NEEDS = 'fetch gets LLVM for the share with a case that needs it, and for no other one'
 STOPPED = 'a share with a case that needs LLVM stops without it'
-CLAIMS = (ASKS, LATER, EACH, STOPS, OURS, NEEDS, STOPPED, 'a build names the source that is not fetched',
+PATHS = 'fetch says if Windows has no long paths'
+CLAIMS = (*([PATHS] if sys.platform == 'win32' else []), ASKS, LATER, EACH, STOPS, OURS, NEEDS, STOPPED,
+          'a build names the source that is not fetched',
           'fetch --tests asks the network only for what is not there')
 FAULTS = {
     'fetch --tests gets no tool of the tests': (
@@ -51,7 +55,8 @@ FAULTS = {
     'each share gets LLVM': (
         'fetching/fetch.py', 'args.share is not None and llvm_needed(',
         'args.share is not None or llvm_needed(', NEEDS)}
-FAULTS_OF = {'Linux': {
+FAULTS_OF = {'Windows': {'fetch says nothing of the paths': (
+    'core/systems/windows.py', "'LongPathsEnabled')[0] == 1", "'LongPathsEnabled')[0] is not None", PATHS)}, 'Linux': {
     'no share gets LLVM': ('core/shares.py', "return bool(target.get('sanitize')) and", 'return False and', NEEDS),
     'a share without LLVM leaves the case out': (
         'testing/cases.py', "and not pin_found(config, 'llvm'):", 'and False:', STOPPED)}}
@@ -66,6 +71,29 @@ sha256 = "%064d"
 into = "{build}/third_party/far"
 license = "{far}/license"
 '''
+
+
+SETTING = """import os
+import runpy
+import sys
+import winreg
+
+given, ask = sys.argv[1], winreg.QueryValueEx
+
+
+def told(key, name):
+    if name != 'LongPathsEnabled':
+        return ask(key, name)
+    if not given:
+        raise FileNotFoundError(name)
+    return int(given), winreg.REG_DWORD
+
+
+winreg.QueryValueEx = told
+sys.argv = sys.argv[2:]
+sys.path.insert(0, os.path.dirname(sys.argv[0]))
+runpy.run_path(sys.argv[0], run_name='__main__')
+"""
 
 
 def group_of(draw, needs):
@@ -112,6 +140,15 @@ def source_not_fetched(world, project):
     claim(said.status and 'the server answers 502' in said.text, '%s: %s' % (STOPS, said.text))
 
 
+def says_paths(draw, world):
+    root, script = world.folder('paths', draw_project(draw, languages=('python',))), world.place / 'setting.py'
+    put_text(script, SETTING)
+    for value in ('1', '0', ''):
+        said = world.run(root, 'fetch', hook=(str(script), value))
+        claim(said.status == 0 and ('LongPathsEnabled' in said.text) == (value != '1'), '%s: with "%s": %d: %s' % (
+            PATHS, value, said.status, said.text[-900:]))
+
+
 def tools_of_rules(world):
     left = [name for name in SHARED[1:] if not asked_by(
         world, world.folder('bare'), 'no_' + name, 'fetch', '--toolchain', *['--llvm'] * (name == 'llvm'))[1]]
@@ -129,13 +166,15 @@ def never_asked(world, root):
 
 def holds(draw, world):
     project = draw_project(draw, least=len(LANGUAGES))
+    if PATHS in CLAIMS and world.aimed in ('', PATHS):
+        says_paths(draw.inner('paths'), world)
     if world.aimed in ('', EACH):
         tools_of_rules(world)
     if world.aimed in ('', ASKS):
         source_not_fetched(world, project)
     if world.aimed in ('', NEEDS, STOPPED):
         shares_with_llvm(draw.inner('shares'), world)
-    if world.aimed not in (ASKS, EACH, NEEDS, STOPPED):
+    if world.aimed not in (PATHS, ASKS, EACH, NEEDS, STOPPED):
         root = world.folder('project', project)
         never = {*never_asked(world, root)}
         claim({*EXTRA} <= never, '%s: only %s' % (OURS, sorted(never)))

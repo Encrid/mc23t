@@ -36,6 +36,7 @@ CHANGE, LOST, MORE = (FOUND % one for one in ('a changed file', 'a lost file', '
 BACK, KEEPS = 'pin gives the bytes back', 'a commit that no repository gives leaves the settings'
 ENTIRE, RIGHTS = 'a pin that stops leaves each file whole', 'pin keeps the rights of a file'
 OLDER = 'the part of a pin that stopped goes away after a day'
+ALONE = 'pin removes no part with a name of a person'
 KINDS = (
     ('a tab before the text', r'(?m)^( +)(runs-on: )', '\t\\1\\2', 'a tab stands before the text'),
     ('an expression with no end', r'(\$\{\{ matrix\.runner) \}\}', r'\1', 'an expression has no end'),
@@ -105,7 +106,7 @@ jobs:
       - run: true
 '''
 CLAIMS = (*(SKIPS % one for one in FORMS), *(REFUSES % one for one in UNREAD), GOOD, CHANGE, LOST, MORE, BACK, KEEPS,
-          ENTIRE, RIGHTS, OLDER,
+          ENTIRE, RIGHTS, OLDER, ALONE,
           *(FOUND % what for what, *_ in KINDS), 'pin writes the workflows of a project',
           'the files that pin writes are no fault', 'the workflows of the tools are no fault',
           'each kind of change has a place')
@@ -130,7 +131,9 @@ FAULTS = {
         'core/own_writes.py', '            _put_named(part, place)\n',
         '            place.write_bytes(part.read_bytes())\n', ENTIRE),
     'the part of a stopped pin stays': (
-        'core/own_writes.py', '    for left in old_parts(place):\n', '    for left in ():\n', OLDER),
+        'core/own_writes.py', '    for left in old_parts(place.parent, place.name):\n', '    for left in ():\n', OLDER),
+    'pin removes each old part': (
+        'core/own_writes.py', 'old_parts(place.parent, place.name)', 'old_parts(place.parent)', ALONE),
     'a tab before a text is no fault': (
         OWN, "* ('\\t' in line[:len(line) - len(line.lstrip())])", '* 0', FOUND % 'a tab before the text'),
     'an open expression is no fault': (
@@ -288,9 +291,13 @@ def stopped_pin(draw, world, kit, root, right):
     path.chmod(0o640)
     wanted = path.stat().st_mode & 0o777
     parts = list(path.parent.glob(path.name + '.*.part'))
-    for left in parts:
+    other = path.with_name('%s.%016x.part' % (draw.word(), draw.number()))
+    put_text(other, old)
+    for left in (*parts, other):
         os.utime(left, (time.time() - 2 * DAY,) * 2)
     said, left = kit.run(root, 'pin'), list(path.parent.glob(path.name + '.*.part'))
+    if not other.is_file():
+        yield '%s: %s: %s' % (ALONE, other.name, said.text[-900:])
     if path.stat().st_mode & 0o777 != wanted:
         yield '%s: %s has %o, and not %o' % (RIGHTS, name, path.stat().st_mode & 0o777, wanted)
     if len(parts) != 1 or left or said.status or path.read_text(encoding='utf-8') != right[name]:
@@ -345,7 +352,7 @@ def holds(draw, world):
         (kit.home / path).parent.mkdir(parents=True, exist_ok=True)
         put_text(kit.home / path, '' if 'config' in path else OWN_SETTINGS)
     repository(kit.home)
-    given, wrong = (CHANGE, LOST, MORE, BACK, KEEPS, ENTIRE, RIGHTS, OLDER), []
+    given, wrong = (CHANGE, LOST, MORE, BACK, KEEPS, ENTIRE, RIGHTS, OLDER, ALONE), []
     if world.aimed in ('', *given):
         wrong += given_faults(draw.inner('given'), world, kit)
     if world.aimed not in given:

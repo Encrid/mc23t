@@ -23,11 +23,16 @@ STORE    The run of the rule has no variable of the tools, as a person at a
 KEPT     Each run has the variable that switches the compiled form off. Such a
          run would compile all tools again.
 2 runs   They get the same commit at the same time, and both must work.
+AGED     Starts project.py as an older Python does: it has another version, and
+         the modules that came later are not there. The grammar OLDEST must
+         read the file too, since an old Python reads it before it can speak.
 """
+import ast
 import contextlib
 import hashlib
 import http.server
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -43,7 +48,8 @@ OWN, WHOLE = 'a project runs the tools of its commit', 'only a whole commit is a
 LOCAL = 'the settings of 1 machine hold whole paths'
 KEPT = 'Python keeps the compiled form of each commit in the store'
 STORE = 'the tools get the store of their project'
-CLAIMS = STORE, OWN, WHOLE, LOCAL, KEPT, 'a run with a commit ends well'
+OLDER = 'a Python that is too old gets 1 sentence'
+CLAIMS = STORE, OWN, WHOLE, LOCAL, KEPT, OLDER, 'a run with a commit ends well'
 FAULTS = {
     'the tools of 1 commit serve each other one': (
         '../../project.py', "place = store / 'commits' / commit", "place = store / 'commits' / 'now'",
@@ -56,7 +62,10 @@ FAULTS = {
     'a person can switch off the compiled form': (
         '../../project.py', "str(store / 'python'), False", "str(store / 'python'), sys.dont_write_bytecode", KEPT),
     'the tools find the store by themselves': (
-        '../../project.py', ', MTC_STORE=str(store))', ')', STORE)}
+        '../../project.py', ', MTC_STORE=str(store))', ')', STORE),
+    'each Python runs the tools': ('../../project.py', 'if sys.version_info < PYTHON:', 'if False:', OLDER),
+    'a new module is read before the version': (
+        '../../project.py', 'import time\n', 'import time\nimport tomllib\n', OLDER)}
 COMMITS = 3
 TOOL = '''import hashlib
 import os
@@ -74,6 +83,16 @@ def main(root):
 '''
 PIN = '[toolchain]\nrepository = "%s"\ncommit = "%s"\n'
 NONE = '0' * 40
+STATED, OLDEST, TOML = re.compile(r'(?m)^PYTHON = (\d+), (\d+)$'), (3, 8), 11
+AGED = '''import runpy
+import sys
+
+version, sys.argv = tuple(map(int, sys.argv[1].split('.'))), sys.argv[2:]
+sys.version_info = (*version, 4, 'final', 0)
+if version < (3, %d):
+    sys.modules['tomllib'] = None
+runpy.run_path(sys.argv[0], run_name='__main__')
+''' % TOML
 
 
 class Served(http.server.BaseHTTPRequestHandler):
@@ -131,8 +150,8 @@ def commits_of(draw, world, origin):
     return found
 
 
-def started(root, *words):
-    running = subprocess.Popen([sys.executable, 'project.py', *words], cwd=root, stdin=subprocess.DEVNULL,
+def started(root, *words, start=()):
+    running = subprocess.Popen([sys.executable, *start, 'project.py', *words], cwd=root, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                env={**fresh_variables(), 'PYTHONDONTWRITEBYTECODE': '1'})
     running.since = time.time(), root
@@ -166,6 +185,22 @@ def local(root, world, word, asked):
     put_text(path, good)
 
 
+def aged(draw, root, world, word, asked):
+    text = (root / 'project.py').read_text(encoding='utf-8')
+    wanted = tuple(map(int, STATED.search(text).groups()))
+    for minor in dict.fromkeys((wanted[1] - 1, TOML - 1, draw.pick(range(OLDEST[1], wanted[1])))):
+        status, said, errors = ended(world.tools, started(root, word, start=('-c', AGED, '3.%d' % minor)))
+        told = 'project.py: this Python is 3.%d, and the tools need %d.%d or a later one\n' % (minor, *wanted)
+        claim(status and not said and not asked and errors == told, '%s: 3.%d: %s%s' % (OLDER, minor, said, errors))
+    _, _, errors = ended(world.tools, started(root, word, start=('-c', AGED, '%d.%d' % wanted)))
+    claim('this Python is' not in errors, '%s: the version that it needs is refused: %s' % (OLDER, errors))
+    try:
+        read = bool(ast.parse(text, feature_version=OLDEST).body)
+    except SyntaxError as error:
+        read = error
+    claim(read is True, '%s: Python %d.%d cannot read it: %s' % (OLDER, *OLDEST, read))
+
+
 def pinned(draw, world, address, asked):
     origin, root = world.place / 'origin', world.place / draw.pick(('project', 'my project'))
     commits, word = commits_of(draw, world, origin), draw.word()
@@ -174,6 +209,7 @@ def pinned(draw, world, address, asked):
     put_text(root / '.toolchain' / 'config' / 'toolchain.local.toml', 
         '[toolchain]\nstore = "%s"\n' % (world.place / 'store').as_posix())
     local(root, world, word, asked)
+    aged(draw.inner('aged'), root, world, word, asked)
     commit = draw.pick(list(commits))
     for name in ('main', 'HEAD', commit[:12], commit[:39] + 'A', NONE):
         named(root, address, name)

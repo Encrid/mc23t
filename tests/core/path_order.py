@@ -23,7 +23,8 @@ CLAIMS = STATED, FOUND, LEFT
 OWN = '../../tools/path_order.py'
 FAULTS = {
     'the files of a project have no key': (
-        'core/files.py', "'**') else pattern, **CASED), key=Path.as_posix)", "'**') else pattern, **CASED))", STATED),
+        'core/files.py', "'**'), case_sensitive=True), key=Path.as_posix)",
+        "'**'), case_sensitive=True))", STATED),
     'a name never holds paths': (OWN, 'return given.pop(node.id, [])', 'return []', FOUND),
     'a comprehension gives no paths': (OWN, 'if isinstance(node, DRAWN):', 'if False:', FOUND),
     'the text of a path is a path': (

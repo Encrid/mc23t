@@ -10,7 +10,7 @@ Do not write a vulnerability in a public issue.
 
 ## Install
 
-Python 3.11.4 or a later version, and git. A project needs no other thing: it names 1 commit of my_toolchain, and its `project.py` gets it.
+Python and git. `project.py` refuses a Python that is too old, and names the version that it needs. A project needs no other thing: it names 1 commit of my_toolchain, and its `project.py` gets it.
 
 A new project comes from a clone of my_toolchain:
 

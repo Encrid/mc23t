@@ -42,7 +42,8 @@ plain_archive No target of Linux has an archive in zstd.
 hold_children A signal that ends the tool first ends what it started. The tool
               then ends at once. An exception would wait for its threads, and
               each of them could start 1 more program. Linux cannot do this
-              for SIGKILL.
+              for SIGKILL. A signal that was ignored at the start of the tool
+              stays ignored, as `nohup` wants it for SIGHUP.
 _wake         Python calls such a function only in the main thread, between 2
               steps. But Linux can give the signal to another thread, or just
               before the main thread waits. That wait would then never end. So
@@ -264,7 +265,8 @@ def hold_children(seconds, over, starts):
                 said_at_once('programs that must end still run: %s %s\n' % (', '.join(names), error))
         finally:
             os._exit(128 + number)
-    for number, run in ((signal.SIGTERM, stopped), (signal.SIGHUP, stopped), (signal.SIGURG, lambda *_: None)):
+    ends = [one for one in (signal.SIGTERM, signal.SIGHUP) if signal.getsignal(one) != signal.SIG_IGN]
+    for number, run in [(one, stopped) for one in ends] + [(signal.SIGURG, lambda *_: None)]:
         if signal.signal(number, run) not in (signal.SIG_DFL, signal.SIG_IGN):
             die('the signal %d has a function already' % number)
     told, tells = os.pipe()
@@ -295,6 +297,10 @@ def let_delete(path):
     rights = os.stat(path).st_mode
     if stat.S_ISDIR(rights):
         os.chmod(path, stat.S_IMODE(rights) | stat.S_IRWXU)
+
+
+def long_paths():
+    return True
 
 
 def rename_file(source, target):
