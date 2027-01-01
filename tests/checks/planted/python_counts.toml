@@ -847,7 +847,7 @@ def plant_tell(tree, at):
 [[plants]]
 name = "a lambda, a part of an object and the class of a method stand in the place of a name"
 faults = []
-counts = [0, 1, 0]
+counts = [0, 1, 1]
 changes = [["plant.py", "PLANT_END = 1\n", '''
 import contextlib
 import dataclasses
@@ -926,4 +926,47 @@ def plant_rows(rows):
         return name
     with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as plant_pool:
         rows.update(zip(names, plant_pool.map(plant_one, names)))
+''']]
+
+[[plants]]
+name = "a function with no yield or with yield from can give each object to a with"
+faults = []
+counts = [0, 0, 3]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import contextlib
+
+
+def plant_quiet():
+    return contextlib.nullcontext(1)
+
+
+@contextlib.contextmanager
+def plant_bare():
+    yield
+
+
+def plant_empty():
+    yield
+
+
+def plant_inner():
+    yield 1
+
+
+@contextlib.contextmanager
+def plant_bare_inside():
+    yield from plant_empty()
+
+
+@contextlib.contextmanager
+def plant_given_inside():
+    yield from plant_inner()
+
+
+def plant_held():
+    with contextlib.ExitStack() as held:
+        held.enter_context(plant_quiet())
+        held.enter_context(plant_bare())
+        held.enter_context(plant_bare_inside())
+        held.enter_context(plant_given_inside())
 ''']]

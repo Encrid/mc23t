@@ -9,6 +9,9 @@ givers_of   A function of ours gives a value if a `return` has one. The answer
 value_gives The same for 1 `return`. Each side of an `if` in it counts.
 call_gives  Each function that the call can reach tells it. If the line can
             reach one that no line shows, the answer is None.
+gives_inside
+            A `with` gets what the `yield` of the function gives. A function
+            with no `yield` can give any object. So can one with `yield from`.
 python_gives
             library_answers tells it for each function of Python, and for each
             method of a known class.
@@ -71,8 +74,12 @@ def givers_of(calls):
 
 def gives_inside(call, calls):
     keys = calls.targets_of(call.func) if isinstance(call, ast.Call) else ()
-    return any(isinstance(node, ast.Yield) and node.value for key in keys
-               for node in own_nodes(calls.graph.inner[key].node)) if keys else None
+    told = set()
+    for key in keys:
+        yields = [node for node in own_nodes(calls.graph.inner[key].node) if isinstance(node, WAITS[1:])]
+        gives = any(isinstance(node, ast.Yield) and node.value for node in yields)
+        told.add(gives or (None if not yields or any(isinstance(node, ast.YieldFrom) for node in yields) else False))
+    return most_of(told)
 
 
 def names_of_python(node, calls):
