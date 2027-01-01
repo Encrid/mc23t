@@ -1,0 +1,128 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Names that Python or a library asks for. No other form of them is right.
+checks = ["python_style"]
+names = ["plant"]
+
+[files]
+"plant.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant has no call.
+"""
+PLANT_END = 1
+'''
+
+[[plants]]
+name = "unittest asks a file for the functions around its tests"
+faults = [["P5", "plant.py", 17]]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+from unittest import TestCase
+
+
+def setUpModule():
+    print(1)
+
+
+def tearDownModule():
+    print(TestCase)
+
+
+def setupModule():
+    print(2)
+''']]
+
+[[plants]]
+name = "a file of ours imports unittest for the other one"
+faults = []
+changes = [["plant_near.py", "", '''# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant_near has a class for the tests.
+"""
+import unittest
+
+
+class PlantCase(unittest.TestCase):
+    pass
+'''], ["plant.py", "PLANT_END = 1\n", '''
+import plant_near
+
+
+def setUpModule():
+    print(plant_near.PlantCase)
+''']]
+
+[[plants]]
+name = "nobody asks a file without unittest for such a function"
+faults = [["P5", "plant.py", 9]]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import json
+
+
+def setUpModule():
+    print(json.dumps(1))
+''']]
+
+[[plants]]
+name = "unittest asks for no such function in a class or in a function"
+faults = [["P5", "plant.py", 10], ["P5", "plant.py", 15]]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import unittest
+
+
+class PlantCase(unittest.TestCase):
+    def setUpModule(self):
+        print(1)
+
+
+def plant_run():
+    def setUpModule():
+        print(2)
+    return setUpModule
+''']]
+
+[[plants]]
+name = "unittest asks 2 files for the same name in lowercase words"
+faults = []
+changes = [["plant_near.py", "", '''# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant_near has tests too.
+"""
+import unittest
+
+
+def load_tests(loader, tests, pattern):
+    return unittest.TestSuite([loader, tests, pattern])
+'''], ["plant.py", "PLANT_END = 1\n", '''
+import unittest
+
+
+def load_tests(loader, tests, pattern):
+    return unittest.TestSuite([tests, loader, pattern])
+''']]
+
+[[plants]]
+name = "unittest does not ask for a usual name, so only 1 file has it"
+faults = [["P6", "plant_near.py", 9], ["P6", "plant.py", 9]]
+changes = [["plant_near.py", "", '''# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant_near has tests too.
+"""
+import unittest
+
+
+def plant_suite(loader, tests, pattern):
+    return unittest.TestSuite([loader, tests, pattern])
+'''], ["plant.py", "PLANT_END = 1\n", '''
+import unittest
+
+
+def plant_suite(loader, tests, pattern):
+    return unittest.TestSuite([tests, loader, pattern])
+''']]

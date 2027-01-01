@@ -21,15 +21,21 @@ stated_names
             in no class. Then the text of a module in STATES has them.
 asked_names What the methods of a class ask for: the texts that begin a name,
             and the arguments that they name.
+asked_of_files
+            The names that a module of Python asks a file of ours for. It takes
+            the file out of `sys.modules`, as unittest does for `setUpModule`.
+is_file     A function of the same module can also give the file, as the one
+            that unittest calls before it asks for `load_tests`.
 """
 import ast
 import builtins
 import dataclasses
 import functools
+import sys
 import types
 
-from syntax.python.library_answers import by_line, text_of_module
-from syntax.python.scopes import code_object, held_member, python_object
+from syntax.python.library_answers import by_line, text_of_module, tree_of
+from syntax.python.scopes import FUNCTIONS, code_object, has_module, held_member, own_nodes, python_object
 
 OF_OBJECT = {'__str__': '__repr__', '__format__': '__str__', '__ne__': '__eq__', '__reduce_ex__': '__reduce__'}
 STATES = 'dataclasses', 'enum'
@@ -122,6 +128,27 @@ def calls_back(owner, member):
 def asked_names(owner):
     rows = [row for member in vars(python_object(owner)) for row in [calls_back(owner, member)] if row]
     return tuple({start for row in rows for start in row.starts}), frozenset().union(*(row.words for row in rows))
+
+
+def is_file(node, givers):
+    return isinstance(node, ast.Subscript) and ast.unparse(node.value) == 'sys.modules' or isinstance(
+        node, ast.Call) and ast.unparse(node.func).rpartition('.')[2] in givers
+
+
+@functools.cache
+def asked_of_files(top):
+    made, found = python_object(top) if has_module(top) else None, set()
+    for name in [one for one in sys.modules if made and (one == top or one.startswith(top + '.'))]:
+        every = [one for one in ast.walk(tree_of(name)) if isinstance(one, FUNCTIONS)]
+        givers = {node.name for node in every if any(
+            isinstance(one, ast.Return) and is_file(one.value, ()) for one in own_nodes(node))}
+        for node in every:
+            nodes = [*ast.walk(node)]
+            files = {one for one, values in values_in(nodes).items() if any(is_file(value, givers) for value in values)}
+            found.update(one.args[1].value for one in nodes if isinstance(one, ast.Call) and len(one.args) > 1
+                         and ast.unparse(one.func) == 'getattr' and ast.unparse(one.args[0]) in files
+                         and isinstance(one.args[1], ast.Constant))
+    return frozenset(found)
 
 
 @functools.cache
