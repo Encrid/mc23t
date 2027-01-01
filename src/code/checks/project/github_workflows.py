@@ -29,13 +29,24 @@ last_faults   A ruleset asks for the last job alone, so the matrix can change
 hidden_faults A job or a step with continue-on-error is always a success.
 
 unread_faults Also for the files of a project. GitHub starts no job of a file
-              that is no YAML, and a check that waits for the job sees nothing.
+              that it cannot read, and a check that waits for the job sees
+              nothing. This finds 3 causes alone: a value with a colon and no
+              quotes, a tab in front of a key, an expression with no end.
+lines_outside The lines that are no text of a block. A tab and a colon are good
+              in such a text.
+
 refused_faults
               A key of the file, of a job or of a step with a wrong name. Or
               a job in `needs` that is not there.
 skipping_faults
               An edit of a pull request starts a workflow again. For GitHub, a
               job that an `if` then skips is the last answer.
+
+ending_faults GitHub reads .yaml too. The checks here read .yml alone, so the
+              tools have no other ending.
+version_faults
+              project.py states the version of Python that the tools promise,
+              and CI proves that one.
 
 triggers_of   The events that start a workflow. YAML has more than 1 form for
               them. None: the form is a different one, and this is a fault.
@@ -71,6 +82,8 @@ KEYS = {
     'job': ('name permissions needs if runs-on snapshot environment concurrency outputs env defaults steps '
             'timeout-minutes strategy continue-on-error container services uses with secrets').split(),
     'step': 'id if name uses run working-directory shell with env continue-on-error timeout-minutes'.split()}
+BEGINS, OPEN = re.compile(r'- |#|["\']?[\w.-]+["\']? *:(?: |$)'), re.compile(r'(?s)\$\{\{(?:(?!\}\}).)*?(?=\$\{\{|\Z)')
+PROMISED = re.compile(r'(?m)^PYTHON = (\d+), (\d+)$')
 BLOCK, QUOTED = re.compile(r'[|>][-+0-9]*'), ('"', "'", '[', '{', '|', '>', '&', '*', '!')
 MOVING = re.compile(r'\b\w+-latest\b')
 PULLED = {'pull_request', 'pull_request_target'}
@@ -156,27 +169,61 @@ def moving_faults(path, text):
             for label in dict.fromkeys(MOVING.findall(text))]
 
 
-def yaml_values(text):
-    above, block = [], None
+def lines_outside(text):
+    block = None
     for number, line in enumerate(text.splitlines(), 1):
-        if block is not None and (not line.strip() or line[:block + 1].isspace()):
+        if block is not None and (not line.strip() or line.startswith(' ' * (block + 1))):
             continue
-        stated, block = KEY.match(line), None
-        if not stated:
-            continue
-        depth, value = len(stated['before']), (stated['value'] or '').split(' #')[0].rstrip()
-        above = [one for one in above if one[0] < depth] + [(depth, stated['key'])]
-        block = depth if BLOCK.fullmatch(value) else None
-        yield number, [key for _, key in above], value
+        stated = KEY.match(line)
+        value = (stated['value'] or '').split(' #')[0].rstrip() if stated else ''
+        block = len(stated['before']) if BLOCK.fullmatch(value) else None
+        yield number, line, stated, value
+
+
+def yaml_values(text):
+    above = []
+    for number, _, stated, value in lines_outside(text):
+        if stated:
+            depth = len(stated['before'])
+            above = [one for one in above if one[0] < depth] + [(depth, stated['key'])]
+            yield number, [key for _, key in above], value
+
+
+def tabs_of(text):
+    depth = 0
+    for number, line, stated, _ in lines_outside(text):
+        spaces, lead = len(line) - len(line.lstrip(' ')), line[:len(line) - len(line.lstrip())]
+        if '\t' in lead and not line.lstrip().startswith('#') and line.strip() and (
+                spaces <= depth or BEGINS.match(line.lstrip())):
+            yield number
+        depth = len(stated['before']) if stated else depth
+
+
+def open_expressions(text):
+    begins = {1, *(number for number, line, _, _ in lines_outside(text) if BEGINS.match(line.lstrip()))}
+    lines = text.splitlines()
+    for first, after in itertools.pairwise((*sorted(begins), len(lines) + 1)):
+        part = '\n'.join(lines[first - 1:after - 1])
+        if not part.lstrip().startswith('#'):
+            yield from (first + part[:found.start()].count('\n') for found in OPEN.finditer(part))
 
 
 def unread_faults(path, text):
     said = [(number, 'the value has a colon, so it needs quotes') for number, _, value in yaml_values(text)
             if not value.startswith(QUOTED) and (': ' in value or value.endswith(':'))]
-    for number, line in enumerate(text.splitlines(), 1):
-        said += [(number, 'a tab stands before the text')] * ('\t' in line[:len(line) - len(line.lstrip())])
-        said += [(number, 'an expression has no end')] * (line.count('${{') > line.count('}}'))
+    said += [(number, 'a tab stands before the text') for number in tabs_of(text)]
+    said += [(number, 'an expression has no end') for number in open_expressions(text)]
     return ['%s:%d: GitHub cannot read this file: %s' % (path, *one) for one in said]
+
+
+def ending_faults(path):
+    return ['%s: the tools have 1 ending for such a file, .yml' % path] * path.endswith('.yaml')
+
+
+def version_faults(path, text, promised):
+    return ['%s:%d: this runs with Python %s, and project.py promises %s' % (path, number, value, promised)
+            for number, keys, value in yaml_values(text)
+            if keys[-1] == 'python-version' and value.strip('"\'') != promised]
 
 
 def known_keys(keys):
@@ -241,13 +288,16 @@ def main():
               for fault in unread_faults(path, text) + (refused_faults(path, text) if WORKFLOW.fullmatch(path) else [])]
     if not holds_tools(root):
         return report(unread, len(texts), 'files of GitHub', absent='the project has no file of GitHub')
+    unread += [fault for path in texts for fault in ending_faults(path)]
     texts = {path: text for path, text in texts.items() if WORKFLOW.fullmatch(path)}
     own = texts.get(TOOLCHAIN, '')
     found = unread + target_faults(TOOLCHAIN, own) + share_faults(TOOLCHAIN, own) + step_faults(TOOLCHAIN, own)
     for path, last in LAST.items():
         found += last_faults(path, texts.get(path, ''), last)
+    stated = PROMISED.search((root / 'project.py').read_text(encoding='utf-8'))
+    promised = '.'.join(stated.groups()) if stated else 'no version: it needs the line PYTHON = <number>, <number>'
     for path, text in texts.items():
-        found += hashed_faults(root, path, text) + moving_faults(path, text)
+        found += version_faults(path, text, promised) + hashed_faults(root, path, text) + moving_faults(path, text)
         found += skipping_faults(path, text) + hidden_faults(path, text)
     for target, row in tools_table()['targets'].items():
         found += moving_faults('src/code/toolchain.toml: %s' % target, row['runner'])

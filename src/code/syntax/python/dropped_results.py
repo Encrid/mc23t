@@ -4,185 +4,109 @@
 """dropped_results finds each call that stands alone although it gives a value.
 
 givers_of   A function of ours gives a value if a `return` has one. The answer
-            of a function that gives nothing is no value.
-SILENT      The functions of Python that give nothing. Python tells it in no
-            form that a program can read. So a function that is not here gives
-            a value, and the rule python_answers calls each one of the list.
-METHODS     The names of the methods of Python that give nothing, for an object
-            whose class no line shows. A method of ours with such a name gives
-            nothing too, else the name would say nothing.
-VALUED      Some classes of Python give a value with a name of METHODS. Here is
-            what makes an object of such a class. If the code uses that and no
-            line shows the class of the object, the call is a fault. ANY is a
-            text, since each file can make 1.
-ours_give   An object is ours, or a module of ours, if no class of Python has
-            the name of the method. A field with this name that can hold a
-            function takes that proof away. Then all our functions with the
-            name must agree.
+            of a function that gives nothing is no value. Where no line shows
+            that answer, nobody knows what the function gives.
+value_gives The same for 1 `return`. Each side of an `if` in it counts.
+call_gives  Each function that the call can reach tells it. If the line can
+            reach one that no line shows, the answer is None.
+python_gives
+            library_answers tells it for each function of Python, and for each
+            method of a known class.
+call_of     The `await` gives the answer of an `async` function. Without it,
+            the call gives an object that never runs, and the line drops that.
 never_back  The last line of such a function stops the tool, so nothing waits
             for its answer. A handler of the stop that goes on takes that away.
-taken_calls A lambda and the end of a line take no answer. The `return` of a
-            function that gives nothing takes none too.
-lone_calls  A call that nothing explains is a fault too, so no gap is green.
+taken_calls A lambda, a `return` and the end of a line take no answer.
+read_places A name of `_` that the code reads drops nothing.
+lone_calls  The faults, and the calls whose answer no line shows. Those are
+            only counted. A line with a different expression does no work. A
+            name of `_` alone drops a value in each form that gives it. Only a
+            loop needs 1.
 """
 import ast
-import builtins
-import collections
-import contextlib
-import functools
-import importlib
-import sys
-import types
 
-from syntax.python.scopes import FUNCTIONS, is_plain, own_nodes, python_object, set_values
+from syntax.python.function_calls import OPEN
+from syntax.python.library_answers import asks_below, most_of, python_ends, python_gives
+from syntax.python.scopes import FUNCTIONS, own_nodes
+from syntax.python.value_flow import BOUND, FUNCTION, LIBRARY, NONE, OBJECT, OURS, SELF
 
-ANY = ''
+WAITS = ast.Await, ast.Yield, ast.YieldFrom
+GIVES_NAMES = ast.Assign, ast.AnnAssign, ast.AugAssign, ast.NamedExpr, ast.withitem
 ENDS = 'sys.exit', 'os._exit', 'os.abort', 'os.execv'
-SILENT = frozenset((
-    'print', 'setattr', 'delattr', 'sys.exit', 'sys.addaudithook', 'os._exit', 'os.abort', 'os.execv', 'os.rename',
-    'os.replace', 'os.link', 'os.symlink', 'os.kill', 'os.killpg', 'os.close', 'os.mkdir', 'os.makedirs', 'os.rmdir',
-    'os.unlink', 'os.remove', 'os.chmod', 'os.utime', 'os.sched_setaffinity', 'fcntl.flock', 'msvcrt.locking',
-    '_winapi.CreateJunction', 'shutil.rmtree', 'shutil.copyfileobj', 'time.sleep', 'traceback.print_exc', 'json.dump',
-    'socket.setdefaulttimeout', 'struct.pack_into', 'heapq.heappush'))
-METHODS = frozenset((
-    'append', 'extend', 'insert', 'remove', 'clear', 'sort', 'reverse', 'add', 'update', 'discard', 'difference_update',
-    'intersection_update', 'appendleft', 'extendleft', 'close', 'flush', 'kill', 'terminate', 'start', 'join', 'set',
-    'release', 'put', 'mkdir', 'rmdir', 'touch', 'unlink', 'chmod', 'writelines', 'notify', 'notify_all', 'extractall',
-    'writestr', 'set_result', 'set_exception', 'bind', 'listen', 'settimeout', 'setsockopt', 'sendall', 'serve_forever',
-    'shutdown', 'server_close', 'addfile',
-    'send_error', 'send_response', 'send_header', 'end_headers', 'prepare', 'send_signal', 'reconfigure'))
-SHARED = 'multiprocessing.managers', 'multiprocessing.Manager'
-VALUED = {
-    'add': ('decimal', 'mailbox', 'pstats'), 'append': ('imaplib',), 'bind': ('inspect', 'tkinter'), 'clear': SHARED,
-    'close': (*SHARED, '_compression', 'asyncio', 'compression', 'concurrent.interpreters', 'email', 'imaplib',
-              'os.popen', 'threading.serialize_iterator', 'types.coroutine', 'xml', 'xmlrpc'),
-    'extend': ('zipfile._path',), 'insert': ('tkinter',),
-    'flush': ('bz2.BZ2Compressor', 'compression', 'lzma.LZMACompressor', 'mailbox', 'zipfile.LZMACompressor',
-              'zlib.compressobj', 'zlib.decompressobj'),
-    'join': (ANY, 'str', 'bytes', 'bytearray', 'asyncio', 'collections.UserString'),
-    'notify': SHARED, 'notify_all': SHARED,
-    'prepare': ('concurrent.futures.interpreter', 'concurrent.futures.thread', 'logging.handlers'),
-    'put': ('asyncio', 'concurrent.interpreters', 'pickle'), 'release': SHARED, 'sendall': ('ssl',),
-    'serve_forever': ('asyncio',), 'set': (*SHARED, 'contextvars', 'tkinter'),
-    'shutdown': SHARED[:1], 'sort': ('imaplib',),
-    'start': ('re', 'unittest', 'xml'), 'update': ('profiling',),
-    'writelines': ('bz2', 'codecs.EncodedFile', 'codecs.StreamReaderWriter', 'codecs.StreamRecoder', 'codecs.open',
-                   'tempfile.SpooledTemporaryFile')}
-INERT = (ast.Constant, ast.List, ast.Dict, ast.Set, ast.Tuple, ast.ListComp, ast.DictComp, ast.SetComp, ast.JoinedStr,
-         ast.GeneratorExp, ast.BinOp, ast.UnaryOp, ast.Compare)
 KEEPS = 'contextlib.suppress',
-ALWAYS = '_io', '_thread', 'io', 'threading', 'subprocess', 'concurrent.futures', 'ctypes', 'socket'
 
 
-def has_value(node, calls, givers):
-    if isinstance(node, (ast.Yield, ast.YieldFrom)):
-        return True
-    if not isinstance(node, ast.Return) or node.value is None or ast.unparse(node.value) == 'None':
-        return False
-    left = [node.value]
-    for value in left:
-        left += [value.body, value.orelse] if isinstance(value, ast.IfExp) else []
-    return any(not isinstance(value, (ast.Call, ast.IfExp)) or isinstance(value, ast.Call) and call_gives(
-        value, calls, givers) is not False for value in left)
+def call_of(node):
+    late = isinstance(node, ast.Await)
+    call = node.value if late else node
+    return (call, late) if isinstance(call, ast.Call) else None
+
+
+def value_gives(node, calls, givers):
+    told, left = set(), [node]
+    for one in left:
+        call = call_of(one) if isinstance(one, (ast.Call, ast.Await)) else None
+        if isinstance(one, ast.IfExp):
+            left += [one.body, one.orelse]
+        elif isinstance(one, ast.Constant):
+            told.add(one.value is not None)
+        elif call:
+            told.add(call_gives(*call, calls, givers))
+        else:
+            told.add(not isinstance(one, ast.Await) and (not isinstance(one, ast.Name) or calls.is_known(one)) or None)
+    return most_of(told)
 
 
 def givers_of(calls):
-    ends = {key: [ast.Return(scope.node.body)] if isinstance(scope.node, ast.Lambda) else list(own_nodes(scope.node))
-            for key, scope in calls.graph.inner.items() if isinstance(scope.node, (*FUNCTIONS, ast.Lambda))}
-    givers, before = {*ends}, None
+    ends = {key: [ast.Return(scope.node.body)] if isinstance(scope.node, ast.Lambda) else [
+        one for one in own_nodes(scope.node) if isinstance(one, (ast.Return, ast.Yield, ast.YieldFrom))]
+        for key, scope in calls.graph.inner.items() if isinstance(scope.node, (*FUNCTIONS, ast.Lambda))}
+    givers, before = dict.fromkeys(ends, False), None
     while before != givers:
         before = givers
-        givers = {key for key in before if any(has_value(node, calls, before) for node in ends[key])}
+        givers = {key: most_of({False, *(not isinstance(one, ast.Return) or bool(one.value) and value_gives(
+            one.value, calls, before) for one in nodes)}) for key, nodes in ends.items()}
     return givers
-
-
-def is_method(name):
-    holder = python_object(name.rpartition('.')[0]) if '.' in name else None
-    return holder is not None and not isinstance(holder, (types.ModuleType, type))
-
-
-def can_be_called(value, calls):
-    kind = calls.made_by(value)
-    if isinstance(kind, str):
-        return not is_plain(kind)
-    return bool(calls.functions_at(kind, '__call__')) if kind else not isinstance(value, INERT)
-
-
-@functools.cache
-def called_fields(calls):
-    found = set()
-    for scope in calls.scopes.values():
-        nodes = list(own_nodes(scope.node))
-        inert = {id(target) for target, value in set_values(nodes) if not can_be_called(value, calls)}
-        found.update(node.attr for node in nodes if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Store)
-                     and id(node) not in inert)
-    return found
-
-
-@functools.cache
-def python_methods(modules):
-    found = {name for one in vars(builtins).values() if isinstance(one, type) for name in dir(one)}
-    for name in sys.stdlib_module_names.intersection(modules) | {*ALWAYS}:
-        with contextlib.suppress(ImportError):
-            found.update(inner for one in vars(importlib.import_module(name)).values() if isinstance(one, type)
-                         for inner in dir(one))
-    return found
-
-
-@functools.cache
-def functions_named(calls):
-    found = collections.defaultdict(list)
-    for key, scope in calls.scopes.items():
-        above, _, name = key[1].rpartition('.')
-        if isinstance(scope.node, FUNCTIONS) and above in ('', scope.owner and scope.owner[1]):
-            found[name].append(key)
-    return found
-
-
-def ours_give(name, calls, givers):
-    known = {key in givers for key in functions_named(calls)[name]}
-    return known.pop() if len(known) == 1 and name not in called_fields(calls) and name not in python_methods(
-        calls.modules) else None
-
-
-@functools.cache
-def makers_used(calls):
-    found = {name for names in calls.libraries.values() for name in names.values()}
-    for scope in calls.scopes.values():
-        found.update(calls.library_name(node.func) or '' for node in own_nodes(scope.node)
-                     if isinstance(node, ast.Call))
-    return ['%s.' % name for name in found]
-
-
-def valued(name, kind, calls):
-    makers = tuple('%s.' % one if one else ANY for one in VALUED.get(name, ()))
-    if kind:
-        return isinstance(kind, str) and ('%s.' % kind).startswith(tuple(one for one in makers if one))
-    return None if any(used.startswith(makers) for used in makers_used(calls)) else False
 
 
 def gives_inside(call, calls):
     keys = calls.targets_of(call.func) if isinstance(call, ast.Call) else ()
-    return any(isinstance(node, ast.Yield) and node.value for key in keys for node in own_nodes(calls.nodes[key])) \
-        if keys else None
+    return any(isinstance(node, ast.Yield) and node.value for key in keys
+               for node in own_nodes(calls.graph.inner[key].node)) if keys else None
 
 
-def call_gives(call, calls, givers):
+def names_of_python(node, calls):
+    name = calls.library_name(node)
+    if name or not isinstance(node, ast.Attribute):
+        return {name} if name else set()
+    kind = calls.kind_of(node.value)
+    return {'%s.%s' % (owner, node.attr) for owner in ([kind] if isinstance(kind, str) else calls.python_owners(node))}
+
+
+def function_gives(key, late, calls, givers):
+    if isinstance(calls.graph.inner[key].node, ast.AsyncFunctionDef):
+        return givers[key] if late else True
+    return None if late and givers[key] else givers[key]
+
+
+def call_gives(call, late, calls, givers):
     if isinstance(call.func, ast.Attribute) and call.func.attr == '__init__':
         return False
     if isinstance(call.func, ast.Attribute) and call.func.attr == 'enter_context' and call.args:
         return gives_inside(call.args[0], calls)
-    keys = calls.targets_of(call.func)
-    if keys:
-        return any(key in givers or key[1].rpartition('.')[2] == '__init__' for key in keys)
-    name = calls.library_name(call.func)
-    if name:
-        return name not in SILENT and not (name.rpartition('.')[2] in METHODS and is_method(name))
-    if not isinstance(call.func, ast.Attribute):
-        return None
-    if call.func.attr in METHODS:
-        return valued(call.func.attr, calls.kind_of(call.func.value), calls)
-    return ours_give(call.func.attr, calls, givers)
+    told, values = set(), calls.graph.read(call.func) - {NONE}
+    for one in values if OPEN.isdisjoint(values) else ():
+        if one[0] == FUNCTION:
+            told.add(function_gives(one[1], late, calls, givers))
+        elif one[0] in (OBJECT, SELF):
+            keys = calls.functions_at(one[1], '__call__')
+            told |= {function_gives(key, late, calls, givers) for key in keys} or {None}
+        elif one[0] in (LIBRARY, BOUND):
+            name = one[1] if one[0] == LIBRARY else '%s.%s' % one[1:3]
+            told.add(calls.below_gives(call.func, givers) if asks_below(name) is not None else python_gives(name, late))
+        else:
+            told.add(None if late or one[0] != OURS else True)
+    return most_of(told or {None})
 
 
 def keeps_errors(item, calls):
@@ -192,7 +116,7 @@ def keeps_errors(item, calls):
     kind = calls.made_by(call)
     leave = calls.functions_at(kind, '__exit__') if kind and not isinstance(kind, str) else ()
     keys = leave or calls.targets_of(call.func)
-    inner = [node for key in keys for node in own_nodes(calls.nodes[key])]
+    inner = [node for key in keys for node in own_nodes(calls.graph.inner[key].node)]
     if leave:
         return any(isinstance(node, ast.Return) and getattr(node.value, 'value', node.value) for node in inner)
     return calls.library_name(call.func) in KEEPS or any(getattr(node, 'handlers', ()) for node in inner)
@@ -215,7 +139,9 @@ def last_lines(node, calls):
 def ends_tool(node, calls, stops):
     if isinstance(node, (ast.Expr, ast.Return)) and isinstance(node.value, ast.Call):
         keys = calls.targets_of(node.value.func)
-        return all(key in stops for key in keys) if keys else calls.library_name(node.value.func) in ENDS
+        names = names_of_python(node.value.func, calls) if not keys else ()
+        return all(key in stops for key in keys) if keys else bool(names) and all(
+            name in ENDS or python_ends(name) for name in names)
     return isinstance(node, ast.Raise)
 
 
@@ -242,34 +168,54 @@ def takes(node, parents):
     return above
 
 
-def taken_calls(calls, givers):
-    stops = never_back(calls)
+def taken_calls(calls, givers, stops):
     for scope in calls.scopes.values():
         nodes = [scope.node, *own_nodes(scope.node)]
         parents = {inner: node for node in nodes for inner in ast.iter_child_nodes(node)}
         for node in nodes:
-            above = takes(node, parents) if isinstance(node, ast.Call) else None
-            if above and not isinstance(above, (ast.Expr, ast.Lambda)) and not (
-                    isinstance(above, ast.Return) and scope.key not in givers) and call_gives(
-                        node, calls, givers) is False and not ends_tool(ast.Expr(node), calls, stops):
+            late = isinstance(parents.get(node), ast.Await)
+            above = takes(parents[node] if late else node, parents) if isinstance(node, ast.Call) else None
+            if above and not isinstance(above, (ast.Expr, ast.Lambda, ast.Return)) and call_gives(
+                    node, late, calls, givers) is False and not ends_tool(ast.Expr(node), calls, stops):
                 yield scope.key[0], node.lineno, '%s gives nothing, and the line takes its answer' % ast.unparse(
                     node.func)
 
 
+def dropped_names(node):
+    given = getattr(node, 'targets', [getattr(node, 'target', getattr(node, 'optional_vars', None))])
+    return given[:1] if isinstance(node, GIVES_NAMES) and given[0] and getattr(node, 'value', node) and all(
+        map(is_unnamed, given)) else []
+
+
+def is_unnamed(target):
+    names = [one for one in ast.walk(target) if isinstance(one, (ast.Name, ast.Attribute, ast.Subscript))]
+    return bool(names) and all(isinstance(one, ast.Name) and not one.id.strip('_') for one in names)
+
+
+def read_places(calls):
+    return {calls.graph.place_of(node.id, scope) for scope in calls.scopes.values() for node in own_nodes(scope.node)
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and not node.id.strip('_')}
+
+
+def lone_value(value):
+    text = isinstance(value, ast.Constant) and isinstance(value.value, (str, type(...)))
+    return None if text or isinstance(value, WAITS) else \
+        'the line gives a value that nothing uses: write an `if`, a loop or a call'
+
+
 def lone_calls(calls):
-    givers = givers_of(calls)
-    found = [(key[0], calls.line_of(key), "the method '%s' gives a value, and one of Python with this name gives "
-              'none' % key[1]) for key in givers if key[1].rpartition('.')[2] in METHODS
-             and calls.graph.inner[key].owner]
-    found += taken_calls(calls, givers)
+    givers, stops = givers_of(calls), never_back(calls)
+    found, unshown, kept = [*taken_calls(calls, givers, stops)], [], read_places(calls)
     for scope in calls.scopes.values():
         for node in own_nodes(scope.node):
-            alone = node.value if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) else None
-            given = call_gives(alone, calls, givers) if alone else False
-            if given is not False:
-                found.append((scope.key[0], node.lineno, ('the result of %s is dropped' if given else
-                                                          'nothing shows what %s gives, and it stands alone')
-                              % ast.unparse(alone.func)))
-            if isinstance(node, ast.Assign) and all(ast.unparse(one) == '_' for one in node.targets):
-                found.append((scope.key[0], node.lineno, 'a result is dropped with _'))
-    return found
+            call = call_of(node.value) if isinstance(node, ast.Expr) else None
+            what = lone_value(node.value) if isinstance(node, ast.Expr) and not call else None
+            given = call_gives(*call, calls, givers) if call and not ends_tool(node, calls, stops) else False
+            if given is None:
+                unshown.append((scope.key[0], node.lineno, ast.unparse(call[0].func)))
+            what = 'the result of %s is dropped' % ast.unparse(call[0].func) if given else what
+            found += [(scope.key[0], node.lineno, what)] if what else []
+            found += [(scope.key[0], one.lineno, 'a result is dropped with _') for one in dropped_names(node)
+                      if not any(calls.graph.place_of(name.id, scope) in kept for name in ast.walk(one)
+                                 if isinstance(name, ast.Name))]
+    return found, unshown

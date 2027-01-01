@@ -45,13 +45,19 @@ searched    `x in y` loops over an object that has no `__contains__`, and
 by_index    `reversed` and `join` look for a method first. If the object has
             only an index, they ask for its length.
 deep        The text of a table has the text of all that it holds.
+formatted   A text that asks for a field of an object does not ask the object
+            for its text. No line shows that field, so it is counted. The same
+            holds if no line shows the text, or if Python refuses it.
+same_class  For 2 objects of 1 class, `+` and its kind ask only the first one.
 """
 import ast
+import contextlib
 import re
+import string
 
 from syntax.python.scopes import declines
 from syntax.python.value_flow import LIBRARY, MADE, NOTHING, OBJECT, SELF
-from syntax.python.value_members import TEXTS, Members
+from syntax.python.value_members import MAPS, TEXTS, Members, can_hold
 
 SWAPPED = {'Add': 'add', 'Sub': 'sub', 'Mult': 'mul', 'MatMult': 'matmul', 'Div': 'truediv', 'FloorDiv': 'floordiv',
            'Mod': 'mod', 'Pow': 'pow', 'LShift': 'lshift', 'RShift': 'rshift', 'BitOr': 'or', 'BitXor': 'xor',
@@ -97,7 +103,6 @@ TEXTED = 'str', 'repr', 'ascii', 'print', 'format'
 LEAST_OF = 'min', 'max'
 ORDERED = 'list', 'tuple', 'collections.deque'
 HASHED = 'dict', 'set', 'frozenset', 'collections.defaultdict', 'collections.OrderedDict'
-MAPS = 'dict', 'collections.defaultdict', 'collections.OrderedDict'
 LONG = 'list', 'tuple', 'sorted', 'extend', 'bytes'
 KEYED = 'get', 'add', 'setdefault', 'discard', 'remove', 'pop', 'count', 'index'
 LOOPED = ('extend', 'extendleft', 'update', 'join', 'union', 'difference', 'intersection', 'symmetric_difference',
@@ -118,6 +123,13 @@ def looped_in(name, given):
     return given if name in ('zip', 'collections.Counter') else given[1:] if name in RUNS else given[:1]
 
 
+def fields_asked(text):
+    with contextlib.suppress(ValueError):
+        return [one[1::2] for one in string.Formatter().parse(text) if one[1] is not None] if isinstance(
+            text, str) else None
+    return None
+
+
 class Asked(Members):
     def either(self, values, *names):
         return NOTHING.union(*(self.methods(values, name) for name in names))
@@ -136,7 +148,13 @@ class Asked(Members):
         above = [one[1] for one in left if one[0] in (OBJECT, SELF)]
         asks = any(not keys or any(declines(self.inner[key].node) for key in keys) for keys in found) or any(
             one[0] in (OBJECT, SELF) and one[1] in self.below[owner] for one in right for owner in above)
+        if left and others[0] not in COMPARING:
+            right = {one for one in right if any(not self.same_class(one, other) for other in left)}
         return NOTHING.union(*found, self.methods(right, *others) if asks else NOTHING)
+
+    def same_class(self, one, other):
+        return one[0] in (OBJECT, SELF) and other[0] in (OBJECT, SELF) and one[1] == other[1] and (
+            one[0] == other[0] == OBJECT or len(self.below[one[1]]) == 1)
 
     def each_of(self, values, long=False):
         found = set()
@@ -171,7 +189,8 @@ class Asked(Members):
     def deep(self, values):
         left, seen = [{*values}], {*values}
         for one in left:
-            inner = self.elements({value for value in one if value[0] == MADE and value[1] not in TEXTS}) - seen
+            tables = {value for value in one if can_hold(value)}
+            inner = (self.elements(tables) | self.keys_of(tables)) - seen
             seen |= inner
             left += [inner] if inner else []
         return seen
@@ -227,6 +246,8 @@ class Asked(Members):
             if one[0] == LIBRARY:
                 inner = given[1:] if name in PASSED else [self.elements(values) for values in given[name in RUNS:]]
                 found |= self.asked_of(one[1], [NOTHING.union(*inner)] * 2 if name == 'functools.reduce' else inner)
+        if name in ('isinstance', 'issubclass') and len(given) > 1:
+            found |= self.either(given[1] | self.elements(given[1]), '__instancecheck__', '__subclasscheck__')
         if name == 'operator.contains' and len(given) > 1:
             found |= self.searched(*given[:2])
         if name == 'filter' and node.args and isinstance(node.args[0], ast.Constant):
@@ -254,9 +275,22 @@ class Asked(Members):
         if name == 'index' and kind in ORDERED or name == 'remove' and kind == 'collections.deque':
             found |= self.told_by(given, 'r')
         if kind in TEXTS and name == 'format':
-            text = getattr(node.func.value, 'value', '')
-            found |= self.told_by(given, 'r' if '!r' in text else '') if isinstance(text, str) else NOTHING
+            found |= self.formatted(node, fields_asked(getattr(getattr(node.func, 'value', None), 'value', None)))
         self.note(self.hidden, node, found)
+
+    def formatted(self, node, parts):
+        found, turn = set(), 0
+        if parts is None:
+            self.counted(node, self.told_by(self.read(*node.args, *(one.value for one in node.keywords))))
+            return found
+        given = {**{str(at): one for at, one in enumerate(node.args)}, **{one.arg: one.value for one in node.keywords}}
+        for name, form in parts:
+            first = re.split(r'[.\[]', name)[0]
+            told = self.told_by(self.read(given.get(first or str(turn))), form or '')
+            turn += not first
+            self.counted(node, told if first != name else NOTHING)
+            found |= told if first == name else NOTHING
+        return found
 
     def mod_by(self, node, values):
         text = node.left.value if isinstance(node.left, ast.Constant) else '%s %r %d'

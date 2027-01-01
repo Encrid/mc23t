@@ -6,12 +6,20 @@
 ACTS        The kinds of nodes, and the function that reads each one.
 hidden      An operator, an index, a loop, a `with` and some functions of
             Python call a method of an object. Python fixes its name.
-RESULTS     The functions of Python that give an object of 1 fixed class.
-PASSING     The modules of Python that can give an object of ours back.
+RESULTS     The functions of Python that give an object of 1 fixed class. Also
+            the methods, as those of a parser that make its parts.
 PUTS        The methods that put 1 value into a table. Those of JOINS put in
             all values of what they get. Those of COPIES make a table of its
             own.
+READS_CODE  These run a text, and no line shows what it calls.
 freed       A line that hands on a function without a call.
+handed      The function that gets a value shows what it does with it. The line
+            that gives the value answers for that.
+given_by_stars
+            No line shows which argument gets a value of `*rows` or `**more`.
+index       `rows[at] += 1` reads the place before it writes. So does a field.
+made_with   A `defaultdict` calls its function for a key that it lacks. And
+            `property(get, put)` runs 1 of them where a line uses the field.
 lent        An inner function that uses an argument of the outer one. What the
             outer one gives back can then call the argument.
 part_of     functools.partial gives the same function. Its first arguments have
@@ -24,29 +32,36 @@ binary      A text answers `%` itself, and never asks the other side.
 rows_of     Some functions make rows with 1 value from each source, as zip.
 VIEWS       A view of a table is no table. It has a class of its own, and no
             row tells of that one. An operator with a view gives a set.
+is_later    A line does not see the function that only a later line defines. In
+            a loop it can.
 ALIKE       These methods of a text give a text of the same class. A method of
             no list here gives an object of no known class.
 """
 import ast
-import builtins
 import collections
 
 from syntax.python.asked_methods import (
     ENTERED, EQUAL, HASHED, INDEXED, MAPS, ORDERS, SIGNS, SWAPPED, TRUE)
-from syntax.python.possible_calls import ANY, Possible, acts_of, is_theirs
+from syntax.python.library_answers import python_gives
+from syntax.python.possible_calls import Possible, acts_of, is_theirs
 from syntax.python.scopes import (
-    SCOPES, all_constant, argument_places, arguments_of, every_argument, is_class, is_generator, is_silent,
-    library_pair, python_order)
+    SCOPES, argument_places, arguments_of, every_argument, is_class, is_generator, is_silent,
+    library_pair, python_order, usual_values)
 from syntax.python.value_flow import (
-    BOUND, FUNCTION, GIVEN, LIBRARY, MADE, MODULE, NONE, NOTHING, OBJECT, OURS, SELF, SUPER, THEIRS, UNKNOWN)
-from syntax.python.value_members import KEEPS, TEXTS
+    ANY, BOUND, CAN_RUN, FUNCTION, GIVEN, HELD, LIBRARY, MADE, MODULE, NONE, NOTHING, OBJECT, OURS, RUN_IT, SELF,
+    SUPER, THEIRS, UNKNOWN)
+from syntax.python.value_members import KEEPS, PROPERTIES, TEXTS
 
-PASSING = ('collections', 'concurrent', 'contextlib', 'copy', 'functools', 'heapq', 'importlib', 'inspect', 'itertools',
-           'operator', 'queue', 'random', 'typing', 'weakref')
 RESULTS = {'open': 'open', 'len': 'int', 'ord': 'int', 'hash': 'int', 'id': 'int', 'repr': 'str', 'ascii': 'str',
            'chr': 'str', 'hex': 'str', 'bin': 'str', 'oct': 'str', 'format': 'str', 'input': 'str', 'any': 'bool',
            'all': 'bool', 'isinstance': 'bool', 'issubclass': 'bool', 'callable': 'bool', 'hasattr': 'bool',
-           'sorted': 'list', 'itertools.starmap': 'generator', 'dir': 'list', 'divmod': 'tuple'}
+           'sorted': 'list', 'itertools.starmap': 'generator', 'dir': 'list', 'divmod': 'tuple',
+           'logging.getLogger': 'logging.Logger', 'logging.Logger.getChild': 'logging.Logger',
+           'argparse.ArgumentParser.add_subparsers': 'argparse._SubParsersAction',
+           'argparse._SubParsersAction.add_parser': 'argparse.ArgumentParser',
+           **{'argparse.%s.add_%s' % (kind, word): 'argparse._' + made for kind in ('ArgumentParser', '_ArgumentGroup')
+              for word, made in (('argument_group', 'ArgumentGroup'),
+                                 ('mutually_exclusive_group', 'MutuallyExclusiveGroup'))}}
 PLAIN = {'split': 'list', 'rsplit': 'list', 'splitlines': 'list', 'partition': 'tuple', 'rpartition': 'tuple',
          'encode': 'bytes', 'decode': 'str', 'find': 'int', 'rfind': 'int', 'index': 'int', 'count': 'int',
          'startswith': 'bool', 'endswith': 'bool', 'bit_length': 'int', 'bit_count': 'int'}
@@ -59,7 +74,10 @@ VIEWS = {'keys': 'collections.abc.KeysView', 'values': 'collections.abc.ValuesVi
 ALIKE = ('capitalize', 'casefold', 'center', 'expandtabs', 'format', 'format_map', 'join', 'ljust', 'lower', 'lstrip',
          'removeprefix', 'removesuffix', 'replace', 'rjust', 'rstrip', 'strip', 'swapcase', 'title', 'translate',
          'upper', 'zfill')
-ROW = 'row'
+BARE = (*TEXTS, 'int', 'float', 'bool', 'complex', 'bytearray', 'range', 'slice')
+ROW, TEXT = 'row', frozenset({(MADE, 'str', None)})
+LOOPING = ast.For, ast.AsyncFor, ast.While
+READS_CODE = 'eval', 'exec'
 SAME = 'copy.copy', 'copy.deepcopy', 'dataclasses.replace', 'functools.wraps', 'staticmethod', 'classmethod'
 FIRSTS = 'next', 'min', 'max'
 LITERALS = {ast.JoinedStr: 'str', ast.List: 'list', ast.ListComp: 'list', ast.Tuple: 'tuple', ast.Set: 'set',
@@ -71,8 +89,6 @@ class Values(Possible):
         return {NONE} if node.value is None else {(MADE, type(node.value).__name__, None)}
 
     def literal(self, node, _):
-        if all_constant(node):
-            return {(MADE, 'tuple', None)}
         if isinstance(node, (ast.DictComp, ast.Dict)):
             inner = [node.key, node.value] if isinstance(node, ast.DictComp) else [*node.keys, *node.values]
         else:
@@ -82,23 +98,37 @@ class Values(Possible):
             wholes = [one for one, key in zip(getattr(node, 'values', ()), keys) if not key]
             self.note(self.hidden, node, self.keyed(self.deep(self.given_in([*filter(None, keys)]))) | self.by_keys(
                 self.read(*wholes)))
-        self.fill(node, self.given_in(inner))
+            self.fill_keys(node, self.given_in([*filter(None, keys)]) | self.keys_from(self.read(*wholes)))
+        if isinstance(node, (ast.Dict, ast.DictComp)):
+            named = [one for one in inner[len(keys):] if one not in wholes]
+            self.fill(node, self.given_in(named) | self.elements(self.read(*wholes)))
+        else:
+            self.fill(node, self.given_in(inner))
         return {(MADE, LITERALS[type(node)], node)}
 
     def given_in(self, nodes):
         stars = [node.value for node in nodes if isinstance(node, ast.Starred)]
-        return self.read(*(node for node in nodes if not isinstance(node, ast.Starred))) | self.elements(
+        return self.read(*(node for node in nodes if not isinstance(node, ast.Starred))) | self.looped_over(
             self.read(*stars))
 
     def name(self, node, scope):
         if not isinstance(node.ctx, ast.Load):
             return NOTHING
-        found = self.looked(self.renamed.get(node, node.id), scope)
+        found = {one for one in self.looked(self.renamed.get(node, node.id), scope) if not self.is_later(
+            one, node, scope)}
         for one in found:
             if one[0] == GIVEN and one[1] != scope.key:
                 self.note(self.lent, (scope.key, one[2]), {one[1]})
         self.freed(node, found)
         return found
+
+    def is_later(self, value, node, scope):
+        made = self.inner[value[1]] if value[0] == FUNCTION else None
+        if not made or made.around is not scope or made.node.lineno <= node.lineno:
+            return False
+        while node and not isinstance(node, LOOPING):
+            node = self.parents.get(node)
+        return node is None
 
     def freed(self, node, values):
         above = self.parents.get(node)
@@ -109,11 +139,18 @@ class Values(Possible):
 
     def attribute(self, node, scope):
         if not isinstance(node.ctx, ast.Load):
-            self.called_in(
-                node, self.read(node.value), '__setattr__' if isinstance(node.ctx, ast.Store) else '__delattr__')
+            if isinstance(self.parents.get(node), ast.AugAssign):
+                self.note(self.hidden, node, self.attributes(self.read(node.value), node.attr, scope)[1])
+            names = ('__setattr__', '__set__') if isinstance(node.ctx, ast.Store) else ('__delattr__', '__delete__')
+            self.called_in(node, self.read(node.value), names[0])
+            self.called_in(node, self.in_class(self.read(node.value), node.attr), names[1])
+            if names[1] in self.stated and any(one[0] in (GIVEN, UNKNOWN[0]) for one in self.read(node.value)):
+                self.note(self.unclear, self.at, {names[1]})
             return NOTHING
         found, asked = self.attributes(self.read(node.value), node.attr, scope)
         self.note(self.hidden, node, asked)
+        for one in self.read(node.value):
+            self.note(self.wants, one[1:], {HELD} if one[0] == GIVEN else set())
         self.can_lack(node, self.read(node.value), node.attr)
         self.freed(node, found)
         self.working(node, found)
@@ -121,19 +158,25 @@ class Values(Possible):
 
     def index(self, node, _):
         values = self.read(node.value)
-        found = self.methods(values, *INDEXED[type(node.ctx)])
+        is_read = isinstance(node.ctx, ast.Load) or isinstance(self.parents.get(node), ast.AugAssign)
+        found = NOTHING.union(*(self.methods(values, *INDEXED[kind]) for kind in {
+            type(node.ctx), ast.Load if is_read else type(node.ctx)}))
         parts = [node.slice.lower, node.slice.upper, node.slice.step] if isinstance(node.slice, ast.Slice) else [
             node.slice]
         given = self.read(*filter(None, parts))
+        self.keys_put(values, given)
         if any(one[0] == MADE and one[1] in HASHED for one in values):
             found |= self.keyed(self.deep(given))
-            self.note(self.guesses, node, self.same_key(self.deep(values)))
+            self.counted(node, self.same_key(self.deep(values)))
         if any(one[0] == MADE and one[1] not in HASHED and not is_theirs(one) for one in values):
             found |= self.methods(given, '__index__')
         if any(one[0] not in (OBJECT, SELF, MADE) or is_theirs(one) for one in values):
             self.can_ask(node, given)
         found |= {key for one in values if one[0] == OURS for key in self.functions_of(one, '__class_getitem__')}
         self.note(self.hidden, node, found)
+        for one in values if is_read else ():
+            if one[:2] == (MADE, 'collections.defaultdict') and one[2]:
+                self.run_by(node, self.held((one[2], HELD)), one[2] not in self.mixed or None)
         if not isinstance(node.ctx, ast.Load):
             return NOTHING
         if isinstance(node.slice, ast.Slice) or any(one[0] in (OURS, LIBRARY) for one in values):
@@ -141,7 +184,7 @@ class Values(Possible):
         at = getattr(node.slice, 'value', None)
         values = {one for one in values if one[0] not in (OBJECT, SELF)}
         return (self.elements_at(values, at) if type(at) is int else self.elements(values)) | NOTHING.union(
-            *(self.got(self.answers, key) for key in found))
+            *map(self.gives_at, found))
 
     def branches(self, node, _):
         if isinstance(node, ast.IfExp):
@@ -183,7 +226,8 @@ class Values(Possible):
         if asked:
             return NOTHING.union(*(self.got(self.answers, key) for key in asked))
         plain = left and all(one[0] == MADE and one[1] not in ('int', 'float', 'bool') for one in left)
-        self.filled_with(left, self.elements(right) if plain else NOTHING)
+        self.filled_with(left, self.elements(self.seen(right, None)) if plain else NOTHING)
+        self.keys_put(left, self.keys_from(right) if plain else NOTHING)
         return self.sets_of(left) if plain else left | right
 
     def sets_of(self, values):
@@ -238,6 +282,7 @@ class Values(Possible):
         whole = self.looked(target.id, scope) if isinstance(target, ast.Name) else self.attributes(
             self.read(target.value), target.attr, scope)[0] if isinstance(target, ast.Attribute) else \
             self.elements(self.read(target.value))
+        self.add(self.facts, target, whole)
         values = self.read(node.value)
         own = {one for one in whole if self.methods({one}, '__i%s__' % name)}
         self.note(self.hidden, node, self.methods(own, '__i%s__' % name) | self.sided(
@@ -247,7 +292,8 @@ class Values(Possible):
             self.note(self.hidden, node, self.each_of(values, True))
         if name == 'or' and any(one[0] == MADE and one[1] in MAPS for one in whole):
             self.note(self.hidden, node, self.joined_to_map(values))
-        self.filled_with(whole, self.elements(values))
+        self.filled_with(whole, self.elements(self.seen(values, None)))
+        self.keys_put(whole, self.keys_from(values))
         self.spread(target, self.sets_of(whole) - whole if whole else values, scope)
 
     def looped(self, node, scope):
@@ -257,7 +303,7 @@ class Values(Possible):
             self.called_in(one, self.read(one), *TRUE)
         if isinstance(node, ast.AsyncFor) or getattr(node, 'is_async', 0):
             self.can_ask(node, values)
-        self.spread(node.target, self.elements(values), scope)
+        self.spread(node.target, self.looped_over(values), scope)
 
     def starred(self, node, _):
         if isinstance(node.ctx, ast.Load):
@@ -299,13 +345,13 @@ class Values(Possible):
             kinds = self.read(node.type)
             made = {(OBJECT, one[1]) if one[0] == OURS else (MADE, one[1], None) for one in kinds | self.elements(kinds)
                     if one[0] in (OURS, LIBRARY)}
-            self.add(self.places, self.place_of(node.name, scope), made)
+            self.add(self.places, self.place_set(node.name, scope), made)
 
     def matched(self, node, scope):
         name, above = getattr(node, 'name', None) or getattr(node, 'rest', None), self.parents.get(node)
         whole = self.parents[above].subject if isinstance(above, ast.match_case) else None
         if name:
-            self.add(self.places, self.place_of(name, scope), self.read(whole) if whole else {UNKNOWN})
+            self.add(self.places, self.place_set(name, scope), self.read(whole) if whole else {UNKNOWN})
 
     def imported(self, node, scope):
         for alias in node.names:
@@ -336,10 +382,12 @@ class Values(Possible):
         self.add(self.places, (scope.key, node.name), {(FUNCTION, key, 0)})
         for one in node.decorator_list:
             found = [value for value in self.read(one) if value[0] == FUNCTION]
+            for owner in {value[1] for value in self.read(one) if value[0] == OURS}:
+                self.add(self.places, (scope.key, node.name), {(OBJECT, owner)})
+                found += [(FUNCTION, inner, 1) for inner in self.functions_of((OBJECT, owner), '__init__')]
             for value in found:
                 given = {name: {(FUNCTION, key, 0)} for name in self.arguments_named(value)[:1]}
-                for name in given:
-                    self.give((value[1], name), given[name])
+                self.handed(value, given, node)
                 self.add(self.places, (scope.key, node.name), {
                     inner for inner in self.answered(value[1], given, scope) if inner[0] == FUNCTION})
 
@@ -350,7 +398,7 @@ class Values(Possible):
         values = self.read(node.value) if node.value else NOTHING
         while isinstance(scope.node, ast.Lambda):
             scope = scope.around
-        self.add(table, scope.key, self.elements(values) if isinstance(node, ast.YieldFrom) else values)
+        self.add(table, scope.key, self.looped_over(values) if isinstance(node, ast.YieldFrom) else values)
         return NOTHING if isinstance(node, ast.Return) else {UNKNOWN}
 
     def arguments_named(self, value):
@@ -365,20 +413,33 @@ class Values(Possible):
             for name in [one.arg] if one.arg in every else [top.args.kwarg.arg] if one.arg and top.args.kwarg else \
                     [name for name in every - set(given) if not one.arg]:
                 given[name] |= self.read(one.value) if one.arg else self.elements(self.read(one.value))
-        lasts = [*zip(arguments_of(top)[::-1], top.args.defaults[::-1]), *(
-            (one.arg, left) for one, left in zip(top.args.kwonlyargs, top.args.kw_defaults) if left)]
-        for name, one in [(name, one) for name, one in lasts if name not in given]:
+        for name, one in [(name, one) for name, one in usual_values(top) if name not in given]:
             given[name] |= self.got(self.facts, one)
         return given
 
-    def handed(self, value, given, node):
-        found = set()
+    def given_by_stars(self, value, given, node):
+        args = getattr(node, 'args', []) if isinstance(node, ast.Call) else []
+        first = next((at for at, one in enumerate(args) if isinstance(one, ast.Starred)), len(args))
+        if first == len(args) and not any(not one.arg for one in getattr(node, 'keywords', ())):
+            return set()
+        named = {one.arg for one in node.keywords} | {
+            name for name, _ in argument_places(self.inner[value[1]].node, self.arguments_named(value), ast.Call(
+                node.func, args[:first], []))}
+        return {name for name in given if name not in named}
+
+    def handed(self, value, given, node, is_run=True):
+        found, loose = set(), self.given_by_stars(value, given, node)
         for name, values in given.items():
             self.give((value[1], name), values)
-            for names in self.got(self.wants, (value[1], name)):
+            wanted = self.got(self.wants, (value[1], name))
+            for names in {ANY, CAN_RUN} if wanted and name in loose else wanted:
                 if names == ANY:
                     self.can_ask(node, values)
-                found |= self.methods(values, *names) if names != ANY else NOTHING
+                if names in (RUN_IT, CAN_RUN):
+                    self.run_by(node, values, True if names == RUN_IT and is_run else None)
+                if names == HELD:
+                    self.run_by(node, self.deep(values) - values, None)
+                found |= self.methods(values, *names) if names not in (ANY, CAN_RUN, HELD) else NOTHING
         self.note(self.hidden, node, found)
 
     def answered(self, key, given, scope):
@@ -394,6 +455,8 @@ class Values(Possible):
         found = set()
         self.note(self.hidden, node, self.by_keys(self.read(*(one.value for one in node.keywords if not one.arg))))
         for value in self.read(node.func):
+            if value[0] not in (OURS, FUNCTION, NONE[0]):
+                self.taken_by(node, *self.name_called(value))
             if value[0] == OURS:
                 found.add((OBJECT, value[1]))
                 self.started(value[1], node)
@@ -422,6 +485,10 @@ class Values(Possible):
                 found |= {(MADE, 'generator', node)} if yields else answers
         return found
 
+    def name_called(self, value):
+        name = value[1] if value[0] == LIBRARY else '%s.%s' % value[1:3] if value[0] == BOUND else None
+        return name, value[0] == BOUND
+
     def called_by_name(self, node, values):
         for one in values:
             if one[0] == LIBRARY:
@@ -434,18 +501,23 @@ class Values(Possible):
                 self.note(self.blind, self.at, {node})
 
     def started(self, owner, node):
+        self.asks_python((OBJECT, owner), ('__new__', '__init__'))
         keys = self.functions_of((OBJECT, owner), '__init__')
         for key in keys:
             self.handed((FUNCTION, key, 1), self.bound_to((FUNCTION, key, 1), node), node)
+        for above in self.python_with((OBJECT, owner), '__init__') - {'object'} if not keys else ():
+            self.taken_by(node, above + '.__init__', True)
         for order in self.orders[owner] if not keys else ():
             rows = [(one.target.id, above) for above in reversed(order) if above in self.nodes
-                    for one in self.nodes[above].body if isinstance(one, ast.AnnAssign)]
+                    for one in self.nodes[above].body if isinstance(one, ast.AnnAssign)
+                    and isinstance(one.target, ast.Name)]
             names = dict(rows)
             for name, one in [*zip(names, node.args), *((one.arg, one.value) for one in node.keywords if one.arg)]:
                 if name in names and not isinstance(one, ast.Starred):
                     typed = self.got(self.places, (names[name], name)) - {UNKNOWN}
                     values = self.seen(self.read(one), None)
                     self.field_put((OBJECT, names[name]), name, values - {UNKNOWN} if typed else values)
+                    self.note(self.begun_with, (names[name], name), values)
 
     def of_python(self, name, node, scope):
         given = self.given_to(node)
@@ -453,11 +525,13 @@ class Values(Possible):
         self.asked_by(name, node)
         if name == 'collections.namedtuple':
             return {(MADE, name, node)}
-        if name in ('getattr', 'setattr', 'hasattr', 'delattr') and len(node.args) > 1:
+        if name in ('getattr', 'setattr', 'hasattr', 'delattr', 'object.__setattr__') and len(node.args) > 1:
             return self.by_text(name, node, first, scope)
         if name == 'type' and len(node.args) == 1:
-            return NOTHING.union(*(self.kinds_below(one[1]) if one[0] == SELF else {(OURS, one[1])} if one[0] == OBJECT
-                                   else {(LIBRARY, one[1])} if one[0] == MADE else {UNKNOWN} for one in first))
+            return self.kinds_of(first)
+        if name in ('type', *READS_CODE):
+            self.note(self.unclear, self.at, {'__call__'} if name in READS_CODE else set())
+            return {UNKNOWN}
         if name == 'super':
             owners = {one[1] for one in first if one[0] == OURS} if node.args else {scope.owner} - {None}
             return {(SUPER, owner) for owner in owners}
@@ -466,27 +540,33 @@ class Values(Possible):
         if name == 'functools.partial' and node.args and all(one[0] in (FUNCTION, OURS) for one in first - {NONE}):
             return self.part_of(first - {NONE}, ast.Call(node.args[0], node.args[1:], node.keywords))
         if name in FIRSTS:
-            return self.elements(first) | (given if len(node.args) > 1 else NOTHING)
+            return self.looped_over(first) | (given if len(node.args) > 1 else NOTHING)
         if name == 'dataclasses.field':
             return self.fields_made(node, scope)
-        if name == 'collections.defaultdict':
-            self.fill(node, self.made_from(first, node.args[0]) if node.args else NOTHING)
-            return {(MADE, name, node)}
         if name == 'iter':
-            self.fill(node, self.elements(first) if len(node.args) < 2 else {UNKNOWN})
+            self.fill(node, self.looped_over(self.seen(first, None)) if len(node.args) < 2 else {UNKNOWN})
             return {(MADE, 'generator', node)}
+        if name in (*PROPERTIES, 'collections.defaultdict'):
+            return self.made_with(name, node, first)
         if name in ('enumerate', 'zip'):
-            parts = [self.elements(self.read(one)) for one in node.args]
+            parts = [self.looped_over(self.seen(self.read(one), None)) for one in node.args]
             return self.rows_of(node, name, parts if name == 'zip' else [{(MADE, 'int', None)}, *parts[:1]])
-        if RESULTS.get(name, 'list') != 'list' or is_class(name) and name not in KEEPS and not any(
+        if name in BARE or RESULTS.get(name, 'list') != 'list' or is_class(name) and name not in KEEPS and not any(
                 one[0] in (FUNCTION, OURS, OBJECT, SELF, UNKNOWN[0]) or one[:2] == (MADE, name) for one in given):
             return {(MADE, RESULTS.get(name, name), None)}
         if name in RESULTS or is_class(name):
             self.fill(node, self.kept(name, node, first) if name in KEEPS or name in RESULTS else given)
             return {(MADE, RESULTS.get(name, name), node)}
-        passes = name.partition('.')[0] in PASSING or hasattr(builtins, name) or any(
-            one[0] in (FUNCTION, OURS, OBJECT, SELF) for one in given)
-        return {UNKNOWN} if passes else {THEIRS}
+        return {NONE} if python_gives(name, False) is False else {UNKNOWN}
+
+    def made_with(self, name, node, makers):
+        if name not in PROPERTIES:
+            self.fill((node, HELD), makers)
+            self.fill(node, self.made_from(makers, node.args[0]) if node.args else NOTHING)
+        for at, word in enumerate(('fget', 'fset')) if name in PROPERTIES else ():
+            self.fill((node, word), self.read(*node.args[at:at + 1], *(
+                one.value for one in node.keywords if one.arg == word)))
+        return {(MADE, name, node)}
 
     def part_of(self, values, node):
         found = set()
@@ -494,7 +574,7 @@ class Values(Possible):
             if one[0] == OURS:
                 self.started(one[1], node)
             else:
-                self.handed(one, self.bound_to(one, node), node)
+                self.handed(one, self.bound_to(one, node), node, False)
             found.add((*one[:2], one[2] + len(node.args)) if one[0] == FUNCTION else one)
         return found
 
@@ -511,30 +591,35 @@ class Values(Possible):
     def kept(self, name, node, first):
         if name in ('map', 'filter'):
             made = NOTHING.union(*(self.got(self.answers, one[1]) for one in first if one[0] == FUNCTION))
-            return made if name == 'map' and made else self.elements(self.given_in(node.args[1:])) | made
+            given = self.seen(self.given_in(node.args[1:]), None)
+            return made if name == 'map' and made else self.looped_over(given) | made
         named = [one.value for one in node.keywords if one.arg and one.arg not in ('key', 'reverse', 'strict')]
-        return self.elements(self.given_in(node.args)) | self.read(*named) | self.elements(
-            self.read(*(one.value for one in node.keywords if not one.arg)))
+        given = self.seen(self.given_in(node.args), None)
+        whole = self.read(*(one.value for one in node.keywords if not one.arg))
+        if name in MAPS:
+            self.fill_keys(node, self.keys_from(given) | self.keys_from(whole) | (TEXT if named else NOTHING))
+        return (self.elements if name in MAPS else self.looped_over)(given) | self.read(*named) | self.elements(whole)
 
     def by_text(self, name, node, first, scope):
         text = node.args[1]
         if not isinstance(text, ast.Constant) or not isinstance(text.value, str):
-            return {UNKNOWN}
+            return {UNKNOWN} | self.read(*(node.args[2:] if name == 'getattr' else ()))
         if name == 'delattr':
             self.note(self.hidden, node, self.methods(first, '__delattr__'))
             return {NONE}
-        if name != 'setattr':
+        if name not in ('setattr', 'object.__setattr__'):
             found, asked = self.attributes(first, text.value, scope)
             self.note(self.hidden, node, asked)
             self.can_lack(node, first, text.value)
             return found | self.read(*node.args[2:])
-        self.note(self.hidden, node, self.methods(first, '__setattr__'))
+        self.note(self.hidden, node, self.methods(first if name == 'setattr' else (), '__setattr__'))
         for one in first:
             values = self.read(*node.args[2:])
             if one[0] in (OURS, OBJECT, SELF):
                 self.field_put(one, text.value, values)
             else:
                 self.add(self.loose, text.value, values)
+                self.run_by(node, values, None)
         return {NONE}
 
     def fields_made(self, node, scope):
@@ -564,22 +649,31 @@ class Values(Possible):
         if kind in (*TEXTS, 'int', 'float', 'bool'):
             return {(MADE, kind if name in ALIKE else PLAIN[name], None)} if name in (*ALIKE, *PLAIN) else {THEIRS}
         given = self.given_to(node)
-        held = self.held(site) if site else {UNKNOWN} if kind.startswith(PASSING) else {THEIRS}
+        if '%s.%s' % (kind, name) in RESULTS:
+            return {(MADE, RESULTS['%s.%s' % (kind, name)], None)}
+        held = self.held(site) if site else {UNKNOWN}
         if kind not in (*KEEPS, 'generator', THEIRS[1]):
             self.filled_with({(MADE, kind, site)}, given)
             return held
         if name in JOINS:
-            self.filled_with({(MADE, kind, site)}, self.elements(self.read(*node.args)) | self.read(
+            self.filled_with({(MADE, kind, site)}, self.elements(self.seen(self.read(*node.args), None)) | self.read(
                 *(one.value for one in node.keywords)))
+            self.keys_put({(MADE, kind, site)}, self.keys_from(self.read(*node.args)) | TEXT)
         elif name in PUTS:
             self.filled_with({(MADE, kind, site)}, given)
+            self.keys_put({(MADE, kind, site)}, self.read(*node.args[:1]))
         if name == 'items':
-            return self.rows_of(node, VIEWS[name], [held, held])
+            return self.rows_of(node, VIEWS[name], [self.looped_over({(MADE, kind, site)}), held])
         if name in COPIES or name in VIEWS:
-            self.fill(node, held | self.elements(given))
+            mine = {(MADE, kind, site)}
+            self.fill(node, self.looped_over(mine) if name == 'keys' else held | self.elements(self.seen(given, None)))
+            self.keys_put({(MADE, kind, node)}, self.looped_over(mine))
             return {(MADE, VIEWS.get(name, kind), node)}
         if name in PUTS + JOINS and name != 'setdefault':
             return {NONE}
+        if python_gives('%s.%s' % (kind, name), False) is False:
+            return {NONE}
+        given = self.read(*node.args[1:]) if name in GETS else given
         return {(MADE, PLAIN[name], None)} if name in PLAIN else held | given | (NOTHING if name in GETS else {THEIRS})
 
 

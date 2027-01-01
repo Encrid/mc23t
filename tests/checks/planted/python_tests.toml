@@ -10,6 +10,11 @@ name = "2 modules that several tests import have a function with 1 name"
 changes = [["tests/plant_drawn.py", "def plant_more(count):", "def plant_made(count):"]]
 faults = [["P6", "tests/plant_drawn.py", 8], ["P6", "tests/plant_built.py", 8]]
 
+[[plants]]
+name = "a function of the tests has a capital letter"
+changes = [["tests/plant_lone.py", "def plant_made(", "def plantMade("]]
+faults = [["P5", "tests/plant_lone.py", 8]]
+
 [files]
 "tests/plant_built.py" = '''
 # SPDX-FileCopyrightText: 2026 A Holder

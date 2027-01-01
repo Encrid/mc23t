@@ -1,0 +1,726 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# What python_answers calls. A text is what stands in the brackets of the call.
+# The words before its last `; ` run first. A text that begins with = is the
+# whole call, where 1 name alone is not enough.
+
+# The functions, for each module.
+[functions.builtins]
+breakpoint = "os.environ['PYTHONBREAKPOINT'] = '0'; "
+delattr = "setattr(Box, 'gone', 1); Box, 'gone'"
+exec = "''"
+print = "'', end='', file=io.StringIO()"
+setattr = "Box, '{word}', 1"
+
+[functions.asyncio]
+future_add_to_awaited_by = "waits().get_loop().create_future(), waits()"
+future_discard_from_awaited_by = "waits().get_loop().create_future(), waits()"
+sleep = "=asyncio.run(asyncio.sleep(0))"
+
+[functions.atexit]
+unregister = "int"
+
+[functions.codecs]
+register = "lambda name: None"
+register_error = "'{word}', codecs.strict_errors"
+unregister = "int"
+
+[functions.csv]
+register_dialect = "'{word}', delimiter=','"
+unregister_dialect = "csv.register_dialect('{word}', delimiter=','); '{word}'"
+
+[functions.ctypes]
+resize = "ctypes.create_string_buffer(4), 8"
+
+[functions.decimal]
+setcontext = "decimal.getcontext()"
+
+[functions.faulthandler]
+cancel_dump_traceback_later = ""
+dump_c_stack = "file=open('{word}', 'w')"
+dump_traceback = "file=open('{word}', 'w')"
+dump_traceback_later = "=(faulthandler.dump_traceback_later(900), faulthandler.cancel_dump_traceback_later())[0]"
+enable = ""
+register = "signal.SIGUSR1"
+
+[functions.fcntl]
+flock = "open('{word}', 'w'), fcntl.LOCK_EX"
+lockf = "open('{word}', 'w'), fcntl.LOCK_EX"
+
+[functions.gc]
+disable = ""
+enable = ""
+freeze = ""
+set_debug = "0"
+set_threshold = "900"
+unfreeze = ""
+
+[functions.heapq]
+heapify = "[2, 1]"
+heappush = "[], 1"
+
+[functions.json]
+dump = "1, io.StringIO()"
+
+[functions.logging]
+basicConfig = ""
+info = "'a'"
+
+[functions.msvcrt]
+heapmin = ""
+locking = "f = open('{word}', 'w'); f.fileno(), msvcrt.LK_LOCK, 1"
+
+[functions.operator]
+delitem = "[1], 0"
+setitem = "[1], 0, 1"
+
+[functions.os]
+chdir = "'.'"
+chmod = "made('{word}'), 0o600"
+chown = "made('{word}'), -1, -1"
+close = "os.dup(1)"
+closerange = "900, 901"
+eventfd_write = "os.eventfd(0), 1"
+fchdir = "os.open('.', os.O_RDONLY)"
+fchmod = "handle('{word}'), 0o600"
+fchown = "handle('{word}'), -1, -1"
+fdatasync = "handle('{word}')"
+fsync = "handle('{word}')"
+ftruncate = "handle('{word}'), 0"
+grantpt = "os.posix_openpt(os.O_RDWR | os.O_NOCTTY)"
+kill = "begun().pid, signal.SIGTERM"
+killpg = "begun().pid, signal.SIGTERM"
+lchmod = "made('{word}'), 0o600"
+lchown = "made('{word}'), -1, -1"
+link = "made('{word}'), '{word}.two'"
+lockf = "handle('{word}'), os.F_LOCK, 0"
+makedirs = "'{word}/one/two'"
+mkdir = "'{word}'"
+mkfifo = "'{word}'"
+mknod = "'{word}', stat.S_IFIFO | 0o600"
+posix_fadvise = "handle('{word}'), 0, 0, os.POSIX_FADV_NORMAL"
+posix_fallocate = "handle('{word}'), 0, 1"
+putenv = "'{word}', '1'"
+register_at_fork = "before=int"
+remove = "made('{word}')"
+removexattr = "os.setxattr(made('{word}'), 'user.a', b'1'); '{word}', 'user.a'"
+rename = "made('{word}'), '{word}.old'"
+replace = "made('{word}'), '{word}.new'"
+rmdir = "os.mkdir('{word}'); '{word}'"
+sched_setaffinity = "0, os.sched_getaffinity(0)"
+sched_setparam = "0, os.sched_getparam(0)"
+sched_setscheduler = "0, os.sched_getscheduler(0), os.sched_getparam(0)"
+sched_yield = ""
+set_blocking = "os.pipe()[0], True"
+set_handle_inheritable = "msvcrt.get_osfhandle(handle('{word}')), False"
+set_inheritable = "handle('{word}'), False"
+setegid = "os.getegid()"
+seteuid = "os.geteuid()"
+setgid = "os.getgid()"
+setpgid = "=apart('os.setpgid(0, 0)')"
+setpgrp = "=apart('os.setpgrp()')"
+setpriority = "os.PRIO_PROCESS, 0, os.getpriority(os.PRIO_PROCESS, 0)"
+setregid = "-1, -1"
+setresgid = "-1, -1, -1"
+setresuid = "-1, -1, -1"
+setreuid = "-1, -1"
+setsid = "=apart('os.setsid()')"
+setuid = "os.getuid()"
+setxattr = "made('{word}'), 'user.a', b'1'"
+symlink = "'{word}', '{word}.link'"
+truncate = "made('{word}'), 0"
+unlink = "made('{word}')"
+unlockpt = "f = os.posix_openpt(os.O_RDWR | os.O_NOCTTY); os.grantpt(f); f"
+unsetenv = "'{word}'"
+utime = "made('{word}')"
+
+[functions.pickle]
+dump = "1, io.BytesIO()"
+
+[functions.random]
+seed = "1"
+shuffle = "[1]"
+
+[functions.readline]
+add_history = "'a'"
+append_history_file = "0, made('{word}')"
+clear_history = ""
+insert_text = "'a'"
+parse_and_bind = "''"
+read_history_file = "readline.write_history_file('{word}'); '{word}'"
+read_init_file = "made('{word}')"
+remove_history_item = "readline.add_history('a'); 0"
+replace_history_item = "readline.add_history('a'); 0, 'b'"
+set_auto_history = "False"
+set_completer = "None"
+set_completer_delims = "' '"
+set_completion_display_matches_hook = "None"
+set_history_length = "9"
+set_pre_input_hook = "None"
+set_startup_hook = "None"
+write_history_file = "'{word}'"
+
+[functions.resource]
+setrlimit = "resource.RLIMIT_CORE, resource.getrlimit(resource.RLIMIT_CORE)"
+
+[functions.shutil]
+copyfileobj = "io.StringIO('{word}'), io.StringIO()"
+copymode = "made('{word}'), '{word}'"
+copystat = "made('{word}'), '{word}'"
+rmtree = "os.mkdir('{word}'); '{word}'"
+
+[functions.signal]
+pause = "=(signal.signal(signal.SIGALRM, lambda *_: None), signal.setitimer(signal.ITIMER_REAL, 0.01, 0.01), signal.pause(), signal.setitimer(signal.ITIMER_REAL, 0))[2]"
+pidfd_send_signal = "os.pidfd_open(begun().pid), signal.SIGTERM"
+pthread_kill = "threading.get_ident(), 0"
+raise_signal = "=(old := signal.signal(signal.SIGTERM, lambda *_: None), signal.raise_signal(signal.SIGTERM), signal.signal(signal.SIGTERM, old))[1]"
+siginterrupt = "signal.SIGUSR1, False"
+
+[functions.socket]
+close = "socket.socket().detach()"
+setdefaulttimeout = "None"
+
+[functions.sqlite3]
+enable_callback_tracebacks = "False"
+register_adapter = "Box, str"
+register_converter = "'box', bytes"
+
+[functions.ssl]
+RAND_add = "b'a', 0.0"
+
+[functions.struct]
+pack_into = "'<I', bytearray(4), 0, 1"
+
+[functions.sys]
+addaudithook = "lambda *_: None"
+audit = "'{word}'"
+deactivate_stack_trampoline = ""
+displayhook = "None"
+excepthook = "OSError, OSError(), None"
+set_asyncgen_hooks = ""
+set_coroutine_origin_tracking_depth = "0"
+set_int_max_str_digits = "sys.get_int_max_str_digits()"
+set_lazy_imports = "sys.get_lazy_imports()"
+set_lazy_imports_filter = "None"
+setdlopenflags = "sys.getdlopenflags()"
+setprofile = "None"
+setrecursionlimit = "sys.getrecursionlimit()"
+setswitchinterval = "sys.getswitchinterval()"
+settrace = "None"
+unraisablehook = "seen = []; sys.unraisablehook = seen.append; type('Bad', (), {'__del__': lambda _: 1 / 0})(); sys.unraisablehook = sys.__unraisablehook__; seen[0]"
+
+[functions.syslog]
+closelog = ""
+openlog = "'a'"
+
+[functions.termios]
+tcdrain = "os.openpty()[1]"
+tcflow = "os.openpty()[1], termios.TCOON"
+tcflush = "os.openpty()[1], termios.TCIFLUSH"
+tcsendbreak = "os.openpty()[1], 0"
+tcsetattr = "f = os.openpty()[1]; f, termios.TCSANOW, termios.tcgetattr(f)"
+
+[functions.threading]
+excepthook = "threading.ExceptHookArgs((OSError, OSError(), None, None))"
+settrace = "None"
+
+[functions.time]
+sleep = "0"
+tzset = ""
+
+[functions.traceback]
+print_exc = "file=io.StringIO()"
+
+[functions.tracemalloc]
+clear_traces = ""
+reset_peak = ""
+start = "=(tracemalloc.start(), tracemalloc.stop())[0]"
+stop = ""
+
+[functions.warnings]
+warn = "'a'"
+warn_explicit = "'a', UserWarning, 'b', 1"
+
+[functions._winapi]
+CreateJunction = "os.mkdir('{word}'); os.path.abspath('{word}'), os.path.abspath('{word}.link')"
+
+[functions.winreg]
+CloseKey = "winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Environment')"
+
+# The classes. `made` is an object of each.
+
+[classes."argparse.ArgumentParser"]
+made = "argparse.ArgumentParser()"
+print_help = "io.StringIO()"
+set_defaults = "a=1"
+
+[classes."array.array"]
+made = "array.array('i', [1])"
+append = "1"
+byteswap = ""
+clear = ""
+extend = "[1]"
+frombytes = "b'1234'"
+fromfile = "open(sys.executable, 'rb'), 1"
+fromlist = "[1]"
+fromunicode = "=array.array('w').fromunicode('a')"
+insert = "0, 1"
+remove = "1"
+reverse = ""
+tofile = "open('{word}', 'wb')"
+
+[classes."_asyncio.Future"]
+made = "waits().get_loop().create_future()"
+add_done_callback = "int"
+set_exception = "OSError()"
+set_result = "1"
+
+[classes."_asyncio.Task"]
+made = "waits()"
+add_done_callback = "int"
+print_stack = "file=io.StringIO()"
+set_name = "'a'"
+
+[classes."_blake2.blake2b"]
+made = "hashlib.blake2b()"
+update = "b''"
+
+[classes."_blake2.blake2s"]
+made = "hashlib.blake2s()"
+update = "b''"
+
+[classes."builtins.BaseException"]
+made = "OSError()"
+add_note = "'a'"
+
+[classes."builtins.bytearray"]
+made = "bytearray(b'a')"
+append = "1"
+clear = ""
+extend = "b'a'"
+insert = "0, 1"
+remove = "97"
+resize = "2"
+reverse = ""
+
+[classes."builtins.dict"]
+made = "{1: 1}"
+clear = ""
+update = "a=1"
+
+[classes."builtins.frame"]
+made = "(1 for _ in ()).gi_frame"
+clear = ""
+
+[classes."builtins.FrameLocalsProxy"]
+made = "(lambda: sys._getframe().f_locals)()"
+update = "{}"
+
+[classes."builtins.list"]
+made = "[2, 1]"
+append = "1"
+clear = ""
+extend = "[1]"
+insert = "0, 1"
+remove = "1"
+reverse = ""
+sort = ""
+
+[classes."builtins.memoryview"]
+made = "memoryview(b'')"
+release = ""
+
+[classes."builtins.set"]
+made = "{1}"
+add = "1"
+clear = ""
+difference_update = "[1]"
+discard = "1"
+intersection_update = "[1]"
+remove = "1"
+symmetric_difference_update = "[1]"
+update = "[1]"
+
+[classes."collections.deque"]
+made = "collections.deque([1])"
+append = "1"
+appendleft = "1"
+clear = ""
+extend = "[1]"
+extendleft = "[1]"
+insert = "0, 1"
+remove = "1"
+reverse = ""
+rotate = "1"
+
+[classes."collections.OrderedDict"]
+made = "collections.OrderedDict({1: 1})"
+clear = ""
+move_to_end = "1"
+update = "a=1"
+
+[classes."_contextvars.ContextVar"]
+made = "v = contextvars.ContextVar('a'); v"
+reset = "v.set(1)"
+
+[classes."datetime.timezone"]
+made = "datetime.timezone.utc"
+dst = "None"
+
+[classes."decimal.Context"]
+made = "decimal.Context()"
+clear_flags = ""
+clear_traps = ""
+
+[classes."_io._IOBase"]
+made = "io.IOBase()"
+close = ""
+flush = ""
+writelines = "[]"
+
+[classes."_io.BufferedRandom"]
+made = "open('{word}', 'w+b')"
+close = ""
+flush = ""
+
+[classes."_io.BufferedReader"]
+made = "open(sys.executable, 'rb')"
+close = ""
+flush = ""
+
+[classes."_io.BufferedRWPair"]
+made = "io.BufferedRWPair(io.BytesIO(), io.BytesIO())"
+close = ""
+flush = ""
+
+[classes."_io.BufferedWriter"]
+made = "open('{word}', 'wb')"
+close = ""
+flush = ""
+
+[classes."_io.BytesIO"]
+made = "io.BytesIO()"
+close = ""
+flush = ""
+writelines = "[b'a']"
+
+[classes."_io.FileIO"]
+made = "open('{word}', 'wb', 0)"
+close = ""
+
+[classes."_io.IncrementalNewlineDecoder"]
+made = "io.IncrementalNewlineDecoder(None, False)"
+reset = ""
+setstate = "(b'', 0)"
+
+[classes."_io.StringIO"]
+made = "io.StringIO()"
+close = ""
+
+[classes."_io.TextIOWrapper"]
+made = "open('{word}', 'w')"
+close = ""
+flush = ""
+reconfigure = "newline=''"
+
+[classes."_lsprof.Profiler"]
+made = "p = cProfile.Profile(); p"
+clear = ""
+disable = ""
+enable = "=(p.enable(), p.disable())[0]"
+
+[classes."mmap.mmap"]
+made = "mmap.mmap(-1, 8192)"
+close = ""
+flush = ""
+madvise = "mmap.MADV_NORMAL"
+move = "0, 1, 1"
+resize = "4096"
+write_byte = "1"
+
+[classes."pickle.PickleBuffer"]
+made = "pickle.PickleBuffer(b'a')"
+release = ""
+
+[classes."_pickle.Pickler"]
+made = "pickle.Pickler(io.BytesIO())"
+clear_memo = ""
+dump = "1"
+
+[classes."pyexpat.xmlparser"]
+made = "pyexpat.ParserCreate()"
+SetAllocTrackerActivationThreshold = "1"
+SetAllocTrackerMaximumAmplification = "1.5"
+SetBase = "'a'"
+SetBillionLaughsAttackProtectionActivationThreshold = "1"
+SetBillionLaughsAttackProtectionMaximumAmplification = "1.5"
+SetReparseDeferralEnabled = "False"
+UseForeignDTD = "True"
+
+[classes."queue.Queue"]
+made = "queue.Queue()"
+put_nowait = "1"
+
+[classes."_queue.SimpleQueue"]
+made = "queue.SimpleQueue()"
+put = "1"
+put_nowait = "1"
+
+[classes."select.epoll"]
+made = "r, w = os.pipe(); e = select.epoll(); e.register(r); e"
+close = ""
+modify = "r, 0"
+register = "w"
+unregister = "r"
+
+[classes."_random.Random"]
+made = "_random.Random()"
+seed = "1"
+setstate = "_random.Random().getstate()"
+
+[classes."_socket.socket"]
+made = "a, b = socket.socketpair(); a"
+bind = "=socket.socket().bind(('127.0.0.1', 0))"
+close = ""
+connect = "=socket.socket().connect(heard().getsockname())"
+listen = "=heard().listen()"
+sendall = "b'a'"
+setblocking = "True"
+setsockopt = "socket.SOL_SOCKET, socket.SO_REUSEADDR, 1"
+settimeout = "1"
+shutdown = "socket.SHUT_RDWR"
+
+[classes."sqlite3.Blob"]
+made = "table().blobopen('t', 'b', 1)"
+close = ""
+write = "b'a'"
+
+[classes."sqlite3.Connection"]
+made = "table()"
+backup = "sqlite3.connect(':memory:')"
+close = ""
+commit = ""
+create_aggregate = "'a', 1, Box"
+create_collation = "'a', max"
+create_function = "'a', 1, str"
+create_window_function = "'a', 1, Box"
+deserialize = "table().serialize()"
+enable_load_extension = "False"
+interrupt = ""
+rollback = ""
+set_authorizer = "None"
+set_progress_handler = "None, 1"
+set_trace_callback = "None"
+setconfig = "sqlite3.SQLITE_DBCONFIG_ENABLE_FKEY, True"
+
+[classes."sqlite3.Cursor"]
+made = "table().cursor()"
+close = ""
+setinputsizes = "[1]"
+setoutputsize = "1"
+
+[classes."_ssl._SSLContext"]
+made = "ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)"
+set_ciphers = "'DEFAULT'"
+set_ciphersuites = "'TLS_AES_128_GCM_SHA256'"
+set_client_sigalgs = "'rsa_pss_rsae_sha256'"
+set_default_verify_paths = ""
+set_ecdh_curve = "'prime256v1'"
+set_groups = "'prime256v1'"
+set_psk_client_callback = "=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).set_psk_client_callback(None)"
+set_psk_server_callback = "None"
+set_server_sigalgs = "'rsa_pss_rsae_sha256'"
+
+[classes."_ssl.MemoryBIO"]
+made = "ssl.MemoryBIO()"
+write_eof = ""
+
+[classes."_struct.Struct"]
+made = "struct.Struct('<I')"
+pack_into = "bytearray(4), 0, 1"
+
+[classes."_thread.lock"]
+made = "s = threading.Lock(); s.acquire(); s"
+release = ""
+release_lock = ""
+
+[classes."_thread.RLock"]
+made = "s = threading.RLock(); s.acquire(); s"
+release = ""
+
+[classes."logging.Logger"]
+made = "logging.getLogger('{word}')"
+addHandler = "logging.NullHandler()"
+info = "'a'"
+setLevel = "10"
+
+[classes."winreg.PyHKEY"]
+made = "winreg.OpenKey(winreg.HKEY_CURRENT_USER, 'Environment')"
+Close = ""
+
+[classes."zoneinfo.ZoneInfo"]
+made = "zoneinfo.ZoneInfo"
+clear_cache = ""
+
+# What no rule can call, and why.
+[uncalled]
+"only root can" = """
+os.chroot os.initgroups os.setgroups os.setns os.unshare socket.sethostname time.clock_settime time.clock_settime_ns"""
+"it changes the machine, or a person sees it" = """
+os.startfile os.sync syslog.syslog winreg.DeleteKey winreg.DeleteKeyEx winreg.DeleteTree winreg.DeleteValue
+winreg.DisableReflectionKey winreg.EnableReflectionKey winreg.FlushKey winreg.LoadKey winreg.SaveKey winreg.SetValue
+winreg.SetValueEx winsound.Beep winsound.MessageBeep winsound.PlaySound"""
+"it needs a terminal" = """
+msvcrt.putch msvcrt.putwch msvcrt.ungetch msvcrt.ungetwch os.login_tty os.tcsetpgrp readline.redisplay"""
+"it needs a file of a different program" = """
+_ssl._SSLContext.load_cert_chain _ssl._SSLContext.load_dh_params _ssl._SSLContext.load_verify_locations
+sqlite3.Connection.load_extension"""
+"not each machine lets it run" = "mmap.mmap.set_name sys.activate_stack_trampoline sys.remote_exec"
+
+[uncalled_on_windows]
+"only an administrator can" = "os.symlink"
+
+# These give a value, or end with an error, and the text of Python about them
+# does not say so.
+[values]
+"_asyncio.Task" = "get_context get_coro get_name set_exception set_result"
+"_contextvars.Context" = "run"
+"_io.BufferedRWPair" = "isatty peek read read1 readable readinto readinto1 writable write"
+"_io.BufferedRandom" = """
+detach fileno isatty peek read read1 readable readinto readinto1 readline seek seekable tell truncate writable write"""
+"_io.BufferedReader" = """
+detach fileno isatty peek read read1 readable readinto readinto1 readline seek seekable tell truncate"""
+"_io.BufferedWriter" = "detach fileno isatty seek seekable tell truncate writable write"
+"_io.BytesIO" = "getbuffer getvalue tell"
+"_io.FileIO" = "isatty readable readinto seekable tell writable"
+"_io.IncrementalNewlineDecoder" = "decode getstate"
+"_io.StringIO" = "getvalue tell"
+"_io.TextIOWrapper" = "detach fileno isatty read readable readline seekable truncate writable write"
+"_io._BufferedIOBase" = "readinto readinto1"
+"_io._RawIOBase" = "read readall readinto write"
+"_io._TextIOBase" = "read"
+"_pickle.Pickler" = "persistent_id"
+"_pickle.Unpickler" = "persistent_load"
+"_socket.socket" = "sendmsg_afalg"
+"_ssl._SSLContext" = "get_ciphers get_groups session_stats"
+"_thread.lock" = "acquire_lock locked_lock"
+"array.array" = "tolist tounicode"
+binascii = """
+a2b_ascii85 a2b_base32 a2b_base64 a2b_base85 a2b_hex a2b_qp a2b_uu b2a_ascii85 b2a_base32 b2a_base64 b2a_base85 b2a_qp
+b2a_uu crc32 crc_hqx unhexlify"""
+builtins = "compile pow"
+"builtins.BaseExceptionGroup" = "derive split subgroup"
+"builtins.FrameLocalsProxy" = "copy get items keys pop setdefault values"
+"builtins.async_generator" = "athrow"
+"builtins.bytearray" = "decode hex lstrip rstrip strip zfill"
+"builtins.bytes" = "decode hex lstrip rstrip strip zfill"
+"builtins.code" = "co_branches co_lines co_positions"
+"builtins.complex" = "from_number"
+"builtins.dict" = "fromkeys"
+"builtins.float" = "from_number fromhex"
+"builtins.frozendict" = "fromkeys"
+"builtins.frozenset" = "issubset issuperset"
+"builtins.int" = "bit_count bit_length"
+"builtins.memoryview" = "cast count"
+"builtins.property" = "deleter getter setter"
+"builtins.set" = "issubset issuperset"
+"builtins.str" = "encode swapcase translate zfill"
+cmath = "isinf isnan polar rect"
+codecs = """
+ascii_decode ascii_encode backslashreplace_errors charmap_build charmap_decode charmap_encode code_page_decode
+code_page_encode decode encode escape_decode escape_encode ignore_errors latin_1_decode latin_1_encode mbcs_decode
+mbcs_encode namereplace_errors oem_decode oem_encode raw_unicode_escape_decode raw_unicode_escape_encode
+readbuffer_encode replace_errors strict_errors unicode_escape_decode unicode_escape_encode utf_16_be_decode
+utf_16_be_encode utf_16_decode utf_16_encode utf_16_ex_decode utf_16_le_decode utf_16_le_encode utf_32_be_decode
+utf_32_be_encode utf_32_decode utf_32_encode utf_32_ex_decode utf_32_le_decode utf_32_le_encode utf_7_decode
+utf_7_encode utf_8_decode utf_8_encode xmlcharrefreplace_errors"""
+contextvars = "copy_context"
+ctypes = "get_errno get_last_error set_errno set_last_error"
+"ctypes.c_char_p" = "from_param"
+"ctypes.c_void_p" = "from_param"
+"ctypes.c_wchar_p" = "from_param"
+"datetime.date" = "fromisocalendar fromisoformat fromordinal fromtimestamp strftime strptime today"
+"datetime.datetime" = "astimezone combine fromisoformat fromtimestamp strptime utcfromtimestamp"
+"datetime.time" = "fromisoformat strftime strptime"
+"datetime.timedelta" = "total_seconds"
+decimal = "getcontext"
+"decimal.Context" = """
+compare compare_signal compare_total compare_total_mag copy_sign create_decimal create_decimal_from_float logical_and
+logical_invert logical_or logical_xor max_mag min_mag minus normalize plus power sqrt to_eng_string to_integral
+to_integral_exact to_integral_value to_sci_string"""
+"decimal.Decimal" = """
+compare_signal compare_total compare_total_mag from_float from_number logical_and logical_invert logical_or
+logical_xor max_mag min_mag normalize same_quantum to_eng_string to_integral to_integral_exact to_integral_value"""
+dis = "stack_effect"
+faulthandler = "disable is_enabled unregister"
+gc = "get_debug"
+hashlib = "pbkdf2_hmac scrypt"
+inspect = "iskeyword"
+io = "open_code"
+"itertools.chain" = "from_iterable"
+keyword = "issoftkeyword"
+locale = "bind_textdomain_codeset bindtextdomain getencoding strcoll"
+marshal = "dump loads"
+math = "comb degrees erf erfc factorial fma gamma gcd hypot lcm lgamma radians trunc"
+"mmap.mmap" = "find read read_byte readline rfind seek seekable size tell write"
+msvcrt = "GetErrorMode SetErrorMode getche"
+ntpath = "isfile isjunction islink normpath splitroot"
+os = """
+access copy_file_range dup2 eventfd_read fstat fstatvfs get_handle_inheritable get_inheritable getrandom lstat major
+makedev memfd_create minor posix_spawn posix_spawnp pread sched_get_priority_max sched_get_priority_min sendfile
+spawnv spawnve splice stat statvfs strerror system timerfd_settime timerfd_settime_ns write"""
+posixpath = "normpath splitroot"
+"pyexpat.xmlparser" = "ExternalEntityParserCreate Parse ParseFile"
+"re.Pattern" = "fullmatch match prefixmatch scanner split"
+readline = "get_begidx get_completer get_completer_delims get_completion_type get_endidx"
+resource = "getpagesize getrlimit getrusage prlimit"
+"select.epoll" = "fromfd"
+signal = "alarm default_int_handler sigtimedwait"
+socket = "htonl htons inet_aton inet_ntoa ntohl ntohs"
+sqlite3 = "adapt complete_statement connect"
+"sqlite3.Blob" = "seek"
+"sqlite3.Connection" = "execute executemany executescript getconfig getlimit serialize"
+"sqlite3.Cursor" = "execute executemany executescript fetchall fetchmany fetchone"
+ssl = "RAND_bytes get_sigalgs"
+sys = "breakpointhook call_tracing get_coroutine_origin_tracking_depth"
+syslog = "LOG_MASK LOG_UPTO"
+tracemalloc = "get_traceback_limit get_tracemalloc_memory"
+"typing.ParamSpec" = "has_default"
+"typing.TypeVar" = "has_default"
+"typing.TypeVarTuple" = "has_default"
+weakref = "proxy"
+winreg = "EnumKey EnumValue ExpandEnvironmentStrings OpenKey OpenKeyEx"
+"zoneinfo.ZoneInfo" = "dst from_file fromutc no_cache tzname utcoffset"
+
+# Not each system or version of Python has these.
+[some]
+"_ssl._SSLContext" = "set_ciphersuites set_client_sigalgs set_groups set_server_sigalgs"
+_winapi = "CreateJunction"
+asyncio = "future_add_to_awaited_by future_discard_from_awaited_by"
+"builtins.bytearray" = "resize"
+faulthandler = "dump_c_stack register"
+fcntl = "flock lockf"
+"mmap.mmap" = "madvise"
+msvcrt = "heapmin locking"
+os = """
+chown eventfd_write fchdir fchown fdatasync grantpt killpg lchmod lchown lockf mkfifo mknod posix_fadvise
+posix_fallocate register_at_fork removexattr sched_setaffinity sched_setparam sched_setscheduler sched_yield
+set_handle_inheritable setegid seteuid setgid setpgid setpgrp setpriority setregid setresgid setresuid setreuid setsid
+setuid setxattr unlockpt"""
+"pyexpat.xmlparser" = """
+SetBillionLaughsAttackProtectionActivationThreshold SetBillionLaughsAttackProtectionMaximumAmplification"""
+readline = """
+add_history append_history_file clear_history insert_text parse_and_bind read_history_file read_init_file
+remove_history_item replace_history_item set_auto_history set_completer set_completer_delims
+set_completion_display_matches_hook set_history_length set_pre_input_hook set_startup_hook write_history_file"""
+resource = "setrlimit"
+"select.epoll" = "close modify register unregister"
+signal = "pause pidfd_send_signal pthread_kill siginterrupt"
+sys = "set_lazy_imports set_lazy_imports_filter setdlopenflags"
+syslog = "closelog openlog"
+termios = "tcdrain tcflow tcflush tcsendbreak tcsetattr"
+time = "tzset"
+winreg = "CloseKey"
+"winreg.PyHKEY" = "Close"

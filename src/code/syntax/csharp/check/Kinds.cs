@@ -110,6 +110,7 @@ public static class Kinds
 			AssignmentExpressionSyntax one => one.Left,
 			PrefixUnaryExpressionSyntax one when Changes.IsChange( one ) => one.Operand,
 			PostfixUnaryExpressionSyntax one when Changes.IsChange( one ) => one.Operand,
+			ArgumentSyntax one when Sides.FindOwner( one ) is not null => one.Expression,
 			ArgumentSyntax one when !one.RefKindKeyword.IsKind( SyntaxKind.None ) => one.Expression,
 			RefExpressionSyntax one => one.Expression,
 			_ => null,

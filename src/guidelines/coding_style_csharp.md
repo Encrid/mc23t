@@ -137,6 +137,10 @@ public readonly record struct DecayId( int Place, int Version );
 
 Change a row in its place. A loop uses `ref` or `ref readonly`, and a variable of a row is a `ref`.
 A name with `ref` or `in` is still the row in its place. So a variable that takes its value is a copy, and a name in a pattern is a copy too.
+
+A name for 1 part of a tuple is a copy too, in `(Decay row, int count) = (rows[0], 1)` and in a loop.
+A value with its own `Deconstruct`, such as the pair of a `Dictionary`, gives its parts as results of a function. Those are no copies.
+
 A field is a place too, if its object is one.
 
 Each reason for a copy has a form with no copy of the row:

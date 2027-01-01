@@ -160,8 +160,10 @@ class Kin:
         elif way == 'naming':
             good, text = True, self.draw.pick(NAMING).format(s=me, c=text)
         else:
-            good, text = good and (whole or way == 'other'), whole.format(c=text, s=mine) if way == 'class' \
-                else own.format(s=text + '()')
+            is_ours = self.unsure or way == 'other' or any(
+                name in self.owned[one] for one in self.above(other))
+            good, text = good and is_ours and (whole or way == 'other'), whole.format(
+                c=text, s=mine) if way == 'class' else own.format(s=text + '()')
         self.ways += [way] if good else []
         return text if good else ''
 

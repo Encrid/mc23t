@@ -19,8 +19,8 @@ import re
 
 from checks.c.declarations import check_parameters, is_callback
 from core.text_splitting import split_top
-from syntax.c.c_source import (ASSIGNS, CONTROL, DECLARES, SNAKE, closing, outer, statement_end, tokens_of,
-                               top_level)
+from syntax.c.c_source import (ASSIGNS, CONTROL, SNAKE, closing, outer, statement_end, tokens_of, top_level,
+                               variable_in)
 
 ENDLESS = 'a loop with no condition that can change'
 CONSTANT, NAME = re.compile(r'\b(?:true|false|nullptr|\d[\w.]*)\b'), re.compile(r'[A-Za-z_]')
@@ -254,7 +254,7 @@ class Walk:
         text = ' '.join(self.code[at:end].split())
         if text.startswith('goto') and re.match(r'goto\b', text):
             self.say_at('C3', n, 'goto')
-        declares = not re.match(r'(?:return|goto|break|continue)\b', text) and DECLARES.match(text)
+        declares = not re.match(r'(?:return|goto|break|continue)\b', text) and variable_in(text)
         if declares:
             self.declaration(declares, text, n, end)
         elif text:

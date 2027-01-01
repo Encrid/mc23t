@@ -23,7 +23,7 @@ BUILT = {'malloc': 'nullptr', 'calloc': 'nullptr', 'realloc': 'nullptr', 'aligne
          'strdup': 'nullptr', 'strndup': 'nullptr', 'GetProcAddress': 'nullptr', 'dlsym': 'nullptr'}
 DROPPED = ()
 HOLD = True
-FORMS = Forms('c', ('.h',), 'mtc_h%d_', '', (), branch_probes.walked, code_rewriter.found,
+FORMS = Forms('c', ('.h',), 'mtc_h%d_', (), branch_probes.walked, code_rewriter.found,
               lambda layer, declared: layer, branch_writer.TOP, branch_writer.MAP, branch_writer.WRAPS,
               CONDITION)
 

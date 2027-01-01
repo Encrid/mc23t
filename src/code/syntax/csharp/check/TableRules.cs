@@ -16,7 +16,6 @@
 
 using System.Diagnostics;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Syntax;
@@ -45,7 +44,8 @@ public static class TableRules
 
 	public static void ReadLocal( SyntaxNode node, Code code )
 	{
-		if ( node is VariableDeclaratorSyntax or ParameterSyntax )
+		if ( node is VariableDeclaratorSyntax or ParameterSyntax or SingleVariableDesignationSyntax
+			or ForEachStatementSyntax )
 		{
 			AddRows( code.GetDeclared( node ) switch
 			{
@@ -163,11 +163,11 @@ public static class TableRules
 
 	public static void ReadChain( SyntaxNode node, Code code )
 	{
-		if ( node is AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.SimpleAssignmentExpression } set
-			&& code.GetSymbol( set.Right ) is IFieldSymbol or IPropertySymbol
-			&& code.GetSymbol( set.Right ) is ISymbol next
-			&& Places.GetSyntax( next ) is SyntaxNode place && Turns.GetLoop( set, code ) is not null
-			&& SymbolEqualityComparer.Default.Equals( code.GetGiven( set.Right ), next.ContainingType ) )
+		if ( node is ExpressionSyntax value && Sides.FindTarget( value ) is not null
+			&& code.GetSymbol( value ) is IFieldSymbol or IPropertySymbol
+			&& code.GetSymbol( value ) is ISymbol next
+			&& Places.GetSyntax( next ) is SyntaxNode place && Turns.GetLoop( value, code ) is not null
+			&& SymbolEqualityComparer.Default.Equals( code.GetGiven( value ), next.ContainingType ) )
 		{
 			code.Add( "data '{name}' leads to addresses of rows: keep the rows in 1 table", place, next.Name );
 		}

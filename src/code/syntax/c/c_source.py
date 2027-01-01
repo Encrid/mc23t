@@ -27,6 +27,10 @@ head_of         The name of a function can stand in brackets, or before those
 outer           The text that is in no brackets.
 TYPE            A type with its body, or with no body and a `;`. The tag of a
                 type can stand after attributes and a macro of a library.
+without_inner   Spaces take the place of each pair of square brackets that is
+                in another one. So a pattern of an array can end at the first
+                `]`. For round brackets it is a sign that no name has: a call
+                in a call must not become a declaration.
 fields_in       The name of each field with its place. A field can be a pointer
                 to a function, and a comma can part 2 names.
 prototype_in    The name of the function that a statement declares, with the
@@ -34,6 +38,8 @@ prototype_in    The name of the function that a statement declares, with the
 places_of_words Where each word of a text stands. A pattern for each name of
                 the project would read each file as often as names exist.
 statement_before  No pattern that ends at a place needs more than this.
+variable_in     The match of DECLARES, if a statement declares a variable. An
+                attribute can stand before the type and after the name.
 parameters      The count of the parameters, or -1 for an empty list.
 """
 import functools
@@ -52,7 +58,7 @@ BUILT = r'(?:typeof|typeof_unqual|decltype|_BitInt|_Atomic)\s*\((?:[^()]|\((?:[^
 ANY = BUILT + '|' + BASE + r'|[A-Za-z_]\w*'
 QUALIFIER = (r'static|const|constexpr|volatile|register|thread_local|extern|inline|_Atomic|'
              r'(?:alignas|_Alignas)\s*\((?:[^()]|\([^()]*\))*\)')
-DECLARES = re.compile(r'(?:\[\[[^\]]*\]\]\s*)*(?:(?:%s)\s+)*(?:%s)(?<=[\w)])(?!\w)(?:\s+(?:%s|const|long|int|char))*'
+DECLARES = re.compile(r'\s*(?:(?:%s)\s+)*(?:%s)(?<=[\w)])(?!\w)(?:\s+(?:%s|const|long|int|char))*'
                       r'(?:[\s*]|(?:const|restrict|volatile)\b)*'
                       r'(?P<points>\(\s*[*&](?:[\s*]|(?:const|volatile)\b)*)?(?P<name>[A-Za-z_]\w*)\s*'
                       r'(?(points)(?:\[[^\]]*\]\s*)*\)\s*(?:\([^)]*\)\s*|(?=\[)))(?:\[[^\]]*\]\s*)*(?:=|,|\Z)'
@@ -71,6 +77,7 @@ NAMED = re.compile(r'([A-Za-z_]\w*)\s*\)?\s*(?=\()')
 OF_A_TYPE = re.compile(r'(?:%s|%s)\Z' % (BASE, QUALIFIER))
 LINKAGE = re.compile(r'extern\s+"s*"\s*\{')
 BRACKET = re.compile(r'[()\[\]{}]')
+PAIRS = {'[': re.compile(r'[\[\];]'), '(': re.compile(r'[();]')}
 DIRECTIVE = re.compile(r'\s*#\s*(\w+)')
 DEFINED = re.compile(r'\A\s*#\s*define\s+\w+')
 OPENS, OTHERS = ('if', 'ifdef', 'ifndef'), ('else', 'elif', 'elifdef', 'elifndef')
@@ -255,8 +262,26 @@ def name_before_bracket(text):
                  if found.group(1) not in KEYWORDS and not OF_A_TYPE.match(found.group(1))), None)
 
 
+def without_inner(text, opens='[', mark=' '):
+    found, begun = list(text), []
+    for at in (m.start() for m in PAIRS[opens].finditer(text)):
+        if text[at] == opens:
+            begun.append((at, not begun or opens == '[' and begun == [(at - 1, True)]))
+        elif text[at] == ';':
+            begun = []
+        elif begun and not begun.pop()[1]:
+            found[at] = mark
+        if begun and not begun[-1][1]:
+            found[begun[-1][0]] = mark
+    return ''.join(found)
+
+
 def without_attributes(text):
-    return re.sub(r'\[\[[^\]]*\]\]', lambda m: same_length(m.group()), text)
+    return re.sub(r'\[\[[^\]]*\]\]', lambda m: same_length(m.group()), without_inner(text))
+
+
+def variable_in(text):
+    return DECLARES.match(without_inner(without_attributes(text), '(', '~'))
 
 
 def pieces_with_places(text, what):

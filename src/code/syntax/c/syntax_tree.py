@@ -75,10 +75,11 @@ from pathlib import Path
 from core import locks, time_limits
 from core.file_states import Held
 from core.files import old_removed, read_whole, stored_text
+from core.own_code import code_mark
 from core.own_writes import cleared, need_at
 from core.report import die
 from core.tool_commands import compiler_env, status
-from syntax.c import front_commands, included_files
+from syntax.c import included_files
 from syntax.c.front_commands import Fronts, launched
 from syntax.c.possible_names import can_name
 
@@ -103,7 +104,7 @@ WHEN = 30
 CODE_ONLY = ('-fvisibility=', '-falign-functions', '-falign-loops')
 MACROS = {'-fPIC': ('__PIC__', '__pic__'), '-fpic': ('__PIC__', '__pic__'),
           '-fPIE': ('__PIE__', '__pie__', '__PIC__', '__pic__'), '-fpie': ('__PIE__', '__pie__', '__PIC__', '__pic__')}
-OWN = hashlib.sha256(Path(__file__).read_bytes() + front_commands.OWN + included_files.OWN).digest()
+OWN = bytes.fromhex(code_mark('syntax'))
 PROBES = ('__has_include', '__has_include_next', 'include_next', '__has_embed')
 UNSCANNED = 'unscanned-'
 UNREAD_DAYS = 14

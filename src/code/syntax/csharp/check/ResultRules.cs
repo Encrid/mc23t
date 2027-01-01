@@ -8,7 +8,8 @@
 	ResultRules finds a result that the code drops. IDE0058 finds a call that
 	stands alone. It does not find these forms.
 
-	IsDiscard  `_ = call()`. A variable with the name `_` is no discard.
+	IsDiscard  `_ = call()`, or each part of the left side is `_`. A variable with
+	           the name `_` is no discard.
 	IsLost     A lambda or a function with `=>` gives nothing, and its call gives
 	           a value.
 	IsNothing  The function gives nothing, also when its caller waits for it.
@@ -38,8 +39,20 @@ public static class ResultRules
 
 	private static bool IsDiscard( SyntaxNode node, Report report )
 	{
-		return node is AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.Text: "_" } left }
-			&& report.Model.GetSymbolInfo( left ).Symbol is null or IDiscardSymbol;
+		if ( node is not AssignmentExpressionSyntax set )
+		{
+			return false;
+		}
+		report.Job.Parts.Start( set.Left );
+		while ( report.Job.Parts.TryNext( out SyntaxNode? one ) )
+		{
+			if ( Sides.IsTarget( one ) && (one is not IdentifierNameSyntax { Identifier.Text: "_" }
+				|| report.Model.GetSymbolInfo( one ).Symbol is not (null or IDiscardSymbol)) )
+			{
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private static bool IsLost( SyntaxNode node, Report report )

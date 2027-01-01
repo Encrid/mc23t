@@ -14,6 +14,10 @@
 	Go      1 step: from an expression to the one that gets its value.
 	Set     A constructor or an initializer makes the object. An object that
 	        the same function made is new too.
+	SetAll  A call gives a tuple, so each part of the left side can get the
+	        block. A part with no reference cannot.
+	Hold    A part of a tuple goes to its part of the left side. Else the tuple
+	        holds it.
 	Give    A function of ours can keep what it gets. A collection of others
 	        does.
 	Create  An object of others keeps what its constructor gets. A collection
@@ -67,10 +71,11 @@ public sealed class Ways( Code code )
 	{
 		return node.Parent switch
 		{
-			_ when node is AssignmentExpressionSyntax add => Set( add ),
+			_ when node is AssignmentExpressionSyntax add => Set( add.Left, add ),
 			EqualsValueClauseSyntax { Parent: SyntaxNode one } => code.GetDeclared( one ) is ILocalSymbol local
 				? GiveUses( local, node ) : BlockEnd.Made,
-			AssignmentExpressionSyntax one when one.Right == node => Set( one ),
+			AssignmentExpressionSyntax one when one.Right == node => SetAll( one ),
+			ArgumentSyntax { Parent: TupleExpressionSyntax one } => Hold( node, one ),
 			ArgumentSyntax one => Give( one ),
 			ReturnStatementSyntax or ArrowExpressionClauseSyntax or LambdaExpressionSyntax => Return( node ),
 			MemberAccessExpressionSyntax one when one.Name == node => Pass( one ),
@@ -111,9 +116,40 @@ public sealed class Ways( Code code )
 		return BlockEnd.Brief;
 	}
 
-	private BlockEnd Set( AssignmentExpressionSyntax node )
+	private BlockEnd Hold( SyntaxNode node, TupleExpressionSyntax tuple )
 	{
-		ISymbol? to = code.GetSymbol( node.Left );
+		return node is ExpressionSyntax value && Sides.FindTarget( value ) is SyntaxNode target
+			&& Sides.FindOwner( target ) is AssignmentExpressionSyntax set ? Set( target, set ) : Pass( tuple );
+	}
+
+	private BlockEnd SetAll( AssignmentExpressionSyntax node )
+	{
+		BlockEnd found = BlockEnd.Brief;
+
+		code.Uses.Start( node.Left );
+		while ( code.Uses.TryNext( out SyntaxNode? one ) )
+		{
+			if ( Sides.IsTarget( one ) && (one == node.Left || HasReference( one )) )
+			{
+				BlockEnd end = Set( one, node );
+
+				found = end > found ? end : found;
+			}
+		}
+		return found;
+	}
+
+	private bool HasReference( SyntaxNode target )
+	{
+		ITypeSymbol? type = target is ExpressionSyntax ? code.GetGiven( target )
+			: (code.GetDeclared( target ) as ILocalSymbol)?.Type;
+
+		return type is { IsReferenceType: true };
+	}
+
+	private BlockEnd Set( SyntaxNode target, AssignmentExpressionSyntax node )
+	{
+		ISymbol? to = target is ExpressionSyntax ? code.GetSymbol( target ) : code.GetDeclared( target );
 
 		if ( node.Parent is InitializerExpressionSyntax { Parent: SyntaxNode made } )
 		{
@@ -123,7 +159,7 @@ public sealed class Ways( Code code )
 		{
 			return GiveUses( to, node );
 		}
-		return to is IParameterSymbol || IsMaker( Places.FindFunction( node ) ) || IsNewHere( node.Left )
+		return to is IParameterSymbol || IsMaker( Places.FindFunction( node ) ) || IsNewHere( target )
 			? BlockEnd.Made : BlockEnd.Late;
 	}
 
@@ -133,7 +169,7 @@ public sealed class Ways( Code code )
 			or AccessorDeclarationSyntax { RawKind: (int)SyntaxKind.InitAccessorDeclaration };
 	}
 
-	private bool IsNewHere( ExpressionSyntax node )
+	private bool IsNewHere( SyntaxNode node )
 	{
 		ExpressionSyntax? owner = node switch
 		{
@@ -142,8 +178,8 @@ public sealed class Ways( Code code )
 			_ => null,
 		};
 
-		return owner is not null && code.GetSymbol( owner ) is ILocalSymbol local && Places.GetSyntax( local )
-			is VariableDeclaratorSyntax { Initializer.Value: ExpressionSyntax value } && code.New.Contains( value );
+		return owner is not null && code.GetSymbol( owner ) is ILocalSymbol local
+			&& Sides.FindStart( Places.GetSyntax( local ) ) is ExpressionSyntax value && code.New.Contains( value );
 	}
 
 	private BlockEnd Give( ArgumentSyntax node )

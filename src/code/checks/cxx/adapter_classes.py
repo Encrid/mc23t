@@ -13,19 +13,22 @@ stands_at    A mark is a macro of others at a type, a function or a field. No
              name in capitals before the last name is a type.
 pieces_of    The pieces of a type: its fields and its functions.
 PLAIN        A marked field: 1 type and 1 name. The constructor sets it.
+SIZE         The size of an array can hold a call such as sizeof. The field is
+             no function for that.
 add_demanded  The places that keep the form of the library: the head of the
              type, and the head of each of its functions.
 """
 import re
 
 from checks.cxx.adapter_functions import check_builder, check_held
-from syntax.c.c_source import closing
+from syntax.c.c_source import closing, without_inner
 
 MACRO = re.compile(r'\s*([A-Z][A-Z0-9_]*)\b\s*(\(?)')
 ACCESS = re.compile(r'\s*(?:public|private|protected)\s*:(?!:)')
 EMPTY_LINE = re.compile(r'\n[ \t]*\n')
 LAST_NAME = re.compile(r'[\s*]*\w+\s*(?:\Z|[=\[,(]|:(?!:))')
 CALLED = re.compile(r'(~?\w+)\s*\((?![^<>]*(?<!-)>)')
+SIZE = re.compile(r'\[[^\]]*\]')
 BEFORE_BRACKET = re.compile(r'(\w+)\s*\(')
 OUTSIDE = re.compile(r'\b(\w+)\s*::\s*(~?\w+)\s*(\()')
 FIELD = re.compile(r'\s*(?:const\s+)?(?:struct\s+)?[\w:]+(?:\s+const)?\s*\*\s*(?:const\s+)?\w+\s*\Z')
@@ -86,7 +89,7 @@ def pieces_of(one):
 
 
 def check_field(src, one, head, line, mark, open_at):
-    if mark and (open_at or not PLAIN.match(head)):
+    if mark and (open_at or not PLAIN.match(without_inner(head))):
         src.say('V2', line, "a marked field of '%s' is 1 type and 1 name, with no value" % one.name)
     elif not mark and (open_at or not FIELD.match(head)):
         src.say('V2', line, "a field of '%s' has no mark and is not the pointer to our context" % one.name)
@@ -99,7 +102,7 @@ def check_item(src, one, item, facts):
     line = src.line_of(start + len(head) - len(head.lstrip()))
     if not head.strip():
         return 0
-    called = CALLED.search(head.partition('=')[0])
+    called = CALLED.search(SIZE.sub('[]', without_inner(head.partition('=')[0])))
     if re.match(r'\s*(?:struct|union|class|enum|typedef|using|friend)\b', head):
         src.say('V2', line, "'%s' holds a type" % one.name)
     elif not called:

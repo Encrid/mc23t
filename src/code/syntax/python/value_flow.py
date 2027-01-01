@@ -20,14 +20,24 @@ places      A name belongs to the function, the class or the file that sets it.
             A field belongs to the class of the object that gets it.
 contents    What an object of Python holds. The node that makes it names it, so
             a table has 1 content under all its names.
+homes       The function that makes the table. There the table holds what this
+            call gives it, and each other place sees the values of all calls.
 GIVEN       An argument has the value of its call. The function that gives it
             answers for it, so a circle needs no guess about the other calls.
-            A value that a function puts into a table comes from all calls.
 SELF        The object of a method can be of a class below too. The type of an
             argument says the same.
+key_rows    The keys of a table, apart from all that it holds. A loop over a
+            table gives its keys alone.
+begun       The fields that the `__init__` of a class sets. Each object has
+            them.
 UNKNOWN     A value that no line shows. The last round gives it to each part of
-            the code that has no value.
-THEIRS      An object of Python whose class no line shows. It is none of ours.
+            the code that has no value. Each call on it is counted.
+ONE_OF      The field of each object has 1 of these functions, and no line
+            shows which one.
+OPEN        A value with 1 of these can be an object that no line shows. So it
+            proves no call.
+THEIRS      Python states that this object is one of its own, and not of which
+            class. All that only nobody knows is UNKNOWN.
 MOST        A row with more tables than this has 1 table in their place, so the
             work has an end. mixed has the tables that came together so.
 SHARED      The names of methods that Python itself uses, as `read` and `keys`.
@@ -45,12 +55,15 @@ import io
 
 from syntax.python.class_orders import class_orders
 from syntax.python.scopes import (
-    INNER, PYTHON, found_by, imports_in, loop_names, names_defined, names_of_scope, scope_nodes)
+    INNER, PYTHON, fields_begun, found_by, imports_in, loop_names, names_defined, names_of_scope, scope_nodes)
 
 UNKNOWN, NONE, THEIRS, NOTHING = ('unknown',), ('none',), ('made', 'an object of Python', None), frozenset()
 FUNCTION, OURS, OBJECT, SELF, SUPER = 'function', 'class', 'object', 'self', 'super'
 MODULE, LIBRARY, MADE, BOUND, GIVEN = 'module', 'library', 'made', 'bound', 'given'
-SITED, KEPT, MOST, LARGE = (MADE, BOUND), (FUNCTION, OURS, OBJECT, SELF, GIVEN, LIBRARY), 8, 24
+ONE_OF = ('one of them',)
+OPEN = {UNKNOWN, THEIRS, ONE_OF}
+ANY, RUN_IT, CAN_RUN, HELD = ('any method',), ('__call__',), ('a call',), ('what it holds',)
+SITED, KEPT, MOST, LARGE = (MADE, BOUND), (FUNCTION, OURS, OBJECT, SELF, GIVEN, LIBRARY, NONE[0], ONE_OF[0]), 8, 24
 SHARED = {name for module in (builtins, collections.abc, io) for kind in vars(module).values()
           if isinstance(kind, type) for name in dir(kind)}
 CLASSES = ast.Import, ast.ImportFrom, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef
@@ -73,11 +86,11 @@ def sites_of(values):
 class Flow:
     def __init__(self, trees, acts):
         self.nodes, self.scopes, self.inner, self.steps, self.acts = {}, {}, {}, [], acts
-        self.types, self.parents, self.keys, self.files = {}, {}, {}, {}
-        self.dotted, self.renamed, self.numbers = {}, {}, {}
+        self.types, self.parents, self.keys, self.files, self.homes, self.reader = {}, {}, {}, {}, {}, None
+        self.dotted, self.renamed, self.numbers, self.begun = {}, {}, {}, {}
         self.stated = {'__call__'}.union(*map(names_defined, trees.values()))
         self.magic = tuple(sorted(name for name in self.stated if name[:2] == name[-2:] == '__' or name in SHARED))
-        self.now, self.later, self.queued, self.at = [], set(), set(), 0
+        self.now, self.later, self.queued, self.at, self.tabled = [], set(), set(), 0, set()
         for path, tree in trees.items():
             self.files.update((alias, found_by(path, node, alias, trees)) for node, alias in imports_in(tree))
             self.dotted[path] = {alias.name: self.files[alias][0] for node, alias in imports_in(tree)
@@ -100,13 +113,13 @@ class Flow:
         self.facts, self.places, self.contents, self.given, self.answers, self.yields = {}, {}, {}, {}, {}, {}
         self.hidden, self.loose, self.makers, self.free, self.foreign, self.fields = {}, {}, {}, {}, {}, {}
         self.joined_to, self.closed, self.wants, self.unclear, self.lent, self.readers = {}, {}, {}, {}, {}, {}
-        self.guesses, self.blind = {}, {}
+        self.blind, self.kinds, self.key_rows, self.runs, self.can_run, self.begun_with = {}, {}, {}, {}, {}, {}
         self.asked, self.changed, self.mixed, self.wide, self.unsure = set(), set(), set(), set(), set()
         self.last, self.noted, self.added, self.crowds, self.closers = False, {}, {}, [], {}
 
     def classes_set(self, bases):
         owners = [key for key, node in self.nodes.items() if isinstance(node, ast.ClassDef)]
-        self.found, self.bases, self.looks = {}, bases, {}
+        self.found, self.bases, self.looks, self.theirs, self.backs = {}, bases, {}, {}, {}
         self.orders, self.below = class_orders(owners, bases), {key: [] for key in owners}
         for key, orders in self.orders.items():
             for one in dict.fromkeys(above for order in orders for above in order if above[0] != PYTHON):
@@ -135,10 +148,16 @@ class Flow:
             nodes = scope_nodes(node)
             scope = Scope(key, node, *names_of_scope(node, nodes, self.renamed), around, owner)
             self.inner[key] = scope
+            if any(isinstance(one, ast.Attribute) and one.attr == '__dict__' for one in nodes):
+                self.tabled.add(owner)
+            if isinstance(getattr(around, 'node', None), ast.ClassDef):
+                self.begun.setdefault(around.key, set()).update(fields_begun(node))
             if not isinstance(node, ast.Lambda):
                 self.nodes[key] = node
                 self.scopes[key] = scope
-            self.numbered((*nodes, *(ast.walk(node.args) if hasattr(node, 'args') else ())))
+            every = (*nodes, *(ast.walk(node.args) if hasattr(node, 'args') else ()))
+            self.homes.update(dict.fromkeys(every, key))
+            self.numbered(every)
             self.steps.append((scope, node, None))
             self.steps += [(scope, one, self.acts[type(one)]) for one in nodes if type(one) in self.acts]
             self.parents.update((inner, one) for one in nodes for inner in ast.iter_child_nodes(one))
@@ -171,6 +190,7 @@ class Flow:
                 self.queued.discard(self.at)
                 self.asked, self.changed = set(), set()
                 scope, node, act = self.steps[self.at]
+                self.reader = scope.key
                 self.step(scope, node, act)
                 self.stored()
                 for key in self.asked:
@@ -251,7 +271,11 @@ class Flow:
         return passed[-1]
 
     def held(self, site):
-        return self.got(self.contents, self.root(site))
+        site = top = self.root(site)
+        while isinstance(top, tuple):
+            top = top[0]
+        scope = self.inner.get(self.homes.get(top)) if site not in self.mixed else None
+        return self.seen(self.got(self.contents, site), scope if scope and scope.key == self.reader else None)
 
     def rooted(self, values):
         for one in values:
@@ -267,13 +291,16 @@ class Flow:
                 first, other = sorted(map(self.root, (min(sites, key=self.number_of), site)), key=self.number_of)
                 if first is not other:
                     self.joined_to[other] = first
-                    self.changed.update(((id(self.contents), first), (id(self.contents), other)))
-                    self.contents[first] = self.contents.pop(other, NOTHING) | self.contents.pop(first, NOTHING)
+                    for table in (self.contents, self.key_rows):
+                        self.changed.update(((id(table), first), (id(table), other)))
+                        table[first] = table.pop(other, NOTHING) | table.pop(first, NOTHING)
         self.mixed.update(self.root(site) for sites in groups for site in sites)
 
     def fill(self, site, values):
-        values = self.seen(values, None)
         self.add(self.contents, self.root(site), values)
+
+    def fill_keys(self, site, values):
+        self.add(self.key_rows, self.root(site), self.seen(values, None))
 
     def seen(self, values, scope):
         values = self.rooted(values)

@@ -27,6 +27,10 @@ python_order
 ends_at     A method of Python that calls `super()` goes on to ours. So does
             each `__init_subclass__`.
 goes_on     The class has such a method, or nobody can see if it has one.
+held_member   An object of Python can refuse the question for a name, or answer
+            it with anything. So no answer ends the check.
+without_slices
+            What `__getitem__` gives for an index, and not for a slice.
 is_there    A name of a different library, or of one that this system lacks, is
             there if it is short. A loop could make a longer one with no end.
 CLASS       A class of Python, or 1 of its functions with a small letter that
@@ -49,13 +53,15 @@ CLASS = re.compile(r'(?:^|\.)([A-Z][A-Za-z]*|(de)?compressobj|popen|signature)$'
 DEEP, PYTHON = 6, ''
 
 
+@functools.cache
 def own_nodes(top):
-    left = list(ast.iter_child_nodes(top))
+    left, found = list(ast.iter_child_nodes(top)), []
     while left:
         node = left.pop()
-        yield node
+        found.append(node)
         if not isinstance(node, SCOPES):
             left += ast.iter_child_nodes(node)
+    return tuple(found)
 
 
 def outside_of(node):
@@ -79,6 +85,12 @@ def arguments_of(node):
     return [arg.arg for arg in (*one.posonlyargs, *one.args)]
 
 
+def usual_values(node):
+    one = node.args
+    return [*zip(arguments_of(node)[::-1], one.defaults[::-1]), *(
+        (arg.arg, left) for arg, left in zip(one.kwonlyargs, one.kw_defaults) if left)]
+
+
 def argument_places(top, names, call):
     stars = [at for at, one in enumerate(call.args) if isinstance(one, ast.Starred)]
     rest, named = [top.args.vararg.arg] if top.args.vararg else [], {one.arg for one in call.keywords}
@@ -95,12 +107,6 @@ def argument_places(top, names, call):
 
 
 @functools.cache
-def all_constant(node):
-    return isinstance(node, ast.Tuple) and all(isinstance(one, (ast.Constant, ast.Tuple, ast.Load))
-                                               for one in ast.walk(node))
-
-
-@functools.cache
 def every_argument(node):
     return {one.arg for one in ast.walk(node.args) if isinstance(one, ast.arg)}
 
@@ -109,6 +115,22 @@ def every_argument(node):
 def is_silent(node):
     return not isinstance(node, ast.Lambda) and not any(
         isinstance(one, (ast.Return, ast.Yield, ast.YieldFrom)) and one.value for one in own_nodes(node))
+
+
+@functools.cache
+def without_slices(top, names):
+    tests = {"isinstance(%s, slice)" % name for name in names}
+    left, found = list(top.body), []
+    for node in left:
+        if isinstance(node, (ast.Return, ast.IfExp, ast.If)):
+            parts = [node.value] if isinstance(node, ast.Return) else [node.body, node.orelse]
+            parts = parts[1:] if not isinstance(node, ast.Return) and ast.unparse(node.test) in tests else parts
+            left += [one for part in parts for one in (part if isinstance(part, list) else [part]) if one]
+        elif isinstance(node, ast.expr):
+            found.append(node)
+        elif not isinstance(node, SCOPES):
+            left += [one for one in ast.iter_child_nodes(node) if not isinstance(one, ast.expr)]
+    return found
 
 
 @functools.cache
@@ -159,21 +181,19 @@ def decorated(node, *names):
     return any(ast.unparse(one).rpartition('.')[2] in names for one in getattr(node, 'decorator_list', ()))
 
 
-def set_values(nodes):
-    for node in nodes:
-        for target in node.targets if isinstance(node, ast.Assign) else []:
-            pairs = [(target, node.value)]
-            if isinstance(target, ast.Tuple) and isinstance(node.value, ast.Tuple):
-                pairs = zip(target.elts, node.value.elts)
-            yield from pairs
-        if isinstance(node, ast.withitem) and node.optional_vars:
-            yield node.optional_vars, node.context_expr
+def fields_begun(node):
+    first = arguments_of(node)[:1] if getattr(node, 'name', '') == '__init__' else []
+    return {one.attr for one in own_nodes(node) if isinstance(one, ast.Attribute) and isinstance(one.ctx, ast.Store)
+            and ast.unparse(one.value) in first} if first else set()
 
 
 def names_defined(tree):
     return {node.name for node in every_node(tree) if isinstance(node, FUNCTIONS)} | {
         getattr(node, 'id', getattr(node, 'attr', '')) for node in every_node(tree)
-        if isinstance(getattr(node, 'ctx', None), ast.Store)}
+        if isinstance(getattr(node, 'ctx', None), ast.Store)} | {
+        node.args[1].value for node in every_node(tree) if isinstance(node, ast.Call) and len(node.args) == 3
+        and ast.unparse(node.func).endswith(('setattr', '__setattr__')) and isinstance(getattr(
+            node.args[1], 'value', None), str)}
 
 
 def imports_in(top):
@@ -213,14 +233,22 @@ def library_pair(node, alias):
     return first, first
 
 
-def library_names(tree):
-    return dict(library_pair(*one) for one in imports_in(tree))
-
-
 @functools.cache
 def has_module(name):
     found = importlib.util.find_spec(name) if name in sys.stdlib_module_names else None
     return found is not None and (not found.has_location or Path(found.origin).is_relative_to(sys.base_prefix))
+
+
+def held_member(made, name, other=None):
+    try:
+        return getattr(made, name, other)
+    except Exception:
+        return other
+
+
+def code_object(made):
+    code = held_member(made, '__code__')
+    return code if isinstance(code, types.CodeType) else None
 
 
 @functools.cache
@@ -234,7 +262,7 @@ def python_object(name):
     if found is None:
         found = builtins
     for part in inner:
-        found = getattr(found, part, None)
+        found = held_member(found, part)
     return found
 
 
@@ -255,7 +283,7 @@ def is_class(name):
 @functools.cache
 def has_method(name, method):
     made = python_object(name)
-    return not isinstance(made, type) or callable(getattr(made, method, None))
+    return not isinstance(made, type) or callable(held_member(made, method))
 
 
 def is_shown(name):
@@ -274,12 +302,16 @@ def python_order(name):
 def ends_at(name, member):
     made = python_object(name)
     held = vars(made).get(member) if is_shown(name) else None
-    code = getattr(getattr(held, '__func__', held), '__code__', None)
+    code = code_object(held_member(held, '__func__', held))
     return held is not None and member != '__init_subclass__' and not (code and 'super' in code.co_names)
 
 
 def goes_on(name, member):
     return not is_shown(name) or member in vars(python_object(name)) and not ends_at(name, member)
+
+
+def is_called(name, member):
+    return callable(held_member(python_object(name), member))
 
 
 def is_plain(name):

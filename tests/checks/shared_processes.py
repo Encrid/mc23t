@@ -21,7 +21,8 @@ READER   In a copy of the tools, MANY drawn checks each start a program that
 OWN      check_server empties the input at 1 place, and each program that a check
          starts takes that one. A tool can also state the input of a program.
          Then it is empty or a new pipe, in the text of each tool. So the
-         drawn checks say the same as all of them.
+         drawn checks say the same as all of them. A name in a list of the
+         functions of Python starts nothing.
 DEAD     A process that ended gets a request. The rule asks the class of the
          tools, since no command can force that moment. The next process then
          says what is true: the licenses are good, and a link goes nowhere.
@@ -78,7 +79,8 @@ FAULTS_OF = {'Linux': {
     'a stop of the command does not find what it started': (
         'core/process_tree.py', 'self.pid in (one, row.leader):\n            return OURS',
         'self.pid in (one, row.leader):\n            return OTHERS', STOPPED)}}
-INPUT = re.compile(r'(?<![\w.])stdin=(?!subprocess\.(?:DEVNULL|PIPE)\b).*|\b(?:pass_fds|close_fds|set_inheritable)\b.*')
+INPUT = re.compile(r'(?<![\w.])stdin=(?!subprocess\.(?:DEVNULL|PIPE)\b).*|\b(?:pass_fds|close_fds)\b.*|'
+                   r'(?:\.|\bimport\b.*)\bset(?:_handle)?_inheritable\b.*')
 ENDED = re.compile(r'(.*?)\0ended (\d+)\n', re.S)
 READER = '''
 

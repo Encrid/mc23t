@@ -17,7 +17,7 @@ import re
 
 from checks.c.style import prototyped
 from core.text_splitting import split_top
-from syntax.c.c_source import closing
+from syntax.c.c_source import closing, without_inner
 from syntax.cxx.cxx_source import functions_of
 
 ENUM = re.compile(r'\benum\s+(?:class\s+)?(\w+)')
@@ -45,7 +45,7 @@ def second_names(src):
 def signature(params):
     found = []
     for piece in split_top(params, ','):
-        words = re.sub(r'\[\[[^\]]*\]\]|=.*|\b(?:struct|union|enum)\b', '', piece, flags=re.S).strip()
+        words = re.sub(r'\[\[[^\]]*\]\]|=.*|\b(?:struct|union|enum)\b', '', without_inner(piece), flags=re.S).strip()
         inner = re.search(r'\(\s*\*\s*(?:const\s+)?(\w+)\s*\)', words)
         name = inner or re.search(r'(?<=[\s*&])(\w+)\s*(?:\[[^\]]*\]\s*)*\Z', words)
         short = words[:name.start(1)] + words[name.end(1):] if name else words

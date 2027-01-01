@@ -4,6 +4,12 @@
 """directives checks the preprocessor: the macros, the include guard, the level of
 each directive and the place of each include.
 
+BEGUN      The first line of a directive, up to the word after its name. Each
+           other check reads only this line, so a comment or a backslash
+           there would hide the directive. #else and #endif have no such word.
+           A `#` with nothing behind it does nothing, and hides nothing.
+CUT        The next line goes on with the word, or opens the parameters of a
+           macro. With a space there, the word is whole.
 described  A macro for a type and 1 for its text are the case of H5. Both must
            be there, in a public header.
 VALUE      A part of a constant. JOINS has what can stand between 2 of them.
@@ -19,6 +25,8 @@ from core.languages import HEADERS
 from syntax.c.c_source import BASE, UPPER, closing
 
 SOURCES = ('.c', '.cpp')
+BEGUN = re.compile(r'\s*#(?:\s*\Z|\s*(?:(?:else|endif)\b(?!\\)|[a-z]\w*(?:\s*\Z|\s+(?![\s\\]|/[/*])|(?=[^\w\s\\/]))))')
+CUT = re.compile(r'\s*#\s*(?:\w+\s+\w+\\\s*\n\w|define\s+\w+\\\s*\n\()')
 DEFINE = re.compile(r'\s*#\s*define\s+(\w+)(\(?)\s*(.*)')
 GUARD = re.compile(r'\s*#\s*ifndef\s+(\w+)\s*\n\s*#\s*define\s+\1\s*\Z')
 VALUE = re.compile(r'(?:u8|[uUL])?["\'][s]*["\']|(?<![\w.])\.?\d(?:[eEpP][+-]|[\w.\'])*|'
@@ -128,8 +136,13 @@ def check_directives(src):
                        '#if, and ends in another one')
     for n in sorted(src.directives):
         line = src.directives[n]
+        if src.directives.get(n - 1, '').rstrip().endswith('\\'):
+            continue
         word = re.match(r'\s*#\s*(\w+)', line)
-        if not word or src.directives.get(n - 1, '').rstrip().endswith('\\'):
+        if not BEGUN.match(line) or CUT.match(line + '\n' + src.directives.get(n + 1, '')):
+            src.say('G3', n, 'a comment or a backslash cuts the start of this directive: write #, its name and the '
+                           'next word together')
+        if not word:
             continue
         if word.group(1) in ('endif', 'else', 'elif', 'elifdef', 'elifndef'):
             depth -= 1

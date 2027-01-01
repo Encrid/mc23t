@@ -150,7 +150,7 @@ FAULTS_OF = {'Linux': {
     'the mark for the end has a lock': (
         'core/process_groups.py', 'threading.Lock(), Mark(), []', 'threading.Lock(), threading.Event(), []', TWICE),
     'nothing wakes the main thread': (
-        'core/systems/posix.py', 'need_nothing(signal.pthread_kill(thread, signal.SIGURG)', 'need_nothing(None', OTHER),
+        'core/systems/posix.py', 'signal.pthread_kill(thread, signal.SIGURG)', 'pass', OTHER),
     'a case that a stop ended is judged': ('testing/case_runs.py', '    need_running()\n    met', '    met', UNJUDGED),
     'a case starts after a stop': (
         'core/systems/posix.py', "            need_nothing(over(), 'the mark for the end of the run')\n", '',

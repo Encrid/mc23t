@@ -84,7 +84,9 @@ A lambda or a function with `=>` that gives nothing does not hide the result of 
 An operator is no call here, also not one that a library declares.
 
 Reason: a dropped result can be an error, and the reader cannot see if somebody thought of it.
-Check: `dropped_results` for C and C++, `csharp_style` and `csharp_analyzers` for C#.
+Check: `dropped_results` for C and C++, `csharp_style` and `csharp_analyzers` for C#, `python_style` for Python.
+
+Python states no types. So its check proves less than those of C, C++ and C#, here and for recursion. It prints the count of what it could not prove.
 
 ## The adapter of a library
 

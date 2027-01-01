@@ -40,6 +40,11 @@ MACROS   The macros of 2 compilers, 1 of them in the store. It asks for them aga
          since the guard of the rule refuses each write there.
 HEARD    Writes each question that a check asks zig. In a new cache, a question that
          links builds the C library too, and its lines cut the answer.
+NO_MARK  These folders keep no answer, and the layers let no folder with a kept answer
+         use them.
+MARKED   Gives the mark of each store of the tools: what it puts in the key for the
+         code that makes its answers.
+LEAST    At least so many stores have a mark.
 SPENT    Tells each plan of an artifact and each start of the processes that read
          the trees. Both took a third of the time of a check of many artifacts.
          It also tells each question for the lines that the shaders take, and
@@ -59,14 +64,16 @@ bodies   The macros of 1 header: 2 bodies of 1 name, a body of 2 lines, and a na
 """
 import collections
 import dataclasses
+import json
 import os
 import re
 import time
+import tomllib
 from pathlib import Path
 
 from projects.claims import claim
 from projects.put_files import put_data, put_text
-from projects.small_projects import Project, draw_project
+from projects.small_projects import HERE, Project, draw_project
 from projects.toml_text import toml_text
 
 BASE = '''#pragma once
@@ -206,6 +213,20 @@ else:
     syntax_tree.pruned(build / 'trees', ())
     syntax_tree.stored_at(build / name / 'answer.json', {})
 """ % ENDS
+MARKED = '''import importlib, json, re, sys
+from pathlib import Path
+
+home = Path(sys.argv[1])
+sys.path.insert(0, str(home))
+found = {}
+for path in sorted(home.rglob('*.py'), key=Path.as_posix):
+    for name in re.findall(r'(?m)^(?:def )?(OWN|MARK|mark_of)(?: = .*(?:hashlib|code_mark)|[(])',
+                           path.read_text(encoding='utf-8')):
+        place = path.relative_to(home)
+        value = getattr(importlib.import_module('.'.join(place.with_suffix('').parts)), name)
+        found[place.as_posix()] = str(value(()) if name == 'mark_of' else value)
+print(json.dumps(found))
+'''
 SPENT = """import concurrent.futures.process as processes
 import os
 import runpy
@@ -246,6 +267,15 @@ macros.said_by = macros_told
 runpy.run_path(sys.argv[0], run_name='__main__')
 """
 ONLY_SHADERS = '#pragma once\n\n#ifdef __SLANG__\nstatic const int %s = 1;\n#endif\n'
+LEAST = 9
+NO_MARK = 'checks', 'setup', 'commands.py'
+MARKED_LAYERS = '''import sys
+
+sys.path.insert(0, sys.argv[1])
+from core.own_code import LAYERS
+
+print(*LAYERS)
+'''
 SAID = 8
 TOLD = 6
 ENDINGS = {'c': ('c', 'h'), 'cxx': ('cpp', 'hpp'), 'slang': ('slang', 'h')}
@@ -268,9 +298,19 @@ LOCKED_PLACE = Path(__file__).resolve().parents[2] / 'src' / 'code'
 SHARED = 'the projects of a store ask a compiler 1 time for its macros'
 ASIDE = 'a check asks 1 time what the shaders take of all headers'
 READ = {SPARED: ('c', 'cxx'), ASIDE: ('c', 'slang')}
+MARKS = 'a change of any code that makes a kept answer makes it old'
+LAYERED = 'a mark knows each folder of the setting [check] layers'
 CLAIMS = (CODE, KEPT, GONE, ANSWER, STAYS, BESIDE, EDITED, ASKED, BODIES, FETCHED, SPARED, ASIDE, SHARED,
-          RENEWED, LOCKED, LEFT)
+          RENEWED, LOCKED, LEFT, MARKS, LAYERED)
 FAULTS = {
+    'the facts of a tree name only the code beside them': (
+        'syntax/c/tree_facts.py', "MARK = code_mark('syntax')[:16]",
+        "MARK = __import__('hashlib').sha256(b''.join(path.read_bytes() for path in sorted("
+        "Path(__file__).parent.glob('*.py')))).hexdigest()[:16]", MARKS),
+    'a mark names the code of its own folder alone': (
+        'core/own_code.py', 'LAYERS[:LAYERS.index(layer) + 1]', '[layer]', MARKS),
+    'the mark misses a folder that the setting of the layers names': (
+        'core/own_code.py', "'syntax', 'fetching', 'building'", "'syntax', 'building'", LAYERED),
     'each group of trees starts its own readers': (
         'syntax/c/tree_facts.py', '        if not self.pool:', '        if True:', SPARED),
     'each project asks for the macros again': (
@@ -483,6 +523,25 @@ def edited(draw, world):
         EDITED, said.status, kept, said.text[-1500:]))
 
 
+def marked(draw, world):
+    tools, settings = world.tools.copied(world.place / 'marked'), (HERE / '.toolchain' / 'project.toml').read_bytes()
+    levels = [Path(path).name for level in tomllib.loads(settings.decode())['check']['layers'] for path in level]
+    home = tools.home / 'src' / 'code'
+    known, wanted = tools.stand(MARKED_LAYERS, home).stdout.split(), [one for one in levels if one not in NO_MARK]
+    claim(known == wanted, '%s: the mark has %s, and the setting %s' % (LAYERED, known, wanted))
+    found, wrong = json.loads(tools.stand(MARKED, home).stdout), []
+    claim(len(found) >= LEAST, '%s: only %s has a mark' % (MARKS, sorted(found)))
+    for level in known:
+        path = draw.pick(sorted((home / level).rglob('*.py'), key=Path.as_posix))
+        put_text(path, path.read_text(encoding='utf-8') + '\n\nMORE_%s = 1\n' % draw.word().upper())
+        now = json.loads(tools.stand(MARKED, home).stdout)
+        wrong += ['%s: %s does not see the change of %s' % (MARKS, store, path.relative_to(home).as_posix())
+                  for store in found if levels.index(store.split('/')[0]) >= levels.index(level)
+                  and found[store] == now[store]]
+        found = now
+    claim(not wrong, *wrong)
+
+
 def asks_only(draw, world):
     root = world.folder('asks', draw_project(draw.inner('asks'), languages=('c',)))
     script, record = world.place / 'heard.py', world.place / 'heard.txt'
@@ -531,6 +590,8 @@ def holds(draw, world):
         stopped(draw.inner('stopped'), world)
     if world.aimed in ('', EDITED):
         edited(draw, world)
+    if world.aimed in ('', MARKS, LAYERED):
+        marked(draw.inner('marked'), world)
     if world.aimed in ('', BESIDE, BODIES, FETCHED, RENEWED, LOCKED):
         named_beside(draw, world)
     every, wrong, texts = [Ways(language, draw.word(), draw.word()) for language in draw.order(ENDINGS)], [], []

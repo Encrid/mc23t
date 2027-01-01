@@ -7,7 +7,6 @@ language   The sources whose trees the writers read.
 headers    The ends of the headers of this language.
 prefix     The start of the names in a header. A source of C++ can read headers
            of both languages.
-own        A mark of the modules that write these forms, for the kept trees.
 asked      More names that a run of the leaks looks for in a source.
 walked     Finds the probes of a tree.
 found      Finds the calls of a tree that need a wrapper.
@@ -25,7 +24,6 @@ class Forms:
     language: str
     headers: tuple
     prefix: str
-    own: str
     asked: tuple
     walked: object
     found: object

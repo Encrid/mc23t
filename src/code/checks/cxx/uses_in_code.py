@@ -18,7 +18,7 @@ check_given       The value of a parameter shows in each call, and a structure
 import re
 
 from core.text_splitting import split_top
-from syntax.c.c_source import ASSIGNS, QUALIFIER, closing, statement_before
+from syntax.c.c_source import ASSIGNS, QUALIFIER, closing, statement_before, without_inner
 
 NUMBERS = r'float|double|bool|char|int|short|long|unsigned|signed|\w+_t'
 CAST = re.compile(r'(?<![\w.:>])(%s)\s*([({])' % NUMBERS)
@@ -66,7 +66,7 @@ def items_named(text, dimensions):
 
 
 def check_values(src, facts):
-    for m in VALUED.finditer(src.names):
+    for m in VALUED.finditer(without_inner(src.names)):
         text = src.names[m.start(4):closing(src.names, m.start(4)) + 1]
         if m.group(1) in facts.structs and not items_named(text, m.group(3).count('[')):
             what = "the values of '%s' have no names: write {.field = value}" % m.group(2)
@@ -84,7 +84,7 @@ def check_casts(src, facts):
             continue
         if m.group(1) not in facts.demanded:
             src.say('A6', src.line_of(m.start()), "'%s%s': write static_cast, or = {.field = value}" % m.groups())
-    for m in LISTED.finditer(src.names):
+    for m in LISTED.finditer(without_inner(src.names)):
         if m.group(1).split('::')[-1] in facts.structs and m.group(2) not in ('final', 'override', 'const'):
             src.say('V2', src.line_of(m.start()), "'%s' has its values with no =" % m.group(2))
     for m in LIKE_CALL.finditer(src.names):

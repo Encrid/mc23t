@@ -33,14 +33,14 @@ from pathlib import Path
 from core import locks
 from core.file_states import Held, held_now, look_at
 from core.files import write_whole
+from core.own_code import code_mark
 from core.own_writes import cleared, put_whole
 from core.tool_commands import compiler_env
-from syntax.c import syntax_tree
 from syntax.c.front_commands import FRONT, Names, launched
 from syntax.c.syntax_tree import UNSCANNED, files_forced, read_tree, stored_at
 
 FRONTS = ('clang', FRONT)
-OWN = hashlib.sha256(Path(__file__).read_bytes() + syntax_tree.OWN).hexdigest()
+OWN = code_mark('syntax')
 
 
 class Reads:

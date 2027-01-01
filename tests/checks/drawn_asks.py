@@ -20,6 +20,8 @@ MORE     Methods that only some kinds of nodes and functions need.
 more     Lines of drawn_gaps. The reader can name too much for them.
 UNSURE   The order of the values, or the version of Python, says which method it
          is. A reader names each one.
+COMPARED Python always calls `__hash__` for these. Only the hash says if it calls
+         `__eq__` too, so a reader can count the line. It still names `__hash__`.
 LATER    Python calls these methods only later, or in some versions only. A
          reader names them, so a program with them is unsure.
 all      1 class has each method. So each name must ask it for something.
@@ -47,6 +49,8 @@ MORE = {
 UNSURE = ('LONG.tuple', 'LOOPS.tuple', 'ASKED.int', 'WITHIN.sorted', 'WITHIN.min', 'WITHIN.max', 'WITHIN.sum',
           'LEAST_OF.min', 'LEAST_OF.max', 'RUN.default_factory', 'RUN.target', 'WHOLE.min', 'WHOLE.max',
           'STORED.setdefault', 'ASKED.operator.getitem', 'KEYED.index', 'OWN.copy.copy')
+COMPARED = ('HASHED.set', 'HASHED.collections.defaultdict', 'HASHED.collections.OrderedDict', 'KEYED.add',
+            'KEYED.setdefault')
 ELSEWHERE = {'RUN.initializer': '__call__', 'RUNS.submit': '__call__', 'RUNS.atexit.register': '__call__',
              'PASSED.submit': '__str__', 'PASSED.atexit.register': '__str__'}
 SILENT = 'FREE', 'QUIET', 'STORED'
@@ -154,6 +158,9 @@ class Asks:
         text = '\n'.join('\n\n'.join(self.parts).split('\n')[:line])
         kind, found = text.rpartition('class Kind_')[2], text.rpartition('    def ask_')[2]
         return 'Kind_%s.ask_%s' % (kind.partition(':')[0], found.partition('(')[0])
+
+    def is_compared(self, line):
+        return self.asking.get(self.step_at(line)) in COMPARED
 
     def silent(self, edges):
         asked, last = {one[1] for one, _ in edges}, 'Kind_%d.' % (len(self.parts) - 1)

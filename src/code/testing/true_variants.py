@@ -10,7 +10,8 @@ is_alone  A table with 2 rows or more needs none of this, since true rows run
 stamp_of  The sizes and the times of the outputs and of each file of the
           project, since a case can place any of them. A true variant that
           passed counts until 1 of them changes. A run
-          with --break builds more outputs, and those change nothing.
+          with --break builds more outputs, and those change nothing. The code
+          of the tools judges a case, so it counts too.
 fails     Runs the true variant 1 time for all faults of the case.
 """
 import contextlib
@@ -22,9 +23,10 @@ from pathlib import Path
 
 from core.file_classes import files_listed
 from core.files import read_whole, write_whole
+from core.own_code import code_mark
 from testing.cases import run_of
 
-FILE = 'passed.json'
+FILE, TOOLS = 'passed.json', 'the code of the tools'
 WHY = 'proves no claim, since the true variant fails too: %s'
 
 
@@ -36,7 +38,7 @@ def stamp_of(values, outputs):
     root = Path(values['root'])
     paths = [Path(path) for path in outputs.values()]
     paths += [root / path for path in files_listed(root)]
-    found = {}
+    found = {TOOLS: code_mark('testing')}
     for path in paths:
         with contextlib.suppress(OSError):
             held = os.stat(path)

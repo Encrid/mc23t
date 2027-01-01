@@ -78,6 +78,9 @@ Indent each directive of the preprocessor by its level. Each level is 4 spaces.
 `#if`, `#ifdef` and `#ifndef` open a level, and `#endif` closes it. `#else` and `#elif` are at the level of their `#if`.
 Do not put a space between `#` and the name of the directive.
 
+Write `#`, the name and the next word on 1 line, with no comment before them or between them.
+Else a search does not find the directive.
+
 A function, a type, a namespace, a block and a statement begin and end in the same branch of `#if`.
 Else a function has 2 heads, and a tool cannot tell where it ends.
 

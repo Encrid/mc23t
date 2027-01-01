@@ -38,6 +38,7 @@ from pathlib import Path
 
 from core.files import old_removed, only_newest
 from core.folders import store_folder
+from core.own_code import code_mark
 from core.own_writes import text_written
 from core.tool_commands import compiler_env
 from syntax.c.syntax_tree import read_tree, stored_at
@@ -51,7 +52,7 @@ FEATURES = re.compile(r'\n {4}\.cpu_features = \.\{\n(.*?)\n {4}\}', re.S)
 OF_ONE, WORD = re.compile(r'^ {8}\.(\w+) = \.\{\n(.*?)\n {8}\}', re.S | re.M), re.compile(r'"([^"]+)"')
 KEPT, WORDS = 64, ('ZIG_', 'CCC_', 'CLANG_')
 FREE_WORDS = 'ZIG_GLOBAL_CACHE_DIR', 'ZIG_LOCAL_CACHE_DIR', 'ZIG_PROGRESS'
-OWN = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+OWN = code_mark('building')
 
 
 @dataclasses.dataclass

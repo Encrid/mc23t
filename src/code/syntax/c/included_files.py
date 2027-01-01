@@ -32,8 +32,9 @@ names_kept      The first scan reads 127 MB in about 4 seconds, so the names
 VERSIONS        Projects with different versions of the tools share the store.
                 So this many of the newest files stay.
 SYSTEM_READ     The names to keep when the compiler is not zig.
-OWN             The sha256 of this file. A change of the scan makes each kept
-                result old.
+SCAN            The sha256 of this file. It alone finds the names in the
+                headers of zig, and that takes seconds. So no other change of
+                the tools makes the names again.
 """
 import contextlib
 import hashlib
@@ -64,7 +65,7 @@ FOLDERS = ('-isystem', '-iquote', '-idirafter')
 VALUED = ('-I', '-D', '-U') + FORCED + FORCED_LONG + FOLDERS + ('--embed-dir',)
 SYSTEM_READ = ('NDEBUG',)
 VERSIONS = 4
-OWN = hashlib.sha256(Path(__file__).read_bytes()).digest()
+SCAN = hashlib.sha256(Path(__file__).read_bytes()).digest()
 NAMES = {}
 STATES = 'states'
 NAMED = threading.Lock()
@@ -308,7 +309,7 @@ def system_names(zig):
 
 
 def names_kept(lib):
-    kept = lib.parent / ('names-%s.txt' % OWN.hex()[:16])
+    kept = lib.parent / ('names-%s.txt' % SCAN.hex()[:16])
     if kept.is_file():
         with contextlib.suppress(OSError):
             return read_whole(kept)

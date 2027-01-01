@@ -40,6 +40,7 @@ import typing
 from pathlib import Path
 
 from core.folders import SOURCE
+from core.own_code import code_mark
 from core.own_writes import copied_file, copied_folder, text_written
 from core.report import die
 from core.settings import tools_table
@@ -48,8 +49,6 @@ from instrumenting.branch_places import AREA_FILE
 from syntax.c.syntax_tree import KEPT, TOPS, is_macro, project_path
 
 RUNTIME = (SOURCE / 'instrumenting' / 'runtime' / 'c').as_posix()
-SHARED = hashlib.sha256(b''.join(path.read_bytes() for path in (
-    Path(__file__), SOURCE / 'core' / 'text_splitting.py'))).hexdigest()
 OPENS = ('if', 'ifdef', 'ifndef')
 DIRECTIVE = re.compile(rb'[ \t]*#[ \t]*(\w+)')
 GIVES_POINTER = re.compile(r'[^(]*\(\s*\*')
@@ -92,8 +91,9 @@ AREA = '''#include "%s/%s"
 ''' % (RUNTIME, tools_table()['counting_code']['files'][0])
 
 
-def mark_of(names, callbacks=(), own=''):
-    return hashlib.sha256(json.dumps([SHARED, own, sorted(names), sorted(callbacks)]).encode()).hexdigest()[:16]
+def mark_of(names, callbacks=()):
+    return hashlib.sha256(json.dumps([
+        code_mark('instrumenting'), sorted(names), sorted(callbacks)]).encode()).hexdigest()[:16]
 
 
 def headed(root, files, counted):

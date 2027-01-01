@@ -40,6 +40,7 @@ from pathlib import Path
 from core.c.includes import INCLUDE
 from core.file_states import held_now
 from core.languages import HEADERS
+from core.own_code import code_mark
 from core.tool_commands import compiler_env
 from core.variables import expand
 from syntax.c.front_commands import ASKS, FRONT, shown_words
@@ -55,7 +56,7 @@ CACHES = 'ccache', 'sccache'
 MACHINES = {'x64': 'x86_64', 'x86': 'i686', 'arm64': 'aarch64'}
 INNER = r'\\+(?!["\\])|(?:\\\\)*\\"|(?:\\\\)+(?=")'
 APART = re.compile(r'(?:[^\s"\\]|%s|"(?:[^"\\]|%s)*")+' % (INNER, INNER))
-OWN = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+OWN = code_mark('building')
 LANGUAGE = {'c': 'c', 'cxx': 'c++'}
 
 

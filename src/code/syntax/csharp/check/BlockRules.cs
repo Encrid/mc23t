@@ -136,8 +136,8 @@ public static class BlockRules
 				=> IsResize( node, code ) && Has( size, SyntaxKind.AddExpression, code )
 				&& !Has( size, SyntaxKind.MultiplyExpression, code )
 				&& !Has( size, SyntaxKind.DivideExpression, code ),
-			AssignmentExpressionSyntax { Right: CollectionExpressionSyntax made } one
-				=> IsSpread( made, one.Left, code ),
+			CollectionExpressionSyntax one => Sides.FindTarget( one ) is ExpressionSyntax table
+				&& IsSpread( one, table, code ),
 			_ => false,
 		};
 

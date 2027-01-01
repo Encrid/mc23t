@@ -24,6 +24,8 @@ places  Where a row puts its text: a text of a good file, and what comes in its
 changes Where a row is a table: each change with its file, its old text and its
         new one. An empty old text makes a file. `faults` of such a row are all
         that the checks tell of its copy, each 1 time, and none for good code.
+counted Where a check counts what it cannot prove: a pattern for each number
+        that it prints. `counts` of each row has the numbers that are right.
 artifact
         The settings that each copy has for itself. {folder} is its folder in
         `src`, and a file of `tests` stands in the same folder there.
@@ -62,6 +64,11 @@ ENDS = 'each check of %s ends by itself'
 STATED = 'a page states each rule that a fault names'
 ROW = 'the row %s of %s gives its faults'
 GOOD = 'good code of %s gives no fault'
+COUNTED = 'the check counts each place of %s that it cannot prove'
+BEHIND = ROW % ('variables with an attribute behind the name, and with brackets in the brackets of a parameter',
+                'tree_code')
+RIGHT = ROW % ('directives that a search finds', 'c')
+SIDES = ROW % ('arrays whose size has an array of its own', 'tree_code')
 SOLE = 'each check of %s tells only the faults that its table gives it'
 FAULTS = {
     'no page states the last rule of Python': (
@@ -71,36 +78,38 @@ FAULTS = {
     'Python: only a function that reaches no other one can reach itself': (
         'syntax/python/function_calls.py', '            left += uses.get(one, ())\n', '', FOUND % ('P8', 'python')),
     'Python: an object with no class known is of this class': (
-        'syntax/python/function_calls.py', 'all(one != UNKNOWN and one[0] != GIVEN', 'all(one[0] != GIVEN', FOUND % (
-            "P8 'Plant.plant_walk' may reach itself no line shows the class of the object in self.file.plant_walk. "
-            'Use a method name that no other class has, or a loop', 'python_circles')),
+        'syntax/python/function_calls.py', 'all(one != UNKNOWN and one[0] != GIVEN', 'all(one[0] != GIVEN',
+        COUNTED % 'python_counts'),
     'Python: a call on an object with no class known is left out': (
-        'syntax/python/function_calls.py', 'for key in self.meant(self.having.get(node.attr, ()))}',
-        'for key in ()}', FOUND % (
-            "P8 'Plant.plant_walk' may reach itself no line shows the class of the object in lower.plant_walk. "
-            'Use a method name that no other class has, or a loop', 'python_circles')),
+        'syntax/python/function_calls.py', 'values = {UNKNOWN} if self.meant(values) or any(',
+        'values = {NONE} if self.meant(values) or any(',
+        COUNTED % 'python_counts'),
     'Python: an import does not start from its own folder': (
         'syntax/python/scopes.py', "path.split('/')[:-node.level] if node.level else []", '[]',
         FOUND % ("P8 'plant_deep' can reach itself use a loop, through plant_step", 'python_imports')),
     'Python: a name of a folder has no function': (
         'syntax/python/held_values.py', 'else self.got(self.places, place))', 'else NOTHING)',
         FOUND % ("P8 'plant_deep' can reach itself use a loop, through plant_step", 'python_imports')),
-    'Python: a function that gives nothing gives a value': (
-        'syntax/python/dropped_results.py', 'while before != givers:', 'while before is None:', GOOD % 'python'),
+    'Python: a function gives nothing if it gives the answer of another one': (
+        'syntax/python/dropped_results.py', 'while before != givers:', 'while before is None:',
+        FOUND % ('P9', 'python')),
     'Python: a call that nothing explains gives nothing': (
-        'syntax/python/dropped_results.py', '    if not isinstance(call.func, ast.Attribute):\n        return None\n',
-        '    if not isinstance(call.func, ast.Attribute):\n        return False\n', FOUND % ('P9', 'python')),
-    'Python: a field that can hold no function hides a function': (
-        'syntax/python/dropped_results.py', '                     and id(node) not in inert)', '                     )',
-        GOOD % 'python'),
-    'Python: a class of Python with a value hides behind a name': (
-        'syntax/python/dropped_results.py', 'return None if any(used.startswith(makers)',
-        'return False if any(used.startswith(makers)', FOUND % ('P9', 'python')),
+        'syntax/python/dropped_results.py', 'most_of(told or {None})', 'most_of(told or {False})',
+        COUNTED % 'python_counts'),
+    'Python: a function that no line shows takes no proof away': (
+        'syntax/python/dropped_results.py', 'for one in values if OPEN.isdisjoint(values) else ():',
+        'for one in values:',
+        ROW % ('a call reaches a function of ours or one that no line shows', 'python_counts')),
+    'Python: a call whose answer no line shows is a fault': (
+        'syntax/python/dropped_results.py', '(call[0].func) if given else what',
+        '(call[0].func) if given is not False else what',
+        ROW % ('a call stands alone, and no line shows what it gives', 'python_counts')),
     'Python: a line can take the answer of a call that gives nothing': (
         'syntax/python/dropped_results.py', ' is False and not ends_tool(', ' is None and not ends_tool(',
         FOUND % ('P9', 'python')),
     'Python: a function that stops the tool comes back': (
-        'syntax/python/dropped_results.py', 'while before != stops:', 'while before is None:', GOOD % 'python'),
+        'syntax/python/dropped_results.py', 'while before != stops:', 'while before is None:',
+        ROW % ('a function that stops the tool gives no answer to a line', 'python_counts')),
     'Python: a handler that goes on after a stop is not read': (
         'syntax/python/dropped_results.py', 'one.handlers if not one.finalbody', '()',
         FOUND % ('P9', 'python')),
@@ -114,24 +123,228 @@ FAULTS = {
     'Python: nothing uses an import that only a comprehension names': (
         'checks/python/python_style.py', 'return used | alone', 'return used or alone', GOOD % 'python'),
     'Python: a call of Python gives nothing': (
-        'syntax/python/dropped_results.py', '        return name not in SILENT and', '        return False and',
+        'syntax/python/dropped_results.py', 'is not None else python_gives(name, late))', 'is not None else False)',
         FOUND % ('P9', 'python')),
     'Python: an object that a class of Python makes has no class': (
         'syntax/python/held_values.py', '        self.asked_by(name, node)\n',
-        '        self.asked_by(name, node)\n        return {UNKNOWN}\n', GOOD % 'python_circles'),
+        '        self.asked_by(name, node)\n        return {UNKNOWN}\n', FOUND % (
+            "P8 'plant_f' can reach itself use a loop", 'python_values')),
     'Python: 2 functions with 1 name in an if are 1 function': (
         'syntax/python/value_flow.py', '                    turns[name] += 1\n', '',
         FOUND % ("P8 'plant_f' can reach itself use a loop", 'python_values')),
     'Python: a name that a line says is global stays in its function': (
         'syntax/python/value_members.py', 'if scope.outer.get(name) is ast.Global:', 'if False:',
         FOUND % ("P8 'plant_f' can reach itself use a loop", 'python_values')),
+    'Python: a text that is a value is read as a type': (
+        'checks/python/python_style.py', "for one in parts if name != 'Literal' and", 'for one in parts if',
+        GOOD % 'python_calls'),
+    'Python: a type that cannot be read is no fault': (
+        'checks/python/python_style.py',
+        "ast.parse(node.value, mode='eval').body, line", 'ast.Constant(None), line', FOUND % ('P6', 'python')),
+    'Python: a line that does no work is no fault': (
+        'syntax/python/dropped_results.py',
+        "text = isinstance(value, ast.Constant) and isinstance(value.value, (str, type(...)))",
+        'text = True', FOUND % ('P9', 'python')),
+    'Python: only a function of the module has a wrong name': (
+        'checks/python/python_style.py', 'for node in ast.walk(tree)]\n    for path, node in every:',
+        'for node in tree.body]\n    for path, node in every:', FOUND % ('P5', 'python')),
+    'Python: a name that a class of Python has is wrong': (
+        'checks/python/python_style.py', 'or owners_of(above, name)', '', GOOD % 'python_classes'),
+    'Python: a name that Python makes from a text is wrong': (
+        'checks/python/python_style.py', 'tuple(itertools.chain(*starts))', '()', GOOD % 'python_classes'),
+    'Python: a name of 2 words that Python states is wrong': (
+        'checks/python/python_style.py', 'and name in stated_names()', 'and False', GOOD % 'python_classes'),
+    'Python: a free name of 2 words is right': (
+        'checks/python/python_style.py', 'and name in stated_names()', 'and True', FOUND % ('P5', 'python_classes')),
+    'Python: an argument that Python names is wrong': (
+        'checks/python/python_style.py', 'not any((name, one.arg) in each for each in words)', 'True',
+        GOOD % 'python_classes'),
+    'Python: a body of 3 points is a value': (
+        'syntax/python/dropped_results.py', '(str, type(...))', 'str', GOOD % 'python_classes'),
+    'Python: each name in the code of Python is a call of ours': (
+        'syntax/python/library_calls.py', "found['names' if own else 'above' if up else 'others']", "found['names']",
+        GOOD % 'python_classes'),
+    'Python: a call of super() comes to ours': (
+        'syntax/python/library_calls.py', "'above' if up", "'names' if up", GOOD % 'python_classes'),
+    'Python: nobody knows what a method of Python gives on an object of ours': (
+        'syntax/python/function_calls.py', 'if known else set()', 'if False else set()',
+        FOUND % ('P9', 'python_classes')),
+    'Python: a method of Python gives nothing if the line does not show the object': (
+        'syntax/python/function_calls.py', '{False if owners else None}', '{False}', COUNTED % 'python_counts'),
+    'Python: a method of ours does not stand in place of that of Python': (
+        'syntax/python/function_calls.py', 'if values and not ours else', 'if values else',
+        ROW % ('a line with no object, or with 2, calls a method of Python that gives the answer of ours',
+               'python_counts')),
+    'Python: each function of a class has lines for decorators': (
+        'syntax/python/function_calls.py', "getattr(self.graph.inner[one[1]].node, 'decorator_list', ())",
+        'self.graph.inner[one[1]].node.decorator_list', "AttributeError: 'Lambda' object has no attribute",
+        ENDS % 'python_counts'),
+    'Python: only a function with a name makes what a stack of Python enters': (
+        'syntax/python/dropped_results.py', 'for node in own_nodes(calls.graph.inner[key].node)) if',
+        'for node in own_nodes(calls.nodes[key])) if', 'KeyError: ', ENDS % 'python_counts'),
+    'Python: each text is right for format': (
+        'syntax/python/asked_methods.py', 'suppress(ValueError)', 'suppress(KeyError)', 'ValueError: ',
+        ENDS % 'python_counts'),
+    'Python: each name has a line that makes it': (
+        'syntax/python/value_members.py', 'self.place_of(name, scope) or (scope.key, name)',
+        'self.place_of(name, scope)', "TypeError: 'NoneType' object", ENDS % 'python_counts'),
+    'Python: a method of Python gives what it finds below': (
+        'syntax/python/function_calls.py', 'every |= {givers[key] for key in keys}', 'every |= {True for key in keys}',
+        GOOD % 'python_classes'),
+    'Python: a method of ours that gives a value is not asked': (
+        'syntax/python/function_calls.py', 'every |= {givers[key] for key in keys}',
+        'every |= {False for key in keys}',
+        FOUND % ('P9', 'python_classes')),
+    'Python: a method that only raises an error gives an answer': (
+        'syntax/python/dropped_results.py', 'name in ENDS or python_ends(name)', 'name in ENDS',
+        ROW % ('a function that stops the tool gives no answer to a line', 'python_counts')),
+    'Python: an await takes the answer of its call': (
+        'syntax/python/dropped_results.py', 'call = node.value if late else node\n', 'call = node\n',
+        FOUND % ('P9', 'python_calls')),
+    'Python: only a name alone can drop a result': (
+        'syntax/python/dropped_results.py',
+        "'targets', [getattr(node, 'target', getattr(node, 'optional_vars', None))])",
+        "'targets', [None])", FOUND % ('P9', 'python')),
+    'Python: a call of an async function runs it': (
+        'syntax/python/library_answers.py', '        if is_async and not waits:\n', '        if False:\n',
+        FOUND % ('P9', 'python_calls')),
+    'Python: a method that only a class below has gives nothing': (
+        'syntax/python/library_answers.py', "'NotImplementedError' in", "'never' in",
+        COUNTED % 'python_counts'),
+    'Python: no line shows the class of a logger or of a parser': (
+        'syntax/python/held_values.py', "        if '%s.%s' % (kind, name) in RESULTS:\n", '        if False:\n',
+        COUNTED % 'python_counts'),
+    'Python: a field that an object can lack is not counted': (
+        'syntax/python/possible_calls.py', "self.methods(bare, '__getattr__') if", 'NOTHING if',
+        COUNTED % 'python_asks'),
+    'Python: a class that a line only names runs its __init__': (
+        'syntax/python/function_calls.py', 'self.graph.read(node.exc) if isinstance(node, ast.Raise) and node.exc else',
+        'self.graph.read(node) if node else',
+        ROW % ('a line names a class and makes no object', 'python_counts')),
+    'Python: a return takes the answer of its call': (
+        'syntax/python/dropped_results.py', '(ast.Expr, ast.Lambda, ast.Return)) and', '(ast.Expr, ast.Lambda)) and',
+        ROW % ('a return hands on a call that gives nothing', 'python_counts')),
+    'Python: a value that can be of ours proves a call': (
+        'syntax/python/function_calls.py', '        if OPEN.isdisjoint(values):\n            return found\n',
+        '        if values:\n            return found\n',
+        ROW % ('a value is of ours or of a class that no line shows', 'python_counts')),
+    'Python: the other side of an operator is asked in the same class too': (
+        'syntax/python/asked_methods.py', 'if left and others[0] not in COMPARING:', 'if False:',
+        ROW % ('an operator between 2 objects of 1 class asks the first one', 'python_counts')),
+    'Python: an object can lack its class': (
+        'syntax/python/value_members.py',
+        'if lacks and not hasattr(\n                    object, name) and not tabled else set()',
+        'if lacks and not tabled else set()',
+        ROW % ('each object has its class and its fields', 'python_asks')),
+    'Python: a field that comes in through the table of its object is not there': (
+        'syntax/python/value_members.py', ') and not tabled else set()', ') else set()',
+        ROW % ('an object gets a field through its own table', 'python_asks')),
+    'Python: a text asks for the text of each object that it reads from': (
+        'syntax/python/asked_methods.py', 'found |= told if first == name else NOTHING', 'found |= told',
+        ROW % ('a text asks for a field of its object', 'python_asks')),
+    'Python: a name has each function that it ever gets': (
+        'syntax/python/held_values.py', 'made.node.lineno <= node.lineno:', 'made:',
+        ROW % ('a name has the function that stood there before', 'python_counts')),
+    'Python: a call hands on a function, and nobody asks who calls it': (
+        'syntax/python/possible_calls.py', '        self.note(self.runs if sure else self.can_run, node, keys)\n',
+        '        self.note(self.can_run, node, keys)\n',
+        FOUND % ("P8 'plant_f' can reach itself use a loop", 'python_values')),
+    'Python: each function that a call hands on is called': (
+        'syntax/python/possible_calls.py', '        sure = runs and every.',
+        '        runs = True\n        sure = runs and every.',
+        ROW % ('no line shows if Python calls what it gets', 'python_counts')),
+    'Python: no line counts a function that a call can run': (
+        'syntax/python/function_calls.py', 'if self.graph.can_run.get(node) or', 'if',
+        COUNTED % 'python_counts'),
+    'Python: a function of Python calls each function that it gets': (
+        'syntax/python/handed_functions.py', '    return most_of(told)\n', '    return True\n',
+        ROW % ('a handler takes itself away from what Python keeps', 'python_counts')),
+    'Python: a function of Python calls no function that it gets': (
+        'syntax/python/handed_functions.py', '    return most_of(told)\n', '    return False\n',
+        FOUND % ("P8 'plant_f' can reach itself use a loop", 'python_values')),
+    'Python: each object of a class has the functions of all': (
+        'syntax/python/value_members.py', 'return {ONE_OF} if len(every) > 1 else set()', 'return set()',
+        ROW % ('each object of a class has its own function, and 1 of them uses the other', 'python_counts')),
+    'Python: a table that each call makes has the functions of all calls': (
+        'syntax/python/value_members.py',
+        'return super().held(site) | (self.one_of(self.seen(tokens, None)) if is_other else NOTHING)',
+        'return super().held(site)',
+        ROW % ('the list of each object has its own function, and 1 of them uses the other object', 'python_counts')),
+    'Python: only __init__ gives an object its function': (
+        'syntax/python/value_members.py', 'for one in self.read(target.value) if tokens else ():',
+        "for one in self.read(target.value) if tokens and self.steps[self.at][0].key[1].endswith('_') else ():",
+        ROW % ('a method gives each object its function, and 1 of them uses the other object', 'python_counts')),
+    'Python: an argument with the type of a call is an object of Python': (
+        'syntax/python/value_members.py',
+        'elif whole is None and not CALLABLE.isdisjoint(self.named(one, scope)):\n                return set()\n',
+        'elif False:\n                return set()\n',
+        FOUND % ("P8 'plant_f' can reach itself use a loop", 'python_values')),
+    'Python: a class with no __init__ of its own keeps no function for each object': (
+        'syntax/python/held_values.py', 'self.note(self.begun_with, (names[name], name), values)', 'pass',
+        ROW % ('each row of a table has its own function, and 1 of them uses a row', 'python_counts')),
+    'Python: no line shows the function behind a field': (
+        'syntax/python/function_calls.py',
+        'if not sure.isdisjoint(self.runs_own) else NOTHING)',
+        'if False else NOTHING)',
+        FOUND % ("P8 'PlantTree.plant_f' can reach itself use a loop", 'python_values')),
+    'Python: an index that a line adds to is not read': (
+        'syntax/python/held_values.py',
+        'isinstance(node.ctx, ast.Load) or isinstance(self.parents.get(node), ast.AugAssign)',
+        'isinstance(node.ctx, ast.Load)',
+        FOUND % ("P8 'PlantTree.__getitem__' can reach itself use a loop", 'python_values')),
+    'Python: a field that a line adds to is not read': (
+        'syntax/python/held_values.py',
+        '            if isinstance(self.parents.get(node), ast.AugAssign):',
+        '            if False:',
+        FOUND % ("P8 'PlantTree.plant_f' can reach itself use a loop", 'python_values')),
+    'Python: a function of Python that keeps a function only reads it': (
+        'syntax/python/handed_functions.py',
+        '        return False if is_read(one, call) else None',
+        '        return False',
+        COUNTED % 'python_counts'),
+    'Python: a table with a name is that name': (
+        'syntax/python/handed_functions.py', 'return not isinstance(one, TABLES) and all(', 'return all(',
+        COUNTED % 'python_counts'),
+    'Python: a lambda of Python runs at once': (
+        'syntax/python/handed_functions.py',
+        'if isinstance(each, INNER) and each is not node for',
+        'if False for',
+        ROW % ('a function of Python makes a lambda that calls what it gets', 'python_counts')),
+    'Python: a module of Python keeps a function, and nobody counts it': (
+        'syntax/python/value_members.py', '                self.run_by(target, values, None)\n', '',
+        COUNTED % 'python_counts'),
+    'Python: the function that gets a function calls that of each call': (
+        'syntax/python/value_flow.py', 'scope if scope and scope.key == self.reader else None)', 'None)',
+        ROW % ('a function puts what it gets into a table of its own, and calls it from there', 'python_counts')),
+    'Python: an inner function that calls an argument runs at once': (
+        'syntax/python/value_members.py', "late = '__call__' in names and value[1] !=", 'late = False and value[1] !=',
+        ROW % ('an inner function can run later', 'python_counts')),
+    'Python: a value of ** is that of each argument': (
+        'syntax/python/held_values.py', 'if wanted and name in loose else wanted:', 'if False else wanted:',
+        ROW % ('no line shows which argument gets a value of a table', 'python_counts')),
+    'Python: a field with property runs nothing': (
+        'syntax/python/value_members.py', "            asked |= self.run_through(one, 'fget')\n", '',
+        FOUND % ("P8 'PlantTree.plant_f' can reach itself use a loop", 'python_values')),
+    'Python: a function of Python that sends to a module gives no value': (
+        'syntax/python/library_answers.py', 'if len(words) > 1 and python_object(whole) is None else',
+        'if len(words) > 1 else',
+        FOUND % ('P9', 'python')),
+    'Python: a file that Python opens has no class': (
+        'syntax/python/library_answers.py', 'if other and python_object(other) is open:', 'if False:',
+        FOUND % ('P9', 'python')),
+    'Python: the text of a function of Python states no answer': (
+        'syntax/python/library_answers.py', 'or is_stated(node)) else None)', ') else None)',
+        FOUND % ('P9', 'python')),
+    'Python: a text that names only a result states an answer': (
+        'syntax/python/library_answers.py', "(?:results?|values?|None|what)\\b)', re.I)", "(?:None)\\b)', re.I)",
+        ROW % ('a call of Python gives nothing, or what it gets gives', 'python_counts')),
     'Python: a type says nothing of the object': (
         'syntax/python/value_members.py', 'return held[None] if held[None] - {NONE} else set()', 'return set()',
         FOUND % (
             "P8 'PlantTree.plant_f' can reach itself use a loop", 'python_values')),
     'Python: a type does not show what a list holds': (
         'syntax/python/value_members.py', 'left += [(part, whole if same else one, None) for part in inner]', 'pass',
-        GOOD % 'python_values'),
+        FOUND % ("P8 'PlantTree.plant_f' can reach itself use a loop", 'python_values')),
     'C: a line that is 1 column too long is no fault': (
         'checks/c/line_layout.py', "> src.limits['columns']:", "> src.limits['columns'] + 1:", FOUND % ('F3', 'c')),
     'C: each fault is shown 1 line too late': (
@@ -145,6 +358,49 @@ FAULTS = {
         FOUND % ('C3', 'c')),
     'C: each branch of a #if stays, also with 2 heads': (
         'syntax/c/c_source.py', "        return self.one_branch(code)", "        return code", FOUND % ('G3', 'c')),
+    'C: a comment or a backslash can hide a directive': (
+        'checks/c/directives.py', 'not BEGUN.match(line) or ', '', FOUND % ('G3', 'c')),
+    'C: each name before a backslash is cut': (
+        'checks/c/directives.py', "\\\\\\s*\\n\\w|", "\\\\\\s*\\n|", RIGHT),
+    'C: the next line never goes on with a name': (
+        'checks/c/directives.py', " or CUT.match(line + '\\n' + src.directives.get(n + 1, ''))", '',
+        FOUND % ('G3', 'c')),
+    'C: a # with nothing behind it is cut': (
+        'checks/c/directives.py', '#(?:\\s*\\Z|\\s*(?:', '#(?:(?!)|\\s*(?:', RIGHT),
+    'C: a sign straight behind the name cuts a directive': (
+        'checks/c/directives.py', "|(?=[^\\w\\s\\\\/])", '', RIGHT),
+    'Slang: a bracket in the number of a place ends a chain': (
+        'checks/c/declarations.py', 'CHAIN.finditer(without_inner(src.code))', 'CHAIN.finditer(src.code)',
+        FOUND % ('V4', 'slang')),
+    'C: a size with an array gives a parameter another name': (
+        'checks/c/declarations.py', "'', without_inner(piece)).strip()", "'', piece).strip()",
+        ROW % ('a parameter whose size has an array of its own', 'c')),
+    'C: an attribute behind the name hides a variable': (
+        'syntax/c/c_source.py', "without_inner(without_attributes(text), '(', '~')",
+        "without_inner(re.sub(r'^(?:\\[\\[[^\\]]*\\]\\]\\s*)*', '', without_inner(text)), '(', '~')", BEHIND),
+    'C: the first bracket that closes ends the parameters of a variable': (
+        'syntax/c/c_source.py', "without_inner(without_attributes(text), '(', '~')", 'without_attributes(text)',
+        BEHIND),
+    'C: the first bracket that closes ends the size of a variable': (
+        'syntax/c/c_source.py', 'without_attributes(text), \'(\'', "re.sub(r'\\[\\[[^\\]]*\\]\\]', '', text), '('",
+        SIDES),
+    'C: the first bracket that closes ends the size of a field': (
+        'syntax/c/c_source.py', 'same_length(m.group()), without_inner(text))', 'same_length(m.group()), text)', SIDES),
+    'C++: a size with an array hides values with no names': (
+        'checks/cxx/uses_in_code.py', 'VALUED.finditer(without_inner(src.names))', 'VALUED.finditer(src.names)',
+        FOUND % ('V2', 'cxx')),
+    'C++: a size with an array hides values with no =': (
+        'checks/cxx/uses_in_code.py', 'LISTED.finditer(without_inner(src.names))', 'LISTED.finditer(src.names)',
+        FOUND % ('V2', 'cxx')),
+    'C++: a marked field with an array in its size is none': (
+        'checks/cxx/adapter_classes.py', 'PLAIN.match(without_inner(head))', 'PLAIN.match(head)',
+        ROW % ('a marked field whose size has an array of its own', 'cxx')),
+    'C++: a marked field with a call in its size is a function': (
+        'checks/cxx/adapter_classes.py', "SIZE.sub('[]', without_inner(head.partition('=')[0]))",
+        "head.partition('=')[0]", FOUND % ('V2', 'cxx')),
+    'C++: a size with an array makes a second function': (
+        'checks/cxx/project_facts.py', "'', without_inner(piece), flags", "'', piece, flags",
+        ROW % ('a parameter whose size has an array of its own', 'cxx')),
     'C++: an assignment with an operator is none': (
         'syntax/c/c_source.py', "ASSIGNS = re.compile(r'(?:<<|>>|", "ASSIGNS = re.compile(r'(?:",
         FOUND % ('F8', 'cxx')),
@@ -162,6 +418,31 @@ FAULTS = {
     'C#: a with that changes nothing makes a new row': (
         'syntax/csharp/check/RowRules.cs', '{ Initializer.Expressions.Count: 0 }',
         '{ Initializer.Expressions.Count: < 0 }', FOUND % ('D7', 'csharp')),
+    'C#: a part of a left side takes no row': (
+        'syntax/csharp/check/RowRules.cs', ' || IsPart( node, report ) )', ' )', FOUND % ('D7', 'csharp')),
+    'C#: a loop with parts copies no row': (
+        'syntax/csharp/check/RowRules.cs', 'is ForEachVariableStatementSyntax parts && TakesRow( node, report )',
+        'is ForEachStatementSyntax parts && TakesRow( node, report )', FOUND % ('D7', 'csharp')),
+    'C#: a loop gets each part from a tuple': (
+        'syntax/csharp/check/RowRules.cs',
+        '\n\t\t\t\t&& IsWhole( report.Model.GetForEachStatementInfo( parts ).ElementType )', '',
+        ROW % ('parts that a function of the value gives', 'csharp')),
+    'C#: a loop gets no part from a tuple': (
+        'syntax/csharp/check/RowRules.cs', '(type.IsTupleType || DataRules', '(!type.IsTupleType && DataRules',
+        FOUND % ('D7', 'csharp')),
+    'C#: each part of a left side takes each value': (
+        'syntax/csharp/check/Sides.cs', 'IndexOf( value ) == GetNumber( target, depth )',
+        'IndexOf( value ) >= 0', ROW % ('parts of a left side that are no copy of a row', 'csharp')),
+    'C#: a block in a tuple goes before the function ends': (
+        'syntax/csharp/check/Ways.cs', 'is AssignmentExpressionSyntax set ? Set( target, set ) : Pass( tuple )',
+        'is AssignmentExpressionSyntax set ? BlockEnd.Brief : Pass( tuple )',
+        ROW % ('a constructor that sets 2 fields at once', 'csharp')),
+    'C#: a call gives no block to a part of a left side': (
+        'syntax/csharp/check/Ways.cs', '(one == node.Left || HasReference( one ))', 'one == node.Left',
+        ROW % ('a constructor that gets a block in a tuple', 'csharp')),
+    'C#: a part of a left side changes nothing': (
+        'syntax/csharp/check/Kinds.cs', 'when Sides.FindOwner( one ) is not null => one.Expression',
+        'when Sides.FindOwner( one ) == one => one.Expression', FOUND % ('D8', 'csharp')),
     'C#: a function of each class keeps what it gets': (
         'syntax/csharp/check/StateRules.cs', '\n\t\t\t&& IsKeeping( owner ) )', ' )',
         ROW % ('a function with the name of one that keeps a value', 'csharp')),
@@ -317,11 +598,12 @@ def claims_of_row(name, row):
 
 def claims_of(name, table):
     return dict.fromkeys([*(one for row in table['plants'] for one in claims_of_row(name, row)), GOOD % name,
-                          ENDS % name, SOLE % name, 'a check of %s finds something' % name])
+                          ENDS % name, SOLE % name, *([COUNTED % name] if 'counted' in table else []),
+                          'a check of %s finds something' % name])
 
 
 def rows_of(draw, name, table, aimed):
-    every = aimed in ('', ENDS % name, SOLE % name)
+    every = aimed in ('', ENDS % name, SOLE % name, COUNTED % name)
     rows = [row for row in table['plants'] if every or aimed in claims_of_row(name, row)]
     return draw.order(rows) + ([None] if every or not rows else [])
 
@@ -398,6 +680,13 @@ def wrong(name, copy, found):
         copy.row, copy.faults[0], [one[1:] for one in mine if one[0] == copy.faults[0][0]]))]
 
 
+def miscounted(name, table, copies, said):
+    forms = table.get('counted', ())
+    shown = [sum(map(int, re.findall(form, '\n'.join(said)))) for form in forms]
+    right = [sum(numbers) for numbers in zip(*(copy.row['counts'] for copy in copies if copy.row))] if forms else []
+    return ['%s: %s, and not %s' % (COUNTED % name, shown, right)] if shown != right else []
+
+
 def unstated(home):
     named = {rule for table in TABLES.values() for row in table['plants'] for rule, *_ in (
         row['faults'] if isinstance(row, dict) else [row]) if NAMED.match(rule)}
@@ -425,6 +714,7 @@ def holds(draw, world):
                     for one in mine if not tells(form, one)]
         found = [one for mine in told for one in mine]
         answers += [fault for copy in copies for fault in wrong(name, copy, found)]
+        answers += miscounted(name, table, copies, said)
         if any(copy.faults for copy in copies) and not found:
             answers.append('a check of %s finds something: %s' % (name, '\n'.join(said)[-2000:]))
         every += sorted(found)

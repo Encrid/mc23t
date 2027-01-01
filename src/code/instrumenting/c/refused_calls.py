@@ -166,7 +166,7 @@ def refusing_layers(config, values, change, forms):
     root, calls = Path(values['root']), change.calls
     files = code_rewriter.united(root, each(
         config, values, lambda top, path, tree: forms.found(top, path, tree, calls),
-        mark=code_rewriter.mark_of(calls, own=forms.own), names=calls, language=forms.language))
+        mark=code_rewriter.mark_of(calls), names=calls, language=forms.language))
     return {file[0]: refused_of(values, change, file, owned_by(config, file[0], parts), forms)
             for file, parts in files if file[1]}
 

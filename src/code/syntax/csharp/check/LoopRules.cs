@@ -148,7 +148,7 @@ public static class LoopRules
 	private static bool IsPlace( ExpressionSyntax node, SyntaxNode loop, Code code )
 	{
 		SyntaxNode? source = Places.GetSyntax( code.GetSymbol( node ) );
-		ExpressionSyntax? value = (source as VariableDeclaratorSyntax)?.Initializer?.Value;
+		ExpressionSyntax? value = Sides.FindStart( source );
 
 		Debug.Assert( Turns.IsLoop( loop, code ), "only a loop has places" );
 		if ( value is RefExpressionSyntax row )
@@ -166,7 +166,8 @@ public static class LoopRules
 				Expression: MemberAccessExpressionSyntax to
 			} && IsOpen( code.GetGiven( to.Expression ) );
 		}
-		return source == loop && loop is ForEachStatementSyntax each && IsOpen( code.GetGiven( each.Expression ) );
+		return source is not null && loop is CommonForEachStatementSyntax each
+			&& (source == loop || Sides.FindOwner( source ) == loop) && IsOpen( code.GetGiven( each.Expression ) );
 	}
 
 	private static bool IsOpen( ITypeSymbol? type )

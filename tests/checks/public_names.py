@@ -36,7 +36,9 @@ FAULTS = {
     'only the headers of C have names': (
         'checks/c/documented_names.py', 'path.endswith(HEADERS)', "path.endswith('.h')", FOUND),
     'a comment gives names': (
-        'checks/c/documented_names.py', 'Source(path, text).plain.replace', 'text.replace', NONE),
+        'checks/c/documented_names.py', 'without_inner(Source(path, text).plain)', 'without_inner(text)', NONE),
+    'a size with an array hides the name before it': (
+        'checks/c/documented_names.py', 'without_inner(Source(path, text).plain)', 'Source(path, text).plain', FOUND),
     'a name in its page is a fault': (
         'checks/c/documented_names.py', 'if not has_word(name, text)]', 'if True]', NONE)}
 KINDS = (
@@ -48,8 +50,10 @@ KINDS = (
     ('PART_TYPE({a})', 'a'),
     ('constexpr int32_t {a} = 4;', 'a'),
     ('constexpr int32_t {a}[2] = {{1, 2}};', 'a'),
+    ('constexpr int32_t {a}[sizeof(int32_t[2])] = {{1, 2}};', 'a'),
     ('enum {{ {a}, {b} = 2 }};', 'ab'),
-    ('typedef struct {b}_tag {{\n    int32_t {a};\n    int32_t {c}[4];\n    void (*{d})(int32_t);\n}} {b};', 'abcd'),
+    ('typedef struct {b}_tag {{\n    int32_t {a};\n    int32_t {c}[sizeof(char[4])];\n'
+     '    void (*{d})(int32_t);\n}} {b};', 'abcd'),
     ('struct {a} {{\n    int32_t {b};\n}};', 'ab'),
     ('typedef union {{\n    int32_t {a};\n    float {b};\n}} {c};', 'abc'),
     ('enum {a} : uint32_t {{ {b}, {c} = 2 }};', 'abc'),
@@ -60,7 +64,7 @@ CXX = (
     ('template <typename item_t>\n    requires sized<item_t>\nstruct {a} {{\n    item_t *{b};\n}};', 'ab'),
     ('template <typename item_t>\n    requires sized<item_t>\nvoid {a}(item_t *one);', 'a'),
     ('namespace {b} {{\n\n[[nodiscard]] bool {a}(int32_t one);\n\n}}', 'a'))
-FORMS = {'h': KINDS, 'hpp': KINDS[:7] + CXX}
+FORMS = {'h': KINDS, 'hpp': KINDS[:8] + CXX}
 HIDDEN = ('/*\n{c} reads 1 {d} (at most 80 bytes)\n*/\n\n'
           '#ifndef {a}\n    #define {a}\n#endif\n\ntypedef int32_t (*{b})(int32_t);\n')
 LINE = re.compile(r'include/(\w+)\.\w+: (\w+) is not in ')

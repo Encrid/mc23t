@@ -19,6 +19,11 @@
 	           One that reads a list gives a name to a row of it. One that reads a
 	           property reads no place.
 	FindOwner  The variable that holds the changed field.
+	IsPart     A part of a left side takes a row, or the value of a tuple that
+	           stays in its place.
+	IsWhole    Another value gives its parts with a function, and a result is no
+	           copy. A loop over a dictionary gets such parts.
+	GetValue   The whole right side for a part of a left side, or the value itself.
 
 ===============================================================================
 */
@@ -36,13 +41,15 @@ public static class RowRules
 
 	public static void Read( SyntaxNode node, Report report )
 	{
-		if ( node is ForEachStatementSyntax { Type: not RefTypeSyntax } loop
-			&& DataRules.IsRow( report.Model.GetForEachStatementInfo( loop ).ElementType ) )
+		if ( (node is ForEachStatementSyntax { Type: not RefTypeSyntax } loop
+			&& DataRules.IsRow( report.Model.GetForEachStatementInfo( loop ).ElementType ))
+			|| (Sides.FindOwner( node ) is ForEachVariableStatementSyntax parts && TakesRow( node, report )
+				&& IsWhole( report.Model.GetForEachStatementInfo( parts ).ElementType )) )
 		{
 			report.Add( "D7 the loop copies each row: write 'ref' or 'ref readonly'", node );
 		}
 		if ( (FindCopied( node, report ) is ExpressionSyntax value && IsStored( value, report ))
-			|| (node is SingleVariableDesignationSyntax name && IsNamed( name, report )) )
+			|| (node is SingleVariableDesignationSyntax name && IsNamed( name, report )) || IsPart( node, report ) )
 		{
 			report.Add( Copied, node );
 		}
@@ -68,12 +75,43 @@ public static class RowRules
 		return DataRules.IsRow( report.Model.GetTypeInfo( value ).Type ) && HasPlace( value, report );
 	}
 
-	private static bool HasPlace( ExpressionSyntax value, Report report )
+	private static bool TakesRow( SyntaxNode node, Report report )
 	{
+		ISymbol? symbol = node switch
+		{
+			SingleVariableDesignationSyntax => report.Model.GetDeclaredSymbol( node ),
+			ArgumentSyntax { Expression: IdentifierNameSyntax one } => report.Model.GetSymbolInfo( one ).Symbol,
+			_ => null,
+		};
+
+		return symbol is ILocalSymbol { RefKind: RefKind.None } local && DataRules.IsRow( local.Type );
+	}
+
+	private static bool IsPart( SyntaxNode node, Report report )
+	{
+		return Sides.FindOwner( node ) is AssignmentExpressionSyntax && TakesRow( node, report )
+			&& HasPlace( node, report );
+	}
+
+	private static bool IsWhole( ITypeSymbol? type )
+	{
+		return type is not null && (type.IsTupleType || DataRules.IsRow( type ));
+	}
+
+	private static SyntaxNode GetValue( SyntaxNode name )
+	{
+		return Sides.FindOwner( name ) is AssignmentExpressionSyntax set ? set.Right : name;
+	}
+
+	private static bool HasPlace( SyntaxNode name, Report report )
+	{
+		SyntaxNode value = GetValue( name );
+
 		report.Job.Parts.Start( value );
 		while ( report.Job.Parts.TryNext( out SyntaxNode? one ) )
 		{
-			if ( one is ExpressionSyntax && GetTop( one, value, report ) == value && IsInPlace( one, report ) )
+			if ( one is ExpressionSyntax && GetTop( one, name, report ) == value && IsInPlace( one, report )
+				&& (value.Parent is not AssignmentExpressionSyntax || IsWhole( report.Model.GetTypeInfo( one ).Type )) )
 			{
 				return true;
 			}
@@ -91,12 +129,15 @@ public static class RowRules
 					report.Model.GetTypeInfo( cast.Expression ).Type ));
 	}
 
-	private static SyntaxNode GetTop( SyntaxNode node, SyntaxNode last, Report report )
+	private static SyntaxNode GetTop( SyntaxNode node, SyntaxNode name, Report report )
 	{
+		SyntaxNode last = GetValue( name );
+
 		while ( node != last && node.Parent is SyntaxNode outer && (IsSame( outer, report )
 			|| (outer is ConditionalExpressionSyntax choice && choice.Condition != node)
 			|| (outer is SwitchExpressionArmSyntax way && way.Expression == node)
-			|| node is SwitchExpressionArmSyntax) )
+			|| (outer is ArgumentSyntax part && Sides.IsFor( part, name ))
+			|| node is SwitchExpressionArmSyntax or ArgumentSyntax) )
 		{
 			node = outer;
 		}

@@ -14,16 +14,13 @@ spaced   A wrapper stands in the namespace of its function.
 worded   The declaration of a wrapper is the head of its definition. C copies
          the type of the function, which in C++ can say that it never throws.
 """
-import hashlib
 import re
-from pathlib import Path
 
 from core.report import die
 from instrumenting.c import code_rewriter
 from instrumenting.c.branch_probes import byte_of
 
 ASKED = ('new', 'delete')
-OWN = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 QUIET = '#pragma clang diagnostic ignored "-Weverything"\n'
 WORDS = (('auto mtc_fr =', 'decltype(auto) mtc_fr ='), ('typeof(', '__typeof__('))
 REFERENCE = re.compile(r'\(([^()]+?) ?&\)\{\}')

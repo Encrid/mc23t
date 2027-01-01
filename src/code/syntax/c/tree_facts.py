@@ -34,7 +34,6 @@ facts_of      Each check asks for 1 of the facts. The first check that runs
 import concurrent.futures
 import contextlib
 import dataclasses
-import hashlib
 import json
 import multiprocessing
 import os
@@ -44,10 +43,9 @@ from pathlib import Path
 from core import locks, time_limits
 from core.file_states import Held, Looks
 from core.files import read_whole
-from core.folders import SOURCE
 from core.memory import Room
+from core.own_code import code_mark
 from core.report import die
-from core.settings import tools_table
 from syntax.c import code_model as of_c
 from syntax.c.bit_operators import signed_bits_in
 from syntax.c.called_names import calls_in
@@ -63,9 +61,7 @@ FACTS = {'c': {'calls': calls_in, 'dropped': dropped_in, 'bits': signed_bits_in,
                'rules': broken_in},
          'cxx': {'calls': found_in, 'dropped': dropped_in, 'bits': signed_bits_in, 'data': of_cxx.model_of,
                  'rules': broken_in}}
-MARK = hashlib.sha256(json.dumps(tools_table()['style']['cxx']['constructs']).encode() + b''.join(
-    path.read_bytes() for part in FACTS for path in sorted(
-        (SOURCE / 'syntax' / part).glob('*.py'), key=Path.as_posix))).hexdigest()[:16]
+MARK = code_mark('syntax')[:16]
 CHANGED = 'the code of the tools changed while this run made its trees: run it again'
 
 

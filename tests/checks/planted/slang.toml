@@ -86,6 +86,7 @@ plants = [
     ["V3", "whole", "struct box_t {\n@    node* next;\n}\n"],
     ["V3", "whole", "void run(void)\n{\n@    box* a = b;\n\n    step();\n}\n"],
     ["V4", "whole", "struct box_t {\n@    node ***next;\n}\n"],
+    ["V4", "whole", "void run(box *a)\n{\n@    step(a->b[c[0]]->d->e);\n}\n"],
     ["C1", "whole", "void run(void)\n{\n    if (a)\n        step();\n    else if (b)\n        step();\n    else if (c)\n        step();\n@    else\n        step();\n}\n"],
     ["C1", "whole", "void run(void)\n{\n    while (a)\n        for (int i = 0; i < b; i++)\n@            if (c)\n                step();\n}\n"],
     ["C1", "whole", "void run(void)\n{\n    __target_switch {\n        case spirv:\n            if (a) {\n@                if (b)\n                    step();\n            }\n            break;\n    }\n}\n"],

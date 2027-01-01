@@ -73,7 +73,7 @@ public static class AdapterRules
 		}
 		foreach ( BaseTypeSyntax one in node.BaseList?.Types ?? default )
 		{
-			if ( one is PrimaryConstructorBaseTypeSyntax made && !AreStarts( made.ArgumentList, report ) )
+			if ( one is PrimaryConstructorBaseTypeSyntax made && !AreStarts( made.ArgumentList.Arguments, report ) )
 			{
 				report.Add( Start, node, type.Name );
 			}
@@ -104,7 +104,7 @@ public static class AdapterRules
 	{
 		Debug.Assert( Places.GetBody( node ) == body, "the body is of this function" );
 		if ( node is ConstructorDeclarationSyntax maker && maker.Initializer is ConstructorInitializerSyntax first
-			&& !AreStarts( first.ArgumentList, report ) )
+			&& !AreStarts( first.ArgumentList.Arguments, report ) )
 		{
 			return false;
 		}
@@ -145,9 +145,9 @@ public static class AdapterRules
 		return true;
 	}
 
-	private static bool AreStarts( ArgumentListSyntax list, Report report )
+	private static bool AreStarts( SeparatedSyntaxList<ArgumentSyntax> list, Report report )
 	{
-		foreach ( ArgumentSyntax one in list.Arguments )
+		foreach ( ArgumentSyntax one in list )
 		{
 			if ( !IsGiven( one.Expression, report ) )
 			{
@@ -211,8 +211,9 @@ public static class AdapterRules
 		return node switch
 		{
 			AssignmentExpressionSyntax one => one.IsKind( SyntaxKind.SimpleAssignmentExpression )
-				&& IsGiven( one.Right, report ),
-			InvocationExpressionSyntax one => AreStarts( one.ArgumentList, report )
+				&& (one.Right is TupleExpressionSyntax pairs ? AreStarts( pairs.Arguments, report )
+					: IsGiven( one.Right, report )),
+			InvocationExpressionSyntax one => AreStarts( one.ArgumentList.Arguments, report )
 				&& report.Model.GetSymbolInfo( one ).Symbol is IMethodSymbol { ContainingType: INamedTypeSymbol type }
 				&& Outside.Has( type, report.Request ),
 			_ => false,

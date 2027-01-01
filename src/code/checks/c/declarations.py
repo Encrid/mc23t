@@ -16,8 +16,8 @@ import re
 
 from core.languages import HEADERS
 from core.text_splitting import split_top
-from syntax.c.c_source import (ASSIGNS, KEYWORDS, LABELS, SNAKE, TYPE, UPPER, enumerators_in, fields_in, parameters,
-                               places_of_words, prototype_in, statement_before)
+from syntax.c.c_source import (ASSIGNS, KEYWORDS, LABELS, SNAKE, TYPE, UPPER, enumerators_in, fields_in,
+                               parameters, places_of_words, prototype_in, statement_before, without_inner)
 
 ENUM = re.compile(r'\benum\b[^{};()]*\{([^{}]*)\}')
 NEXT_ARGUMENT = re.compile(r'\s*[,})]')
@@ -36,7 +36,7 @@ def check_enums(src):
 def check_hidden(src):
     for m in HIDDEN.finditer(src.code):
         src.say('V4', src.line_of(m.start()), 'a type hides a pointer')
-    for m in CHAIN.finditer(src.code):
+    for m in CHAIN.finditer(without_inner(src.code)):
         src.say('V4', src.line_of(m.start()), 'more than 2 levels of dereference in one expression')
 
 
@@ -128,7 +128,7 @@ def check_parameters(src, line, params, name, foreign=False):
     elif count > src.limits['arguments'] and not foreign:
         src.say('F5', line, '%d arguments, and %d is the most' % (count, src.limits['arguments']), name)
     for piece in split_top(params, ',') if count > 0 else []:
-        piece = re.sub(r'\[\[[^\]]*\]\]|\[[^\]]*\]', '', piece).strip()
+        piece = re.sub(r'\[\[[^\]]*\]\]|\[[^\]]*\]', '', without_inner(piece)).strip()
         pointer = re.search(r'\(\s*\*\s*(?:(?:const|volatile)\s+)*(\w+)\s*\)', piece)
         words = re.findall(r'[A-Za-z_]\w*', piece)
         own = pointer.group(1) if pointer else words[-1] if len(words) > 1 else None

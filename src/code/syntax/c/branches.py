@@ -23,18 +23,15 @@ taken_lines   The preprocessor writes each line that it keeps, with its file
               would leave an empty line.
 """
 import dataclasses
-import hashlib
 import itertools
 import os
 import re
-from pathlib import Path
 
 from syntax.c.c_source import Source
 
 OPENS, TURNS = ('if', 'ifdef', 'ifndef'), ('elif', 'elifdef', 'elifndef', 'else')
 WORD = re.compile(r'\s*#\s*(\w+)\s*(.*)', re.S)
 STOPS = ('error', 'warning', 'pragma', 'line', 'ident')
-OWN = hashlib.sha256(Path(__file__).read_bytes()).digest()
 NAME = re.compile(r'\b(?!defined\b)[A-Za-z_]\w*')
 MARKER = re.compile(rb'# (\d+) "((?:\\.|[^"\\])*)"')
 

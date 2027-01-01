@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = ["python_style"]
+names = ["plant"]
+
+plants = [
+    ["P6", "end", "def plant_typed(text):\n@    words: typing.Annotated['two words', 1] = text\n    return words\n"],
+    ["P9", "end", "def plant_lone():\n@    typing.get_type_hints(plant_parsed)\n"],
+    ["P9", "end", "async def plant_late(text):\n    return 1\n\n\nasync def plant_lone(text):\n@    await plant_late(text)\n"],
+    ["P9", "end", "async def plant_late(text):\n    print(text)\n\n\ndef plant_lone(text):\n@    plant_late(text)\n"],
+    ["P9", "end", "async def plant_lone():\n@    asyncio.sleep(1)\n"],
+    ["P9", "end", "async def plant_lone():\n@    asyncio.Queue().join()\n"],
+]
+
+[places]
+end = ["asyncio.run(plant_waited(step))\n", "asyncio.run(plant_waited(step))\n\n\n{}"]
+
+[files]
+"plant.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant has calls of Python that give nothing.
+"""
+import argparse
+import asyncio
+import logging
+import os
+import random
+import typing
+
+PLANT_LOG = logging.getLogger('plant')
+
+
+async def plant_slept(count):
+    for _ in range(count):
+        await asyncio.sleep(0)
+
+
+async def plant_waited(count):
+    await plant_slept(count)
+
+
+def plant_parsed(form: typing.Literal['two words'], step: typing.Annotated[int, 'two words']):
+    parser = argparse.ArgumentParser(form)
+    parser.add_subparsers().add_parser('add').set_defaults(step=step)
+    PLANT_LOG.setLevel(logging.INFO)
+    logging.info(form)
+    random.seed(step)
+    os.chdir(form)
+    return parser, asyncio.run(plant_waited(step))
+'''

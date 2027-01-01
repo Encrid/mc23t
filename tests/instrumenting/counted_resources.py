@@ -651,7 +651,10 @@ class Case:
 
     def forced(self, letters):
         for letter in letters:
-            self.give(0) if self.held[0] and letter == GIVES[self.kind][self.held[0]] else self.take(letter)
+            if self.held[0] and letter == GIVES[self.kind][self.held[0]]:
+                self.give(0)
+            else:
+                self.take(letter)
         return self
 
     def drawn(self):

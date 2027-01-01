@@ -30,8 +30,8 @@ import functools
 from pathlib import Path
 
 from core.languages import language_named
-from syntax.c.c_source import (DECLARES, TYPE, Source, enumerators_in, fields_in, file_scope, prototype_in,
-                               statement_end)
+from syntax.c.c_source import (TYPE, Source, enumerators_in, fields_in, file_scope, prototype_in, statement_end,
+                               variable_in)
 from syntax.c.syntax_tree import children, is_macro, project_path
 from syntax.cxx.cxx_source import CxxSource, functions_of
 
@@ -125,7 +125,7 @@ class Text:
         at = len(self.data[:at].decode('utf-8').replace('\r\n', '\n'))
         if how == LOCAL:
             whole = self.code[at:statement_end(self.code, at, len(self.code))]
-            return DECLARES.match(' '.join(whole.split())) is not None
+            return variable_in(' '.join(whole.split())) is not None
         return at in self.places[how]
 
 

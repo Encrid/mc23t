@@ -19,6 +19,10 @@ OBJECTS  Each operator meets each of them on both sides, and also what 1 of its
          methods gives.
 PLACES   Where the object stands in the call.
 FORMS    How the object comes to a function of Python that has no row.
+ANSWERED This one gives the object to the answer of the function. Nobody can call
+         None, so a function that gives nothing does not get this form.
+FEW      The names with no lines before and after that Python calls too. An object
+         with these alone shows if the reader knows them.
 METHODS  Python can call each of them. That is more than it ever does, so the
          answer needs no run.
 """
@@ -58,10 +62,12 @@ PURE = ('base64', 'bisect', 'builtins', 'collections', 'copy', 'dataclasses', 'd
         'string', 'struct', 'types', 'urllib.parse', 'zlib')
 UNSAFE = 'breakpoint', 'copyright', 'credits', 'exec', 'exit', 'help', 'input', 'license', 'open', 'quit'
 PLACES = '(self)', '(1, self)', '([1], self)', "('a', self)", '(self, 1)', '(self, self)', '([self])', '([1], 1, self)'
+ANSWERED = '{}(1)(one)'
 FORMS = ('{}(one)', '{}([one])', '{}(1, one)', '{}(one=one)', '{}(*[1, one])', "{}({{'a': [one]}})",
-         'list(map({}, [one]))', 'functools.partial({}, one)()', '[{}][0](one)', '{}(1)(one)', '{}(one).two(3)',
+         'list(map({}, [one]))', 'functools.partial({}, one)()', '[{}][0](one)', ANSWERED, '{}(one).two(3)',
          'sorted([one], key={})', 'given({}, one)', '{}((one, 1), 2)')
-METHODS = (*ANSWERS, *LATER, *MORE, 'read', 'write', 'close', '__never_seen__')
+FEW = 'keys', 'read', 'write', 'close'
+METHODS = (*ANSWERS, *LATER, *MORE, *FEW[1:], '__never_seen__')
 OBJECTS = {
     '[1]': list, '{1: 1}': dict, '{1}': set, '(1, 2)': tuple, "'a'": str, "b'a'": bytes, '[self]': list,
     '{1: self}': dict, '(1)': int, '1.5': float, 'True': bool, 'None': type(None), 'frozenset([1])': frozenset,
@@ -122,23 +128,29 @@ def function_lines(draw, tables):
 
 
 class Gaps:
-    def __init__(self, draw, functions):
-        self.lines = [draw.pick(FORMS).format(one) for one in draw.order(functions)[:COUNT]] + ['NEW(one)']
+    def __init__(self, draw, functions, silent):
+        self.lines = [draw.pick(form for form in FORMS if form != ANSWERED or one not in silent).format(one)
+                      for one in draw.order(functions)[:COUNT]] + ['NEW(one)']
         modules = sorted({one.rpartition('.')[0] for one in functions} - {''} | {'functools'})
         text = ['import ' + one for one in modules]
-        text += ['', '', 'def given(kind, one):', '    kind(one)', '', '', 'class Kind:']
-        for one in METHODS:
-            text += ['    def %s(self, *args):' % one, '        pass', '']
+        text += ['', '', 'def given(kind, one):', '    kind(one)', '']
+        for kind, names in (('Kind', METHODS), ('Few', FEW)):
+            text += ['', 'class %s:' % kind]
+            for one in names:
+                text += ['    def %s(self, *args):' % one, '        pass', '']
         self.starts = {}
         for number, line in enumerate(self.lines):
             self.starts['ask_%d' % number] = len(text) + 2
-            text += ['def ask_%d():' % number, '    one = Kind()', '    ' + line, '']
+            text += ['def ask_%d():' % number, '    one = %s()' % self.kind_at(number)[0], '    ' + line, '']
         self.text = '\n'.join(text)
+
+    def kind_at(self, number):
+        return ('Few', FEW) if number % 2 else ('Kind', METHODS)
 
     def missed(self, edges, untold):
         named, lines = {(one[1], other[1]) for one, other in edges}, {line for _, line, _ in untold}
         for number, line in enumerate(self.lines):
-            step = 'ask_%d' % number
-            left = [one for one in METHODS if (step, 'Kind.' + one) not in named]
+            step, (kind, names) = 'ask_%d' % number, self.kind_at(number)
+            left = [one for one in names if (step, '%s.%s' % (kind, one)) not in named]
             if left and self.starts[step] + 1 not in lines:
                 yield '%s: not %s' % (line, left)

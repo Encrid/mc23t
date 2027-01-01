@@ -146,7 +146,7 @@ def counting_layers(config, values, change, forms):
     root, layers = Path(values['root']), {}
     files = code_rewriter.united(root, each(
         config, values, lambda top, path, tree: forms.found(top, path, tree, {**calls, **names}, callbacks), True,
-        mark=code_rewriter.mark_of({**calls, **names}, callbacks, forms.own),
+        mark=code_rewriter.mark_of({**calls, **names}, callbacks),
         names={**calls, **names, **dict.fromkeys(forms.asked)}, language=forms.language), names)
     if change.phases:
         change.phases.phase_done('the trees')

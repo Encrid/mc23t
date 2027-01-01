@@ -23,7 +23,6 @@ Names         clang writes the name of each file that it read into 1 more file,
 """
 import contextlib
 import dataclasses
-import hashlib
 import os
 import re
 import subprocess
@@ -37,7 +36,6 @@ from core.tool_commands import compiler_env
 
 FRONT = '-cc1'
 ASKS = '-###', '-c'
-OWN = hashlib.sha256(Path(__file__).read_bytes()).digest()
 SHOWN = re.compile(r'"((?:\\.|[^"\\])*)"')
 MOST = 30000
 WORDS = re.compile(r'(?:\\[ #]|\$\$|[^\s\\]|\\(?!\r?\n))+')

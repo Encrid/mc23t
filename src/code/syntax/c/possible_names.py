@@ -22,6 +22,8 @@ Kept          The macros of these headers, 1 line for each, in the order of
               their names. So a search finds a name, and nobody makes a table.
 macros_kept   To read all headers takes seconds, and each run would do it. So
               the lines stay in a file beside the headers.
+SCAN          Only a change of this file makes the kept lines old, since no
+              other code finds the macros.
 headers_read  fetch makes the files, so that no later run has to.
 """
 import bisect
@@ -42,7 +44,7 @@ BODY = re.compile(rb'(?:#|%:)(?:[ \t]|/\*.*?\*/)*define(?:[ \t]|/\*.*?\*/)+([A-Z
 PASTED = (b'##', b'%:%:')
 SYSTEM, GATE = {}, threading.Lock()
 PROJECT = ('src', 'include', 'tests')
-OWN = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16]
+SCAN = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16]
 HEADERS = b'\n\n'
 
 
@@ -89,7 +91,7 @@ def system_macros(zig, target):
 def macros_kept(lib, target):
     folders = system_folders(lib, target)
     systems = hashlib.sha256(' '.join(path.name for path in folders).encode()).hexdigest()[:8]
-    kept = lib.parent / ('macros-%s-%s.txt' % (OWN, systems))
+    kept = lib.parent / ('macros-%s-%s.txt' % (SCAN, systems))
     if kept.is_file():
         with contextlib.suppress(OSError):
             return read_whole(kept)

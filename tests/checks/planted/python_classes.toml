@@ -1,0 +1,295 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Classes that a usual program makes from those of Python. None of them can reach itself.
+
+checks = ["python_style"]
+names = ["plant"]
+
+plants = [
+    ["P8", "emit", "@    def emit(self, record):\n        return super().handle(record)\n"],
+    ["P8", "shutdown", "@    def shutdown_request(self, request):\n        super().process_request(request, None)\n"],
+    ["P9", "visit", "        return 1\n\n    def walk(self, nodes):\n        for one in nodes:\n@            self.visit(one)\n"],
+    ["P5", "echo", "\n@    def setUp(self):\n        self.rows = []\n"],
+    ["P5", "plant_visit", "\n@    def visitCall(self, node):\n        self.found.append(node)\n"],
+    ["P5", "echo", "\n@    def __my_own__(self):\n        return self.text\n"],
+    ["P5", "page", "@    def feed(self, data, isFinal=False, isMore=False):\n"],
+]
+
+[places]
+emit = ["    def emit(self, record):\n        self.rows.append(self.format(record))\n", "{}"]
+shutdown = ["    def shutdown_request(self, request):\n        super().shutdown_request(request)\n", "{}"]
+visit = ["        self.found.append(node)\n\n    def visit_Call(self, node):\n        self.found.append(node.func)\n\n    def walk(self, nodes):\n        for one in nodes:\n            self.visit(one)\n", "{}"]
+help = ["        return super().format_help() + 'x'\n", "{}"]
+echo = ["class PlantAlone:\n    def __init__(self, text):\n        self.text = text\n", "class PlantAlone:\n    def __init__(self, text):\n        self.text = text\n{}"]
+plant_visit = ["        self.found.append(node)\n\n    def visit_Call(", "        self.found.append(node)\n{}\n    def visit_Call("]
+page = ["    def feed(self, data, isFinal=False):\n", "{}"]
+usage = ["        self.print_usage()\n", "{}"]
+
+[files]
+"plant.py" = '''
+"""plant has classes of its own below those of Python."""
+import argparse
+import ast
+import asyncio
+import collections
+import configparser
+import contextlib
+import dataclasses
+import enum
+import http.server
+import json
+import logging
+import pathlib
+import queue
+import random
+import socketserver
+import string
+import threading
+import typing
+import unittest
+from html.parser import HTMLParser
+from xml.sax.expatreader import ExpatParser
+
+
+class PlantFormatter(logging.Formatter):
+    def format(self, record):
+        return super().format(record).upper()
+
+
+class PlantHandler(logging.Handler):
+    def __init__(self):
+        super().__init__()
+        self.rows = []
+
+    def emit(self, record):
+        self.rows.append(self.format(record))
+
+    def format(self, record):
+        return super().format(record)
+
+    def close(self):
+        super().close()
+
+
+class PlantLogger(logging.Logger):
+    def info(self, msg, *args, **more):
+        super().info(msg, *args, **more)
+
+
+class PlantParser(argparse.ArgumentParser):
+    def error(self, message):
+        self.print_usage()
+        self.exit(2, message)
+
+    def format_help(self):
+        return super().format_help() + 'x'
+
+    def parse_args(self, args=None, namespace=None):
+        return super().parse_args(args, namespace)
+
+
+class PlantEncoder(json.JSONEncoder):
+    def default(self, one):
+        if isinstance(one, set):
+            return sorted(one)
+        return super().default(one)
+
+    def encode(self, one):
+        return super().encode(one)
+
+
+class PlantServer(socketserver.ThreadingTCPServer):
+    def server_bind(self):
+        super().server_bind()
+
+    def finish_request(self, request, client_address):
+        super().finish_request(request, client_address)
+
+    def shutdown_request(self, request):
+        super().shutdown_request(request)
+
+
+class PlantLines(socketserver.StreamRequestHandler):
+    def setup(self):
+        super().setup()
+
+    def finish(self):
+        super().finish()
+
+
+class PlantThread(threading.Thread):
+    def start(self):
+        super().start()
+
+    def run(self):
+        print(self.name)
+
+    def join(self, timeout=None):
+        super().join(timeout)
+
+
+class PlantHtml(HTMLParser):
+    def feed(self, text):
+        super().feed(text)
+
+    def close(self):
+        super().close()
+
+    def reset(self):
+        super().reset()
+
+
+class PlantConfig(configparser.ConfigParser):
+    def get(self, *args, **more):
+        return super().get(*args, **more).strip()
+
+    def optionxform(self, text):
+        return text
+
+
+class PlantCase(unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+
+    def run(self, result=None):
+        return super().run(result)
+
+    def test_plant(self):
+        self.assertEqual(1, 1)
+
+
+class PlantVisitor(ast.NodeVisitor):
+    def __init__(self):
+        self.found = []
+
+    def visit_plant(self, node):
+        self.found.append(node)
+
+    def visit_Call(self, node):
+        self.found.append(node.func)
+
+    def walk(self, nodes):
+        for one in nodes:
+            self.visit(one)
+
+
+class PlantPages(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+
+
+class PlantXml(ExpatParser):
+    def feed(self, data, isFinal=False):
+        super().feed(data, isFinal)
+
+
+class PlantAlone:
+    def __init__(self, text):
+        self.text = text
+
+
+class PlantProtocol(typing.Protocol):
+    def go(self): ...
+
+
+class PlantColor(enum.Enum):
+    RED = 1
+
+    def __str__(self):
+        return super().__str__().lower()
+
+    @classmethod
+    def _missing_(cls, value):
+        return super()._missing_(value)
+
+
+class PlantNames(dict):
+    def __getitem__(self, name):
+        return super().__getitem__(name.lower())
+
+    def update(self, *rows):
+        super().update(*rows)
+
+
+class PlantLow(collections.UserDict):
+    def __getitem__(self, key):
+        return super().__getitem__(key.lower())
+
+    def __contains__(self, key):
+        return super().__contains__(key.lower())
+
+
+class PlantError(Exception):
+    def __init__(self, text, line):
+        super().__init__(text)
+        self.line = line
+
+    def __str__(self):
+        return '%s: %s' % (self.line, super().__str__())
+
+
+class PlantPath(pathlib.PurePosixPath):
+    def joinpath(self, *parts):
+        return super().joinpath(*parts)
+
+    def with_suffix(self, suffix):
+        return super().with_suffix(suffix)
+
+
+def plant_row():
+    @dataclasses.dataclass
+    class PlantRow:
+        name: str
+        size: int = 0
+
+        def __post_init__(self):
+            self.size = max(self.size, 0)
+
+        def grown(self):
+            return dataclasses.replace(self, size=self.size + 1)
+    return PlantRow
+
+
+class PlantHolder(contextlib.AbstractContextManager):
+    def __init__(self):
+        self.rows = []
+
+    def __exit__(self, *error):
+        self.rows.clear()
+
+    @contextlib.contextmanager
+    def opened(self):
+        self.rows.append(1)
+        yield self
+
+
+class PlantQueue(queue.Queue):
+    def put(self, item, block=True, timeout=None):
+        super().put(item, block, timeout)
+
+    def _put(self, item):
+        if item not in self.queue:
+            super()._put(item)
+
+
+class PlantRandom(random.Random):
+    def seed(self, *args):
+        super().seed(*args)
+
+
+class PlantEcho(asyncio.Protocol):
+    def connection_made(self, transport):
+        super().connection_made(transport)
+        self.transport = transport
+
+
+class PlantForm(string.Formatter):
+    def get_value(self, key, args, kwargs):
+        return super().get_value(key, args, kwargs)
+
+    def format(self, text, *args, **kwargs):
+        return super().format(text, *args, **kwargs)
+'''

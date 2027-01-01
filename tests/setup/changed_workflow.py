@@ -18,6 +18,9 @@ event_faults  YAML has many forms for the events of a workflow. The rule writes 
               form with a different event. Each has a job that an `if` can skip.
               The check must name those of PULLED alone. With no `if`, it names
               none. It must refuse each form of UNREAD.
+RIGHT         Texts that GitHub reads, and that look wrong in 1 line alone.
+other_faults  A file with the ending .yaml, and a project.py that promises no
+              version of Python.
 KINDS         The text to find, the text in its place, and the words of the
               check. The rule draws the place among all that have the text.
 """
@@ -38,6 +41,7 @@ ENTIRE, RIGHTS = 'a pin that stops leaves each file whole', 'pin keeps the right
 OLDER = 'the part of a pin that stopped goes away after a day'
 ALONE = 'pin removes no part with a name of a person'
 KINDS = (
+    ('another version of Python', r"(?m)^( +python-version: ')[\d.]+'$", r"\g<1>3.12'", 'and project.py promises 3.'),
     ('a tab before the text', r'(?m)^( +)(runs-on: )', '\t\\1\\2', 'a tab stands before the text'),
     ('an expression with no end', r'(\$\{\{ matrix\.runner) \}\}', r'\1', 'an expression has no end'),
     ('a value with a colon', r'(?m)^( +- name: )(\w[^:\n]*)$', r'\1Step: \2', 'so it needs quotes'),
@@ -78,6 +82,14 @@ KINDS = (
      r'\1\2\n\1continue-on-error: true', 'always counts as a success'),
     ('a job of a pull request in 1 line', r'(?ms)^(name: pull_request\n.*?\n  description:).*\Z',
      r"\1 {runs-on: ubuntu-26.04, if: github.event.action != 'edited'}\n", 'cannot read this job'))
+YAML, PROMISED = 'the tools have 1 ending for a workflow', 'project.py states the version of Python'
+READS = 'the check reads %s'
+RIGHT = (
+    ('a tab in the text of a block', r'(?m)^( +)run: (\w.*)$', '\\1run: |\n\\1  \t\\2\n\\1  \tname: 1'),
+    ('a comment after a tab', r'(?m)^( +)(runs-on: )', '\t# ${{ a\n\\1\\2'),
+    ('an expression of 2 lines', r'(?m)^( +)if: (always\(\))$', r'\1if: >-\n\1  ${{ github.actor &&\n\1  \2 }}'),
+    ('an expression of 2 lines in a block', r'(?m)^( +)run: (\w.*)$',
+     r'\1run: |\n\1  \2\n\1  echo "${{ 1 &&\n\1  2 }}"'))
 PULLED, OTHERS = ('pull_request', 'pull_request_target'), ('push', 'workflow_call', 'issue_comment')
 FORMS = {
     'as 1 word': 'on: %s\n', 'as 1 word in quotes': "on: '%s'\n",
@@ -109,7 +121,7 @@ CLAIMS = (*(SKIPS % one for one in FORMS), *(REFUSES % one for one in UNREAD), G
           ENTIRE, RIGHTS, OLDER, ALONE,
           *(FOUND % what for what, *_ in KINDS), 'pin writes the workflows of a project',
           'the files that pin writes are no fault', 'the workflows of the tools are no fault',
-          'each kind of change has a place')
+          'each kind of change has a place', YAML, PROMISED, *(READS % what for what, *_ in RIGHT))
 FAULTS = {
     'a changed file is no fault': (
         GIVEN, "errors='replace') != text:", "errors='replace') == '':", CHANGE),
@@ -135,9 +147,23 @@ FAULTS = {
     'pin removes each old part': (
         'core/own_writes.py', 'old_parts(place.parent, place.name)', 'old_parts(place.parent)', ALONE),
     'a tab before a text is no fault': (
-        OWN, "* ('\\t' in line[:len(line) - len(line.lstrip())])", '* 0', FOUND % 'a tab before the text'),
+        OWN, 'for number in tabs_of(text)]', 'for number in ()]', FOUND % 'a tab before the text'),
     'an open expression is no fault': (
-        OWN, "* (line.count('${{') > line.count('}}'))", '* 0', FOUND % 'an expression with no end'),
+        OWN, 'for number in open_expressions(text)]', 'for number in ()]', FOUND % 'an expression with no end'),
+    'a tab in a block text is a fault': (
+        OWN, 'for number, line, stated, _ in lines_outside(text):\n        spaces',
+        "for number, line, stated, _ in ((*one, None, '') for one in enumerate(text.splitlines(), 1)):\n        spaces",
+        READS % 'a tab in the text of a block'),
+    'a tab before a comment is a fault': (
+        OWN, "and not line.lstrip().startswith('#')", 'and True', READS % 'a comment after a tab'),
+    'an expression ends in its line': (
+        OWN, r"re.compile(r'(?s)\$\{\{", r"re.compile(r'(?m)\$\{\{(?!.*\}\}).*$|\$\{\{",
+        READS % 'an expression of 2 lines in a block'),
+    'a workflow can have a different ending': (OWN, "* path.endswith('.yaml')", '* 0', YAML),
+    'a workflow can run a different version of Python': (
+        OWN, '''and value.strip('"\\'') != promised]''', 'and False]', FOUND % 'another version of Python'),
+    'project.py can state no version of Python': (
+        OWN, "'no version: it needs the line PYTHON = <number>, <number>'", "'3.13'", PROMISED),
     'a value with a colon is no fault': (
         OWN, "and (': ' in value or value.endswith(':'))]", 'and False]', FOUND % 'a value with a colon'),
     'a row can state another machine': (
@@ -323,6 +349,28 @@ def own_faults(draw, kit, aimed):
         if not said.status or FLOWS + name not in said.text or words not in said.text:
             yield '%s: in %s: %s' % (FOUND % what, name, said.text)
         write_all(kit.home / FLOWS, {name: text})
+    for what, old, new in [one for one in RIGHT if aimed in ('', READS % one[0])]:
+        name, found = draw.pick([(name, one) for name, text in sorted(flows.items()) for one in re.finditer(old, text)])
+        text = flows[name]
+        put_text(kit.home / FLOWS / name, text[:found.start()] + found.expand(new) + text[found.end():])
+        said = kit.run(kit.home, 'github_workflows').text
+        if 'GitHub cannot read' in said:
+            yield '%s: in %s: %s' % (READS % what, name, said)
+        put_text(kit.home / FLOWS / name, text)
+
+
+def other_faults(draw, kit):
+    more, project = kit.home / FLOWS / (draw.word() + '.yaml'), kit.home / 'project.py'
+    text = project.read_text(encoding='utf-8')
+    put_text(more, FLOW % ('more', 'on: push', 'more', ''))
+    put_text(project, re.sub(r'(?m)^PYTHON = .*\n', '', text))
+    said = kit.run(kit.home, 'github_workflows').text
+    if more.name + ': the tools have 1 ending' not in said:
+        yield '%s: %s' % (YAML, said)
+    if 'project.py promises no version' not in said:
+        yield '%s: %s' % (PROMISED, said)
+    more.unlink()
+    put_text(project, text)
 
 
 def event_faults(draw, kit):
@@ -356,8 +404,10 @@ def holds(draw, world):
     if world.aimed in ('', *given):
         wrong += given_faults(draw.inner('given'), world, kit)
     if world.aimed not in given:
-        wrong += own_faults(draw.inner('own'), kit, world.aimed)
-    if world.aimed not in (*given, *(FOUND % what for what, *_ in KINDS)):
+        wrong += [*own_faults(draw.inner('own'), kit, world.aimed), *(other_faults(
+            draw.inner('other'), kit) if world.aimed in ('', YAML, PROMISED) else ())]
+    if world.aimed not in (*given, YAML, PROMISED, *(FOUND % what for what, *_ in KINDS), *(
+            READS % what for what, *_ in RIGHT)):
         wrong += event_faults(draw.inner('events'), kit)
     claim(not wrong, *wrong)
     return repr(kit.home.name)

@@ -10,20 +10,21 @@ P4  The imports stand at the top of the file and in their order: first those of
     Python, then ours, and `import` before `from`. Each one is used, and none
     takes all names.
 P5  A function and an argument have a name in lowercase words, and a class one
-    in capitalized words. A name of the module has uppercase words.
+    in capitalized words. A name of the module has uppercase words. A name that
+    a class of Python above ours states or asks for is right in each form.
 P6  A name means 1 thing: it is there, it is defined 1 time, and nothing hides
     it. The files of the systems have the same functions.
 P7  A call starts no shell, a text states its encoding, and an `except` names
     its error.
 P8  No function can reach itself, also not through others, through `yield` or
-    as a value that it gives. A loop with a list of its own does the work. A
-    call on an object that nothing explains counts for each class of ours
-    that has the method. Where that gives none too, the check prints how many
-    such calls there are.
-P9  A call that gives a value never stands alone. If nothing shows what it
-    gives, that is a fault too. The value is used, or the function gives
-    nothing, or a function of ours takes it and stops the tool. The other way
-    is a fault too: a call that gives nothing has no answer to use.
+    through a function that it hands to a call. A loop with a list of its own
+    does the work.
+P9  A call that gives a value never stands alone. The value is used, or the
+    function gives nothing, or a function of ours takes it and stops the tool.
+    The other way is a fault too: a call that gives nothing has no answer to
+    use.
+    P8 and P9 tell only what the lines prove. What no line shows is counted and
+    printed, and a count is no promise.
 
 again_of         The second definition of a name hides the first, and Python
                  says nothing.
@@ -39,6 +40,9 @@ lone_of          The files of the systems, as windows.py and posix.py, have the
                  that its file alone uses starts with _.
 shadows_of       A variable with the name of a function or an import hides
                  it, also outside of each function.
+broken_types     The type of an argument, a name or an answer can be a text.
+                 Python reads it only if somebody asks. A text in `Literal` is
+                 a value. So is each part of `Annotated` after the first.
 calls_of         A file that is opened with no encoding has another text on
                  another system. So has the output of a program. A program is a
                  call of subprocess, also under another name of an import.
@@ -47,6 +51,7 @@ is_system_test   An import can stand in an if that asks for the system.
 import ast
 import builtins
 import collections
+import itertools
 import re
 import symtable
 import sys
@@ -59,6 +64,7 @@ from core.settings import config_of, tools_table
 from syntax.python.dropped_results import lone_calls
 from syntax.python.function_calls import Calls, function_circles
 from syntax.python.imports import own_names
+from syntax.python.library_calls import asked_names, owners_of, stated_names
 from syntax.python.scopes import found_by, imports_in, own_nodes
 
 DEFINED = {ast.FunctionDef: 'function', ast.AsyncFunctionDef: 'function', ast.ClassDef: 'class'}
@@ -67,15 +73,14 @@ SYSTEMS = {row['system'] + '.py' for row in tools_table()['targets'].values()}
 LOWER = re.compile(r'(?:_?[a-z][a-z0-9_]*|_)\Z')
 UPPER = re.compile(r'_?[A-Z][A-Z0-9_]*\Z')
 CLASS = re.compile(r'_?[A-Z][A-Za-z0-9]*\Z')
-SPECIAL = re.compile(r'__[a-z]+__\Z')
+SPECIAL, WORDS = re.compile(r'__[a-z]+__\Z'), re.compile(r'__[a-z_]+__\Z')
 TEXT = ('open', 'read_text', 'write_text')
 STARTS = ('run', 'Popen', 'call', 'check_call', 'check_output')
 READS = ((CODE, TEST), ('python',))
 CIRCLE = "'%s' can reach itself: use a loop%s"
 UNTOLD = 'calls that no line explains: %d. No line shows which function runs there\n' \
-    'calls of Python that get an unknown value: %d. No line shows its class, so a method of ours could run there'
-GUESSED = "'%s' may reach itself%s: no line shows the class of the object in %s. " \
-    'Use a method name that no other class has, or a loop'
+    'places that could run a function of ours: %d. No line shows if they do\n' \
+    'calls that stand alone, and no line shows what they give: %d'
 
 
 def lines_of(text, limits):
@@ -127,13 +132,8 @@ def order_of(nodes):
 def names_of(tree):
     found = []
     for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not (LOWER.match(node.name)
-                                                                            or SPECIAL.match(node.name)):
-            found.append((node.lineno, 'P5', "the function '%s' is not in lowercase words" % node.name))
         if isinstance(node, ast.ClassDef) and not CLASS.match(node.name):
             found.append((node.lineno, 'P5', "the class '%s' is not in capitalized words" % node.name))
-        if isinstance(node, ast.arg) and not LOWER.match(node.arg):
-            found.append((node.lineno, 'P5', "the argument '%s' is not in lowercase words" % node.arg))
     for node in tree.body:
         given = node.targets if isinstance(node, ast.Assign) else []
         for target in [node.target] if isinstance(node, ast.AnnAssign) else given:
@@ -220,6 +220,45 @@ def calls_of(tree):
     return found
 
 
+def cased_names(calls, trees):
+    found, every = [], [(path, node) for path, tree in trees.items() for node in ast.walk(tree)]
+    for path, node in every:
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            continue
+        name, line, above = getattr(node, 'name', '_'), node.lineno, calls.python_above(node)
+        starts, words = zip(*map(asked_names, above)) if above else ((), ())
+        if not (LOWER.match(name) or SPECIAL.match(name) or owners_of(above, name) or name.startswith(
+                tuple(itertools.chain(*starts))) or WORDS.match(name) and name in stated_names()):
+            found.append((path, line, 'P5', "the function '%s' is not in lowercase words" % name))
+        found += [(path, one.lineno, 'P5', "the argument '%s' is not in lowercase words" % one.arg)
+                  for one in ast.iter_child_nodes(node.args)
+                  if isinstance(one, ast.arg) and not LOWER.match(one.arg)
+                  and not any((name, one.arg) in each for each in words)]
+    return found
+
+
+def broken_types(tree):
+    left, found = [(stated_type(node), None) for node in ast.walk(tree) if stated_type(node)], []
+    for node, line in left:
+        line = line or node.lineno
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            try:
+                left.append((ast.parse(node.value, mode='eval').body, line))
+            except SyntaxError:
+                found.append((line, 'P6', 'the type %r cannot be read' % node.value))
+            continue
+        name = ast.unparse(node.value).rpartition('.')[2] if isinstance(node, ast.Subscript) else ''
+        parts = [node.slice] if name else ast.iter_child_nodes(node)
+        parts = node.slice.elts[:1] if name == 'Annotated' and isinstance(node.slice, ast.Tuple) else parts
+        left += [(one, line) for one in parts if name != 'Literal' and isinstance(one, ast.expr)]
+    return found
+
+
+def stated_type(node):
+    return getattr(node, 'returns', None) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) else \
+        node.annotation if isinstance(node, (ast.arg, ast.AnnAssign)) else None
+
+
 def again_of(tree):
     found = []
     for node in ast.walk(tree):
@@ -270,11 +309,10 @@ def lone_of(trees):
 
 def circles_told(calls):
     found = []
-    for circle, texts in function_circles(calls):
+    for circle in function_circles(calls):
         first, *others = [name for _, name, _ in circle]
-        way, guess = ''.join(', through %s' % name for name in others), [', '.join(texts)] if texts else []
-        text = (GUESSED if texts else CIRCLE) % (first, way, *guess)
-        found.append((circle[0][0], calls.line_of(circle[0]), 'P8', text))
+        way = ''.join(', through %s' % name for name in others)
+        found.append((circle[0][0], calls.line_of(circle[0]), 'P8', CIRCLE % (first, way)))
     return found
 
 
@@ -290,11 +328,12 @@ def main():
         tree = trees[path] = ast.parse(text)
         found += [(path,) + fault for fault in lines_of(text, limits) + sizes_of(tree, limits)
                   + imports_of(tree) + names_of(tree) + shadows_of(tree) + again_of(tree) + calls_of(tree)
-                  + undefined_of(text, tree)]
+                  + broken_types(tree) + undefined_of(text, tree)]
     calls = Calls(trees)
     tools = {path: trees[path] for path in taken(root, (CODE,), READS[1])}
     shared = {path: trees[path] for path in shared_of(trees) if path not in tools}
-    found += unique_of(tools) + unique_of(shared) + lone_of(trees) + circles_told(calls)
-    found += [(path, line, 'P9', what) for path, line, what in lone_calls(calls)]
-    print(UNTOLD % (len(list(calls.untold())), len(list(calls.blind()))))
+    found += unique_of(tools) + unique_of(shared) + lone_of(trees) + cased_names(calls, trees) + circles_told(calls)
+    dropped, unshown = lone_calls(calls)
+    found += [(path, line, 'P9', what) for path, line, what in dropped]
+    print(UNTOLD % (len(list(calls.untold())), len(list(calls.blind())), len(unshown)))
     report(['%s:%d: %s %s' % fault for fault in sorted(found)], len(paths), absent=none_of(READS[1]))

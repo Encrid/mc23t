@@ -77,15 +77,17 @@ def begin():
 
 [[program]]
 name = "kept_base"
-steps = ["Top.turn", "walk"]
+steps = ["Top.__init_subclass__", "walk"]
 circle = true
 hidden = true
 text = '''
+import sys
+
 from limit import done
 
 
 class Top:
-    def turn(self):
+    def __init_subclass__(cls):
         walk()
 
 
@@ -93,13 +95,56 @@ def walk():
     if done():
         return
 
-    class Low(eval('Top')):
+    class Low(sys.modules[__name__].Top):
         pass
-    Low().turn()
 
 
 def begin():
     walk()
+'''
+
+[[program]]
+name = "kept_sum"
+steps = ["Row.__add__"]
+circle = true
+hidden = true
+text = '''
+import sys
+
+from limit import done
+
+
+class Row:
+    def __add__(self, other):
+        return 0 if done() else sys.modules[__name__].ROW + other
+
+
+ROW = Row()
+
+
+def begin():
+    Row() + 1
+'''
+
+[[program]]
+name = "kept_chosen"
+steps = ["Row.__len__"]
+circle = true
+text = '''
+from limit import done
+
+
+class Row:
+    def __len__(self):
+        return 1 if done() else told(self)
+
+
+def told(row, of=len):
+    return of(row)
+
+
+def begin():
+    len(Row())
 '''
 
 [[program]]
@@ -170,7 +215,7 @@ import json
 
 class Low(json.JSONDecoder):
     def walk(self):
-        self.parse_float('1')
+        self.decode('1')
 '''
 
 [[program]]
@@ -257,6 +302,7 @@ def begin():
 name = "kept_second"
 steps = ["Row.__index__"]
 circle = true
+hidden = true
 text = '''
 from limit import done
 
@@ -299,6 +345,7 @@ def begin():
 name = "kept_view"
 steps = ["Row.__iter__"]
 circle = true
+hidden = true
 text = '''
 from limit import done
 
@@ -333,7 +380,7 @@ def begin():
 '''
 
 [[program]]
-name = "kept_length"
+name = "kept_list"
 steps = ["Row.__len__"]
 text = '''
 import contextlib
@@ -379,19 +426,19 @@ def begin():
 name = "kept_beyond"
 steps = ["Low.run", "Side.__init__"]
 circle = true
+counted = true
 text = '''
-import string
+from urllib.request import HTTPPasswordMgr, HTTPPasswordMgrWithPriorAuth
 
-import gone
 from limit import done
 
 
-class Low(gone.Row, string.Formatter):
+class Low(HTTPPasswordMgrWithPriorAuth):
     def run(self):
         Low.__init__(self)
 
 
-class Side(string.Formatter):
+class Side(HTTPPasswordMgr):
     def __init__(self):
         if not done():
             Both().run()
@@ -513,4 +560,709 @@ class Low(Top):
     def __init__(self):
         if done():
             return
+'''
+
+[[program]]
+name = "kept_visitor"
+steps = ["Kind.visit"]
+circle = true
+counted = true
+text = '''
+import ast
+
+from limit import done
+
+
+class Kind(ast.NodeVisitor):
+    def visit(self, node):
+        if done():
+            return 0
+        return super().visit(node)
+
+
+def begin():
+    Kind().visit(ast.parse('one + 1'))
+'''
+
+[[program]]
+name = "kept_class"
+steps = ["Kind.walk"]
+circle = true
+text = '''
+from limit import done
+
+
+class Kind:
+    def walk(self):
+        if done():
+            return 0
+        return self.__class__.walk(self)
+
+
+def begin():
+    Kind().walk()
+'''
+
+[[program]]
+name = "kept_usual"
+steps = ["walk", "told"]
+circle = true
+text = '''
+from limit import done
+
+
+def walk():
+    if done():
+        return 0
+    return told()
+
+
+def told(step=walk, *, other=walk):
+    return step() or other()
+
+
+def begin():
+    walk()
+'''
+
+[[program]]
+name = "kept_keys"
+steps = ["first", "later"]
+text = '''
+ROWS = {}
+
+
+def first():
+    return [*ROWS, *sorted(ROWS), *ROWS.keys(), len(ROWS), 'first' in ROWS]
+
+
+def later():
+    for name in ROWS:
+        first()
+    return [name for name in ROWS.keys()]
+
+
+ROWS.update(first=first, later=later)
+
+
+def begin():
+    later()
+'''
+
+[[program]]
+name = "kept_lazy"
+steps = ["Kind.__getattr__"]
+counted = true
+text = '''
+class Kind:
+    def __init__(self, inner):
+        self.inner = inner
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+
+def begin():
+    Kind('a').upper()
+'''
+
+[[program]]
+name = "kept_text"
+steps = ["walk"]
+circle = true
+hidden = true
+text = '''
+from limit import done
+
+
+def walk():
+    if done():
+        return 0
+    return eval('walk()')
+
+
+def begin():
+    walk()
+'''
+
+[[program]]
+name = "kept_names"
+steps = ["walk"]
+circle = true
+hidden = true
+text = '''
+from limit import done
+
+
+def walk():
+    if done():
+        return 0
+    return globals()['walk']()
+
+
+def begin():
+    walk()
+'''
+
+[[program]]
+name = "kept_dunder"
+steps = ["walk"]
+circle = true
+hidden = true
+text = '''
+from limit import done
+
+
+def walk():
+    if done():
+        return 0
+    return walk.__call__()
+
+
+def begin():
+    walk()
+'''
+
+[[program]]
+name = "kept_caller"
+steps = ["Kind.walk"]
+circle = true
+hidden = true
+text = '''
+import operator
+
+from limit import done
+
+
+class Kind:
+    def walk(self):
+        if done():
+            return 0
+        return operator.methodcaller('walk')(self)
+
+
+def begin():
+    Kind().walk()
+'''
+
+[[program]]
+name = "kept_replace"
+steps = ["Kind.walk"]
+circle = true
+hidden = true
+text = '''
+import collections
+
+from limit import done
+
+
+class Kind(collections.namedtuple('Row', 'low')):
+    def walk(self):
+        if done():
+            return 0
+        return self._replace(low=1).walk()
+
+
+def begin():
+    Kind(1).walk()
+'''
+
+[[program]]
+name = "kept_type"
+steps = ["walk"]
+circle = true
+hidden = true
+text = '''
+from limit import done
+
+
+def walk(_):
+    if done():
+        return 0
+    return type('Row', (), {'walk': walk})().walk()
+
+
+def begin():
+    walk(1)
+'''
+
+[[program]]
+name = "kept_missing"
+steps = ["Kind.__missing__"]
+circle = true
+hidden = true
+text = '''
+from limit import done
+
+
+class Kind(dict):
+    def __missing__(self, key):
+        if done():
+            return 0
+        return self[key]
+
+
+def begin():
+    print(Kind()[1])
+'''
+
+[[program]]
+name = "kept_set"
+steps = ["Field.__set__"]
+circle = true
+hidden = true
+text = '''
+from limit import done
+
+
+class Field:
+    def __set__(self, one, value):
+        if not done():
+            one.low = value
+
+
+class Kind:
+    low = Field()
+
+
+def begin():
+    Kind().low = 1
+'''
+
+[[program]]
+name = "kept_meta"
+steps = ["Above.__call__"]
+circle = true
+hidden = true
+text = '''
+from limit import done
+
+
+class Above(type):
+    def __call__(cls):
+        return 0 if done() else Kind()
+
+
+class Kind(metaclass=Above):
+    pass
+
+
+def begin():
+    Kind()
+'''
+
+[[program]]
+name = "kept_enum"
+steps = ["Kind._missing_"]
+circle = true
+hidden = true
+text = '''
+import enum
+
+from limit import done
+
+
+class Kind(enum.Enum):
+    LOW = 1
+
+    @classmethod
+    def _missing_(cls, value):
+        return cls.LOW if done() else cls(value)
+
+
+def begin():
+    Kind(3)
+'''
+
+[[program]]
+name = "kept_gone"
+steps = ["Kind.__del__"]
+circle = true
+hidden = true
+text = '''
+from limit import done
+
+
+class Kind:
+    def __del__(self):
+        if not done():
+            Kind()
+
+
+def begin():
+    Kind()
+'''
+
+[[program]]
+name = "kept_error"
+steps = ["Kind.walk"]
+circle = true
+hidden = true
+text = '''
+from limit import done
+
+
+class Kind:
+    def walk(self):
+        if done():
+            return 0
+        try:
+            raise ValueError(self)
+        except ValueError as one:
+            return one.args[0].walk()
+
+
+def begin():
+    Kind().walk()
+'''
+
+[[program]]
+name = "kept_weak"
+steps = ["Kind.walk"]
+circle = true
+hidden = true
+text = '''
+import weakref
+
+from limit import done
+
+
+class Kind:
+    def walk(self):
+        if done():
+            return 0
+        rows = weakref.WeakSet()
+        rows.add(self)
+        return [one.walk() for one in rows]
+
+
+def begin():
+    Kind().walk()
+'''
+
+[[program]]
+name = "kept_given"
+steps = ["walk"]
+circle = true
+hidden = true
+text = '''
+import json
+
+from limit import done
+
+
+class Kind(json.JSONDecoder):
+    def turn(self):
+        return self.parse_float('1')
+
+
+def walk(_):
+    if done():
+        return 0
+    return Kind(parse_float=walk).turn()
+
+
+def begin():
+    walk('1')
+'''
+
+[[program]]
+name = "kept_begun"
+steps = ["Kind.server_bind"]
+circle = true
+text = '''
+import socketserver
+
+from limit import done
+
+
+class Kind(socketserver.TCPServer):
+    def server_bind(self):
+        if not done():
+            Kind(('127.0.0.1', 0), int).server_close()
+
+    def server_activate(self):
+        pass
+
+
+def begin():
+    Kind(('127.0.0.1', 0), int).server_close()
+'''
+
+[[program]]
+name = "kept_node"
+steps = ["Kind.visit_Tuple"]
+circle = true
+counted = true
+text = '''
+import ast
+
+from limit import done
+
+
+class Kind(ast.NodeVisitor):
+    def visit_Tuple(self, node):
+        if not done():
+            self.generic_visit(node)
+
+
+def begin():
+    Kind().visit(ast.parse('((((1,),),),)'))
+'''
+
+[[program]]
+name = "kept_mapping"
+steps = ["Rows.__getitem__"]
+circle = true
+hidden = true
+text = '''
+import collections.abc
+
+from limit import done
+
+
+class Rows(collections.abc.Mapping):
+    def __getitem__(self, key):
+        return 1 if done() else self.get(key)
+
+    def __iter__(self):
+        return iter(())
+
+    def __len__(self):
+        return 0
+
+
+def begin():
+    Rows().get(1)
+'''
+
+[[program]]
+name = "kept_other"
+steps = ["Both.format"]
+circle = true
+hidden = true
+text = '''
+import logging
+
+from limit import done
+
+
+class Both(logging.Handler):
+    def format(self, record):
+        self.formatter = self
+        return '' if done() else super().format(record)
+
+
+def begin():
+    Both().format(None)
+'''
+
+[[program]]
+name = "kept_counter"
+steps = ["Count.update"]
+circle = true
+counted = true
+text = '''
+import collections
+
+from limit import done
+
+
+class Count(collections.Counter):
+    def update(self, *rows, **more):
+        if not done():
+            super().update(*rows, a=1)
+
+
+def begin():
+    Count().update()
+'''
+
+[[program]]
+name = "kept_below"
+steps = ["Form.format", "Hand.format", "Hand.emit", "Work.join", "Page.reset"]
+counted = true
+text = '''
+import logging
+import threading
+from html.parser import HTMLParser
+
+
+class Form(logging.Formatter):
+    def format(self, record):
+        return super().format(record).upper()
+
+
+class Hand(logging.Handler):
+    def emit(self, record):
+        self.format(record)
+
+    def format(self, record):
+        return super().format(record)
+
+
+class Work(threading.Thread):
+    def join(self, timeout=None):
+        super().join(timeout)
+
+
+class Page(HTMLParser):
+    def reset(self):
+        super().reset()
+
+
+def begin():
+    hand, work = Hand(), Work()
+    hand.setFormatter(Form())
+    hand.handle(logging.makeLogRecord({'msg': 'a'}))
+    work.start()
+    work.join()
+    Page().feed('<p>')
+'''
+
+[[program]]
+name = "kept_handed"
+steps = ["walk", "turn", "first"]
+circle = true
+text = '''
+from limit import done
+
+
+def call(step):
+    step()
+
+
+def through(step):
+    call(step)
+
+
+def walk():
+    if not done():
+        through(walk)
+
+
+def turn():
+    for step in [first]:
+        step()
+
+
+def first():
+    if not done():
+        call(turn)
+
+
+def begin():
+    walk()
+    turn()
+'''
+
+[[program]]
+name = "kept_states"
+steps = ["word", "space", "timed", "begin"]
+text = '''
+import functools
+
+ROWS = []
+
+
+def word(text):
+    return space if text else None
+
+
+def space(text):
+    return word if text else None
+
+
+def timed(call=None, *, name=''):
+    if call is None:
+        return functools.partial(timed, name=name)
+    return call
+
+
+@timed
+def below():
+    print('a')
+
+
+@timed
+def above():
+    below()
+
+
+def gone():
+    ROWS.remove(gone)
+
+
+def begin():
+    step = word
+    for text in 'abc':
+        step = step(text)
+    timed(name='a')(print)
+    above()
+    ROWS.append(gone)
+    gone()
+'''
+
+[[program]]
+name = "kept_start"
+steps = ["Plant.__getattr__", "Plant.walk"]
+text = '''
+class Plant:
+    def __init__(self, low):
+        self.low = low
+
+    def __getattr__(self, name):
+        return self.low
+
+    def walk(self):
+        return self.low
+
+
+def begin():
+    return Plant(1).walk()
+'''
+
+[[program]]
+name = "kept_many"
+steps = ["Top.turn", "First.turn", "Second.turn", "Third.turn"]
+kinds = ["Top", "First", "Second", "Third", "Low"]
+unsure = true
+text = '''
+from limit import done
+
+
+class Top:
+    def turn(self):
+        if done():
+            return
+
+
+class First(Top):
+    def turn(self):
+        if done():
+            return
+        super().turn()
+
+
+class Second(Top):
+    def turn(self):
+        if done():
+            return
+        super().turn()
+
+
+class Third(Top):
+    def turn(self):
+        if done():
+            return
+        super().turn()
+
+
+LEFT = First if done else Third if done() else Top
+MIDDLE = Second if done else First if done() else Top
+RIGHT = Third if done else Second if done() else Top
+
+
+class Low(LEFT, MIDDLE, RIGHT):
+    pass
 '''

@@ -7,9 +7,28 @@ words = true
 names = ["plant"]
 
 plants = [
+    ["P8 'plant_f' can reach itself: use a loop", "end", "def plant_apply(act):\n    act()\n\n\n@def plant_f():\n    plant_apply(plant_f)\n"],
+    ["P8 'plant_f' can reach itself: use a loop", "end", "def plant_first(act):\n    plant_second(act)\n\n\ndef plant_second(act):\n    plant_apply(act)\n\n\ndef plant_apply(act):\n    act()\n\n\n@def plant_f():\n    plant_first(plant_f)\n"],
+    ["P8 'plant_f' can reach itself: use a loop", "end", "def plant_apply(act):\n    done = [act]\n    done[0]()\n\n\n@def plant_f():\n    plant_apply(act=plant_f)\n"],
+    ["P8 'plant_f' can reach itself: use a loop", "end", "import re\n\n\n@def plant_f(found):\n    return re.sub('a', plant_f, found.group())\n"],
+    ["P8 'plant_f' can reach itself: use a loop", "end", "@def plant_f(rows):\n    return sorted(rows, key=plant_f)\n"],
+    ["P8 'plant_f' can reach itself: use a loop", "end", "import shutil\n\n\n@def plant_f(call, path, error):\n    shutil.rmtree(path, onexc=plant_f)\n"],
+    ["P8 'plant_f' can reach itself: use a loop", "end", "@def plant_f(one):\n    return functools.partial(plant_f, one)()\n"],
+    ["P8 'plant_f' can reach itself: use a loop", "end", "import collections\n\n\n@def plant_f():\n    return collections.defaultdict(plant_f)[1]\n"],
+    ["P8 'plant_f' can reach itself: use a loop", "end", "import collections\n\n\n@def plant_f():\n    rows = collections.defaultdict(plant_f)\n    rows[1] += 1\n    return rows\n"],
+    ["P8 'PlantTree.plant_f' can reach itself: use a loop, through plant_e", "end", "class PlantTree:\n    def plant_put(self, call):\n        self.call = call\n\n@    def plant_f(self):\n        return self.call()\n\n\ndef plant_e():\n    one = PlantTree()\n    one.plant_put(plant_e)\n    return one.plant_f()\n"],
+    ["P8 'PlantTree.plant_g' can reach itself: use a loop, through plant_e", "end", "class PlantTree:\n    def __init__(self, call):\n        self.calls = [call]\n\n@    def plant_g(self):\n        return [one() for one in self.calls]\n\n\ndef plant_e():\n    return PlantTree(plant_e).plant_g()\n"],
+    ["P8 'plant_f' can reach itself: use a loop", "end", "from collections.abc import Callable\n\n\ndef plant_e(call: Callable[[], int] | int):\n    return call() if call else 0\n\n\n@def plant_f():\n    return plant_e(plant_f)\n"],
+    ["P8 'PlantTree.__getitem__' can reach itself: use a loop", "end", "class PlantTree:\n@    def __getitem__(self, at):\n        self[at] += 1\n        return at\n\n    def __setitem__(self, at, value):\n        print(at, value)\n"],
+    ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n    @property\n@    def plant_f(self):\n        self.plant_f += 1\n        return 1\n"],
+    ["P8 'plant_f' can reach itself: use a loop", "end", "class PlantTimed:\n    def __init__(self, call):\n        self.call = call\n\n    def __call__(self, *args):\n        return self.call(*args)\n\n\n@PlantTimed\ndef plant_e(path):\n    return path\n\n\n@PlantTimed\n@def plant_f(path):\n    return plant_f(path)\n"],
+    ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantLazy:\n    def __init__(self, call):\n        self.call = call\n\n    def __get__(self, one, kind):\n        return self.call(one)\n\n\nclass PlantTree:\n    @PlantLazy\n    def plant_e(self):\n        return [1]\n\n    @PlantLazy\n@    def plant_f(self):\n        return self.plant_f\n"],
+    ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n@    def plant_f(self):\n        return self.plant_x\n\n    plant_x = property(plant_f)\n"],
+    ["P8 'plant_run' can reach itself: use a loop, through plant_f", "end", "PLANT_DONE = []\n\n\ndef plant_put(act):\n    PLANT_DONE.append(act)\n\n\n@def plant_run():\n    for one in PLANT_DONE:\n        one()\n\n\ndef plant_f():\n    plant_run()\n\n\nplant_put(plant_f)\n"],
+    ["P8 'plant_f' can reach itself: use a loop", "end", "@def plant_f(name):\n    return PLANT_ALL[name](name)\n\n\nPLANT_ALL = {one.__name__: one for one in (plant_f,)}\n"],
     ["P8 'plant_f' can reach itself: use a loop, through plant_f.a lambda", "end", "@def plant_f(count):\n    return (lambda left: plant_f(left - 1))(count) if count else 0\n"],
     ["P8 'plant_outer.plant_f' can reach itself: use a loop", "end", "PLANT_ALL = {}\n\n\ndef plant_put(step):\n    PLANT_ALL[step.__name__] = step\n    return step\n\n\ndef plant_outer():\n    @plant_put\n@    def plant_f(count):\n        return PLANT_ALL['f'](count - 1) if count else 0\n    return plant_f\n"],
-    ["P8 'plant_f' can reach itself: use a loop, through plant_f.step", "end", "@def plant_f(count):\n    def step(left):\n        return plant_f(left - 1)\n    return step if count else None\n"],
+    ["P8 'plant_f' can reach itself: use a loop, through plant_f.step", "end", "@def plant_f(count):\n    def step(left):\n        return plant_f(left - 1)\n    return step(count) if count else None\n"],
     ["P8 'plant_f' can reach itself: use a loop", "end", "if sys.platform == 'win32':\n@    def plant_f(count):\n        return plant_f(count - 1) if count else 0\nelse:\n    def plant_f(count):\n        return count\n"],
     ["P8 'plant_f' can reach itself: use a loop", "end", "if sys.platform == 'win32':\n    def plant_f(count):\n        return count\nelse:\n@    def plant_f(count):\n        return plant_f(count - 1) if count else 0\n"],
     ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n@    def plant_f(self, count):\n        return self.plant_next(count - 1) if count else 0\n\n    plant_next = plant_f\n"],
@@ -17,20 +36,21 @@ plants = [
     ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n@    def plant_f(self, count):\n        return type(self).plant_f(self, count - 1) if count else 0\n"],
     ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n@    def plant_f(self, other: 'PlantTree'):\n        return other.plant_f(self) if other else 0\n"],
     ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n@    def plant_f(self, others: 'list[PlantTree]'):\n        return [other.plant_f([]) for other in others]\n"],
-    ["P8 'PlantTree.plant_f' may reach itself: no line shows the class of the object in others[0].plant_f. Use a method name that no other class has, or a loop", "end", "class PlantTree:\n@    def plant_f(self, others):\n        return others[0].plant_f(self) if others else 0\n"],
-    ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n@    def plant_f(self):\n        return {self.plant_f: 1}\n"],
+    ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n@    def plant_f(self):\n        return {1: self.plant_f}[1]()\n"],
     ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n    def __init__(self):\n        self.next = self.plant_f\n\n@    def plant_f(self, count):\n        return self.next(count - 1) if count else 0\n"],
     ["P8 'PlantTree.__init__' can reach itself: use a loop", "end", "class PlantTree:\n@    def __init__(self, count):\n        self.next = type(self)(count - 1) if count else None\n"],
     ["P8 'plant_rows.PlantRow.a lambda' can reach itself: use a loop", "end", "def plant_rows():\n    @dataclasses.dataclass\n    class PlantRow:\n@        lower: object = dataclasses.field(default_factory=lambda: PlantRow())\n    return PlantRow\n"],
     ["P8 'plant_f' can reach itself: use a loop, through plant_g", "end", "@def plant_f(count):\n    return plant_g(count)\n\n\ndef plant_g(count):\n    return plant_f(count)\n"],
     ["P8 'PlantTree.plant_f' can reach itself: use a loop, through PlantLeaf.plant_g", "end", "class PlantTree:\n@    def plant_f(self, count):\n        return self.plant_g(count)\n\n    def plant_g(self, count):\n        return count\n\n\nclass PlantLeaf(PlantTree):\n    def plant_g(self, count):\n        return super().plant_f(count)\n"],
-    ["P8 'PlantTree.plant_run' may reach itself: no line shows the class of the object in other.plant_run. Use a method name that no other class has, or a loop", "end", "class PlantTree:\n@    def plant_run(self, others):\n        return [other.plant_run() for other in others]\n"],
-    ["P8 'PlantTree.plant_h' may reach itself, through PlantTree.plant_k: no line shows the class of the object in other.plant_h. Use a method name that no other class has, or a loop", "end", "class PlantTree:\n@    def plant_h(self):\n        return self.plant_k(1)\n\n    def plant_k(self, other):\n        return other.plant_h()\n"],
     ["P8 'plant_f' can reach itself: use a loop", "end", "@def plant_f(count):\n    return PLANT_NEXT(count - 1) if count and PLANT_NEXT else 0\n\n\ndef plant_outer(count):\n    PLANT_NEXT = len\n\n    def plant_set():\n        global PLANT_NEXT\n        PLANT_NEXT = plant_f\n    plant_set()\n    return PLANT_NEXT(count)\n\n\nPLANT_NEXT = None\n"],
+    ["P8 'PlantDeep.visit' can reach itself: use a loop", "end", "class PlantDeep(ast.NodeVisitor):\n@    def visit(self, node):\n        return super().visit(node)\n"],
+    ["P8 'PlantTree.plant_f' can reach itself: use a loop", "end", "class PlantTree:\n@    def plant_f(self, count):\n        return self.__class__.plant_f(self, count - 1) if count else 0\n"],
+    ["P8 'plant_f' can reach itself: use a loop, through plant_g", "end", "@def plant_f():\n    return plant_g()\n\n\ndef plant_g(step=plant_f):\n    return step()\n"],
+    ["P8 'plant_f' can reach itself: use a loop", "end", "@def plant_f(count):\n    return [step(count - 1) for step in PLANT_KEYS]\n\n\nPLANT_KEYS = {plant_f: 1}\n"],
 ]
 
 [places]
-end = ["\n\nprint(PlantHigh", "\n\n{}\n\nprint(PlantHigh"]
+end = ["\n\nPLANT_ACTS = ", "\n\n{}\n\nPLANT_ACTS = "]
 
 [files]
 "plant.py" = '''
@@ -115,8 +135,23 @@ class PlantShelf:
 
 
 class PlantVisitor(ast.NodeVisitor):
-    def visit(self, node):
-        return super().visit(node)
+    def __init__(self):
+        self.names = []
+
+    def generic_visit(self, node):
+        self.names.append(node)
+
+
+class PlantWrap:
+    def __init__(self, low):
+        self.low = low
+
+    def __getattr__(self, name):
+        return getattr(self.low, name)
+
+
+def plant_listed():
+    return [name for name in PLANT_ACTS] + sorted(PLANT_ACTS) + [len(PLANT_ACTS), 'run' in PLANT_ACTS]
 
 
 class PlantError(Exception):
@@ -149,6 +184,7 @@ def plant_sorted(rows):
     return sorted(rows, key=lambda row: plant_call(len, row))
 
 
-print(PlantHigh({}), PlantVisitor(), PlantRow(), PlantShelf(), functools, dataclasses)
+PLANT_ACTS = {'listed': plant_listed}
+print(PlantHigh({}), PlantVisitor(), PlantWrap('a').upper(), PlantRow(), PlantShelf(), functools, dataclasses)
 print(plant_sorted(('a',)), plant_waits(), sys.platform)
 '''

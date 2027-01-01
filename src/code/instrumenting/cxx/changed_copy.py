@@ -81,7 +81,7 @@ MAP = QUIET + r'''#include "%(runtime)s/probes.h"
 WRAPS = {'condition': ('%(p)s(static_cast<bool>(', '), %(n)d)'), 'items': ('%(p)sitems_(', ', %(n)d)'),
          'selected': ('(void)(', '); %(t)s'), 'runtime': ('constexpr /*', '*/')}
 CONDITION = re.compile(rb'\b(?:if(?:\s+constexpr)?|while|for|switch)\s*\(|&&|\|\||\?')
-FORMS = Forms('cxx', ('.h', '.hpp'), 'mtc_x%d_', calls_in_cxx.OWN, calls_in_cxx.ASKED, branch_probes.walked,
+FORMS = Forms('cxx', ('.h', '.hpp'), 'mtc_x%d_', calls_in_cxx.ASKED, branch_probes.walked,
               calls_in_cxx.calls_found, calls_in_cxx.worded, TOP, MAP, WRAPS, CONDITION)
 
 

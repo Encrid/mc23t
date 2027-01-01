@@ -25,7 +25,6 @@ branch_said   The words of a fault, or of a line for a person.
 import collections
 import concurrent.futures
 import dataclasses
-import hashlib
 import itertools
 import json
 import re
@@ -36,6 +35,7 @@ from building.c.given_commands import tracked_files
 from building.c.predefined_macros import predefined
 from core import locks
 from core.file_states import Held, Looks
+from core.own_code import code_mark
 from core.tool_commands import compiler_env
 from syntax.c import branches
 from syntax.c.front_commands import FRONT, launched, shape_of
@@ -44,7 +44,7 @@ from syntax.c.syntax_tree import TREE, UNSCANNED, read_tree
 ASKED = ['-E', '-fdirectives-only', '-dI']
 CHANGED = re.compile(r'^[ \t]*#[ \t]*(?:define|undef)[ \t]+(\w+)', re.M)
 FLAG = re.compile(r'-[DU](.*)')
-OWN = hashlib.sha256(Path(__file__).read_bytes() + branches.OWN).hexdigest()[:16]
+OWN = code_mark('building')[:16]
 
 
 @dataclasses.dataclass(eq=False)

@@ -7,6 +7,8 @@
 
 	ObjectRules checks where an object of D1 lives.
 
+	IsLocal  A declaration gives it to a local variable, also as 1 part of a tuple.
+
 ===============================================================================
 */
 
@@ -52,7 +54,8 @@ public static class ObjectRules
 
 	private static bool IsLocal( BaseObjectCreationExpressionSyntax node )
 	{
-		return node.Parent is EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax one }
-			&& one.Parent?.Parent is LocalDeclarationStatementSyntax or UsingStatementSyntax;
+		return (node.Parent is EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax one }
+			&& one.Parent?.Parent is LocalDeclarationStatementSyntax or UsingStatementSyntax)
+			|| (Sides.FindTarget( node ) is SingleVariableDesignationSyntax part && Sides.FindValue( part ) == node);
 	}
 }

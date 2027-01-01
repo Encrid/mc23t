@@ -18,7 +18,7 @@ from core.file_classes import CODE, taken
 from core.files import document
 from core.languages import HEADERS, LANGUAGES
 from core.report import report
-from syntax.c.c_source import Source
+from syntax.c.c_source import Source, without_inner
 
 WORDED = re.compile(r'\w')
 TYPE = re.compile(r'\b(?:struct|union|enum(?:\s+class)?\b)\s*(\w*)\s*(?::[^{;]*)?\{([^}]*)\}[ \t]*(\w*)')
@@ -40,12 +40,12 @@ def inside(body):
 
 
 def names(path, text):
-    text = re.sub(r'\[\[.*?\]\]\s*', '', Source(path, text).plain.replace('\\\n', ' '))
+    text = re.sub(r'\[\[.*?\]\]\s*', '', without_inner(Source(path, text).plain).replace('\\\n', ' '))
     found = re.findall(r'^\s*#\s*define\s+(\w+)\(', text, re.M)
     for name, body in re.findall(r'^\s*#\s*define\s+(\w+)\s+\{(.*)\}\s*$', text, re.M):
         found += [name] + inside(body)
     found += [name + ('' if macro == 'TYPE' else '_desc') for macro, name in PAIRED.findall(text)]
-    found += re.findall(r'^(?!typedef\b)[A-Za-z_][^;{}()#=\n]*?\b(\w+)\s*\(', text, re.M)
+    found += re.findall(r'^(?!typedef\b)[A-Za-z_][^;{}()\[#=\n]*?\b(\w+)\s*\(', text, re.M)
     found += re.findall(r'\bconstexpr\b[^;=]*?\b(\w+)\s*(?:\[[^\]]*\]\s*)*=', text)
     found += re.findall(r'\bconcept\s+(\w+)\s*=', text)
     for tag, body, name in TYPE.findall(text):

@@ -9,8 +9,6 @@ can reach from the file. So an answer goes with its files. included_files finds
 them. It also gives the names that lead to no file now, since a new file can
 have one of them later.
 
-OWN       The sha256 of the code that makes an answer. A change of it makes
-          each kept answer old.
 IMPORTS   A macro that writes an import hides its name from included_files.
 key       None if the text does not name all files. Then slangc runs again.
 text_of   The copy that slangc reads comes from the text that is in the key.
@@ -21,19 +19,16 @@ answers   ask gets the files that have no answer yet. A second check waits for
 import hashlib
 import json
 import re
-from pathlib import Path
 
 from core import locks
 from core.file_states import Looks
-from core.folders import SOURCE
+from core.own_code import code_mark
 from core.settings import tools_table
-from syntax.c import branches, included_files
+from syntax.c import included_files
 from syntax.c.syntax_tree import pruned, read_tree
 from syntax.slang import text_rules
 
-OWN = hashlib.sha256(b''.join(path.read_bytes() for path in sorted([
-    *Path(__file__).parent.glob('*.py'), *(SOURCE / 'syntax' / 'slang').glob('*.py')], key=Path.as_posix))
-    + branches.OWN + included_files.OWN).hexdigest()
+OWN = code_mark('building')
 IMPORTS = re.compile(rb'\b(?:import|__include)\b')
 
 

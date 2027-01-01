@@ -247,7 +247,7 @@ def close_group(group):
 
 def _wake(told, thread):
     while os.read(told, 1):
-        need_nothing(signal.pthread_kill(thread, signal.SIGURG), 'the call of the main thread')
+        signal.pthread_kill(thread, signal.SIGURG)
         time.sleep(LONG)
 
 
@@ -270,7 +270,7 @@ def hold_children(seconds, over, starts):
         if signal.signal(number, run) not in (signal.SIG_DFL, signal.SIG_IGN):
             die('the signal %d has a function already' % number)
     told, tells = os.pipe()
-    need_nothing(os.set_blocking(tells, False), 'the mode of the pipe')
+    os.set_blocking(tells, False)
     if signal.set_wakeup_fd(tells, warn_on_full_buffer=False) != -1:
         die('the signals have a pipe already')
     if not _thread.start_new_thread(_wake, (told, threading.get_ident())):

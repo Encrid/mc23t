@@ -22,6 +22,8 @@ crowded   A program with so many tables and functions at 1 place that the reader
 ROWS      A class whose rows come together in several ways, 1 after another. The
           answer then depends on the table that stays, so it shows a reader that
           takes any one. A crowd has COPIES of it, each with its own order.
+SHARED    The same for a table that each call makes anew, and 1 that a line makes.
+          Only the first kind has another function for each call.
 """
 import ast
 
@@ -66,6 +68,17 @@ ROWS = '''class Rows{k}:
 
 
 Rows{k}()
+'''
+SHARED = '''def made{k}(call):
+    return [call] or (call,) or [call, 1] or (call, 1) or [call, 2]
+
+
+def shared{k}():
+    rows = made{k}(crowd0) or made{k}(crowd1) or [crowd0] or (crowd0,) or [crowd0, 1] or (crowd0, 1) or [crowd0, 2]
+    return rows[0]()
+
+
+shared{k}()
 '''
 
 
@@ -220,6 +233,7 @@ class Program:
                             'MANY = [%s]' % ', '.join(names), 'MANY[0]()']
         for k in range(COPIES):
             given = self.draw.order([*GIVEN, *GIVEN[2:], GIVEN[-1]])
+            self.late[home].append(SHARED.format(k=k))
             self.late[home].append(ROWS.format(k=k, rows='\n'.join(
                 '        if at == %d:\n            return %s' % one for one in enumerate(given))))
 

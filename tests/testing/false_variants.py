@@ -13,6 +13,7 @@ absent   The true variant shows a file that is not there, so it is red. Its fals
          variant then fails for the same reason, and proves nothing.
 placed   The case places a file that is in no folder of the tests. A new text
          of it makes the true variant red.
+         The same files with other tools are judged again too.
 CASES    So many cases for each way, so each seed has each of them.
 """
 from projects.claims import claim, need_refusal
@@ -21,6 +22,7 @@ from projects.languages import LANGUAGES
 from projects.small_projects import HERE, draw_project
 from projects.toml_text import toml_text
 
+JUDGED = 'other tools make the true variant run again'
 FAULTS = {
     'a false variant that breaks another claim counts': (
         'testing/claims.py', 'if named and named[0] in false or not named and', 'if named or', 'another claim counts'),
@@ -36,7 +38,9 @@ FAULTS = {
     'only the tests and the tools count as files of a case': (
         'testing/true_variants.py', 'for path in files_listed(root)]',
         "for path in files_listed(root) if path.startswith(('tests/', 'tools/'))]",
-        'a changed file that a case places makes its true variant run again')}
+        'a changed file that a case places makes its true variant run again'),
+    'a true variant passed with the tools of before': (
+        'testing/true_variants.py', "{TOOLS: code_mark('testing')}", '{}', JUDGED)}
 CASES = 2
 
 
@@ -87,7 +91,7 @@ WAYS = {lines: 'the lines do not count', status: 'the status does not count', bo
 
 
 PLACED = 'a changed file that a case places makes its true variant run again'
-CLAIMS = *WAYS.values(), PLACED, 'the run of false variants ends with 1'
+CLAIMS = *WAYS.values(), PLACED, JUDGED, 'the run of false variants ends with 1'
 
 
 def drawn(draw, way):
@@ -100,12 +104,28 @@ def drawn(draw, way):
             'false': {'run': ['{python}', '{root}/' + script, *acts], 'breaks': breaks}}, counts
 
 
-def placed(draw, world, project, speaker):
-    name, word, path = draw.word(), draw.word(), 'data/%s.txt' % draw.word()
-    case = {'name': name, 'run': ['{python}', '{root}/' + SPEAKER, 'show={case}/held/%s' % path.rpartition('/')[2],
+def shown(name, word, path):
+    return {'name': name, 'run': ['{python}', '{root}/' + SPEAKER, 'show={case}/held/%s' % path.rpartition('/')[2],
         'end=0'],
             'folders': {'{case}/held': [path]}, 'process': 'status', 'claims': {'status': 0, 'line': ['shown ' + word]},
             'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'}}
+
+
+def judged(draw, world, project, speaker):
+    name, word, path = draw.word(), draw.word(), 'data/%s.txt' % draw.word()
+    root = world.folder('judged', project.changed(more=((SPEAKER, speaker), (path, word), (
+        'tests/cases/judged.toml', toml_text({'case': [shown(name, word, path)]})))))
+    tools = world.tools.copied(world.place / 'judges')
+    said = tools.run(root, 'test', '--group', 'judged', '--break')
+    claim(said.status == 0, '%s: with the same tools: %d: %s' % (JUDGED, said.status, said.text[-1500:]))
+    tools.put_change('testing/claims.py', "|runtime error:'", "|runtime error:|shown %s'" % word)
+    need_refusal(tools.run(root, 'test', '--group', 'judged', '--break'), JUDGED, name,
+                 'proves no claim, since the true variant fails too: ')
+
+
+def placed(draw, world, project, speaker):
+    name, word, path = draw.word(), draw.word(), 'data/%s.txt' % draw.word()
+    case = shown(name, word, path)
     for text in (word, draw.word() + ' of it'):
         root = world.folder('placed', project.changed(more=(
             (SPEAKER, speaker), (path, text), ('tests/cases/placed.toml', toml_text({'case': [case]})))))
@@ -119,6 +139,8 @@ def placed(draw, world, project, speaker):
 def holds(draw, world):
     project = draw_project(draw.inner('project'), languages=draw.some(LANGUAGES, 1)[:1])
     speaker = (HERE / 'tests' / 'projects' / 'speaker.py').read_text(encoding='utf-8')
+    if world.aimed in ('', JUDGED):
+        judged(draw.inner('judged'), world, project, speaker)
     if world.aimed in ('', PLACED):
         placed(draw.inner('placed'), world, project, speaker)
     cases = [(way, *drawn(draw, way)) for way in draw.order([*WAYS] * CASES)]

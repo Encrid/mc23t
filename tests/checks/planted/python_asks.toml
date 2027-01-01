@@ -1,0 +1,94 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# The rows of python_counts whose classes have a method that Python asks for by
+# itself, as `__getattr__`. All copies of a table are 1 project, and each object
+# with no class known can have such a method. So these rows would change the
+# counts of the other ones.
+checks = ["python_style"]
+names = ["plant"]
+counted = [
+    'calls that no line explains: (\d+)\.',
+    'places that could run a function of ours: (\d+)\.',
+    'no line shows what they give: (\d+)',
+]
+
+[files]
+"plant.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant has no call.
+"""
+PLANT_END = 1
+'''
+
+[[plants]]
+name = "an object can lack the field that its __getattr__ reads"
+faults = []
+counts = [0, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class PlantLazy:
+    def plant_open(self, low):
+        self.plant_low = low
+
+    def __getattr__(self, name):
+        return getattr(self.plant_low, name)
+''']]
+
+[[plants]]
+name = "an object gets a field through its own table"
+faults = []
+counts = [0, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class Plant:
+    def __init__(self, low):
+        self.__dict__['low'] = low
+
+    def __getattr__(self, name):
+        return getattr(self.low, name)
+''']]
+
+[[plants]]
+name = "each object has its class and its fields"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class Plant:
+    def __getattr__(self, name):
+        return [self.__class__.__name__, self.__module__, name]
+''']]
+
+[[plants]]
+name = "a text asks for a field of its object"
+faults = []
+counts = [0, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class Plant:
+    def __init__(self, count):
+        self.count = count
+
+    def __repr__(self):
+        return '{0.count!r} {1!r}'.format(self, 3)
+''']]
+
+[[plants]]
+name = "an object of ours, or of a class that no line shows, tells its length"
+faults = []
+counts = [1, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class Plant:
+    def __init__(self, other):
+        self.inner = other or PLANT_TOP
+
+    def __len__(self):
+        return len(self.inner)
+
+
+PLANT_TOP = Plant([])
+
+
+def plant_begin(other):
+    return Plant(other)
+''']]

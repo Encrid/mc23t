@@ -10,6 +10,11 @@ each kind of node, so new syntax is never a gap.
 
 can_ask    The objects of an argument come from its calls. So ANY stands in
            `wants`, and each call names them.
+counted    The line goes into `blind`.
+run_by     A function gets one of ours. RUN_IT says that it calls it, and
+           CAN_RUN that no line shows it. An inner function can run later. So
+           a call there proves nothing for the outer one.
+taken_by   The same for a function of Python. handed_functions reads it.
 TABLES     The tables of Python. Each other object of Python can work later, as
            `map` does. So a line that names it can call what it holds.
 with_names A `dict` only keeps what it gets with a name.
@@ -23,12 +28,14 @@ import ast
 from syntax.python.asked_methods import (
     ASKED, FREE, HASHED, KEYED, LOOPED, LOOPS, MAPS, ORDERED, OWN, PAIRED, QUIET, RUN, RUNS, STORED, TEXTED,
     WHOLE, Asked, runs_first)
+from syntax.python.handed_functions import python_runs
 from syntax.python.scopes import python_object
-from syntax.python.value_flow import GIVEN, LIBRARY, MADE, NOTHING, OBJECT, OURS, SELF, UNKNOWN
-from syntax.python.value_members import TEXTS
+from syntax.python.value_flow import (
+    ANY, CAN_RUN, FUNCTION, GIVEN, LIBRARY, MADE, NOTHING, OBJECT, OPEN, OURS, RUN_IT, SELF, UNKNOWN)
+from syntax.python.value_members import NUMBERS, TEXTS
 
-ANY, WITH_BYTES = ('any method',), ('__index__', '__buffer__')
-TABLES, NUMBERS = (*ORDERED, *HASHED, 'generator'), ('int', 'float', 'bool', 'complex', 'NoneType', 'ellipsis')
+WITH_BYTES = ('__index__', '__buffer__')
+TABLES = *ORDERED, *HASHED, 'generator'
 NEUTRAL = ast.Expr, ast.Raise, ast.Delete, ast.keyword, ast.arg, ast.arguments, ast.Slice, ast.JoinedStr, ast.Match
 
 
@@ -51,12 +58,35 @@ class Possible(Asked):
         for one in every:
             if one[0] == GIVEN:
                 self.note(self.wants, one[1:], {ANY})
-            elif one == UNKNOWN:
-                self.note(self.blind, self.at, {node})
-        self.note(self.guesses, node, self.magic_of(every))
+        self.counted(node, UNKNOWN in every or self.magic_of(every))
+
+    def counted(self, node, found):
+        if found:
+            self.note(self.blind, self.at, {node})
+
+    def run_by(self, node, values, runs):
+        every = self.deep(values) if runs is not False else NOTHING
+        keys = {one[1] for one in every if one[0] == FUNCTION}.union(*(
+            self.starts_of(one[1]) for one in every if one[0] == OURS))
+        for one in every:
+            if one[0] == GIVEN:
+                self.note(self.wants, one[1:], {RUN_IT if runs and one[1] == self.steps[self.at][0].key else CAN_RUN})
+        sure = runs and every.isdisjoint(OPEN)
+        self.note(self.runs if sure else self.can_run, node, keys)
+
+    def taken_by(self, node, name, is_bound):
+        places = [*enumerate(node.args), *((one.arg, one.value) for one in node.keywords)]
+        for at, one in places:
+            star = at is None or isinstance(one, ast.Starred)
+            values = self.read(one.value if isinstance(one, ast.Starred) else one)
+            if any(inner[0] in (FUNCTION, OURS, GIVEN) for inner in self.deep(values)):
+                asks = name == 'iter' and at == 0 and len(node.args) > 1
+                self.run_by(node, values, asks or (python_runs(name, at, is_bound) if name and not star else None))
 
     def put_in(self, node, whole, values):
-        self.can_ask(node, values if any(map(is_theirs, whole)) else NOTHING)
+        if any(map(is_theirs, whole)):
+            self.can_ask(node, values)
+            self.run_by(node, values, None)
 
     def working(self, node, values):
         self.can_ask(node, NOTHING.union(*(
@@ -84,7 +114,7 @@ class Possible(Asked):
     def can_take_in(self, kind, name, node, held):
         keys = kind in HASHED and name in (*KEYED, *LOOPED)
         if keys:
-            self.note(self.guesses, node, self.same_key(self.deep(held)))
+            self.counted(node, self.same_key(self.deep(held)))
         first = kind in TEXTS and name in ('format', 'join') or name in LOOPED and (
             kind in TABLES or kind.partition('.')[0] in ('io', 'open'))
         table = kind in TABLES and (name in (*QUIET, *STORED, *LOOPED, 'sort') or name in KEYED)
@@ -109,8 +139,9 @@ class Possible(Asked):
 
     def can_lack(self, node, values, name):
         bare = {one for one in values if one[0] in (OBJECT, SELF) and not any(
-            name in self.scopes[key].names for order in self.orders_of(one) for key in order if key in self.scopes)}
-        self.note(self.guesses, node, self.methods(bare, '__getattr__'))
+            name in self.scopes[key].names or name in self.begun.get(key, ()) for order in self.orders_of(one)
+            for key in order if key in self.scopes)}
+        self.counted(node, self.methods(bare, '__getattr__') if not hasattr(object, name) else NOTHING)
 
     def described(self, values, *names):
         return NOTHING.union(*(self.functions_of(one, name) for one in values if one[0] in (OBJECT, SELF)
@@ -121,6 +152,8 @@ class Possible(Asked):
         self.note(self.hidden, node, self.described(fields, '__set_name__'))
         makers = {(OBJECT, one[1]) if one[0] == OURS else one for one in self.read(*(
             one.value for one in node.keywords))}
+        self.note(self.kinds, None, {(key, one[1]) for one in self.read(*(
+            one.value for one in node.keywords if one.arg == 'metaclass')) if one[0] == OURS})
         above = {one for one in self.read(*node.bases) if one[0] not in (LIBRARY, OURS, UNKNOWN[0])}
         self.can_ask(node, makers | above)
 

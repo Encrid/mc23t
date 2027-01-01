@@ -36,6 +36,7 @@ import subprocess
 from pathlib import Path
 
 from building.c.predefined_macros import features_of
+from core.own_code import code_mark
 from core.own_writes import text_written
 from core.report import die
 from core.tool_commands import compiler_env
@@ -52,7 +53,7 @@ FLAGS = ('-c', '-std=c23', '-fsyntax-only', '-ferror-limit=0', '-w')
 STOPPED = re.compile(r'(?m)^(?:.*[/\\])?intrinsics_\d+\.c:(\d+):\d+: error: (.*)')
 BUILT_IN, OF_COMPILER = 'builtin functions must be directly called', '__builtin_'
 WASM = 'wasm32-freestanding'
-OWN = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+OWN = code_mark('building')
 
 
 def lines_for(names, headers):
