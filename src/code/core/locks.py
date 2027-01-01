@@ -18,10 +18,11 @@ lone_use    A lock for a whole step of a check. A run that asks for a second
 one_of      Takes 1 of count slots, for example of the compilers that make a
             syntax tree.
 some_of     Takes most of the count slots. The gate stops the later runs, so a
-            run that needs all of them gets them. It says 1 time why it waits.
+            run that needs all of them gets them.
 at_gate     Only 1 run at a time waits for a thing, and the others wait at its
             gate. The first of them holds the turn. So no thread of a run that
             gives a thing back can pass the one that waits.
+said_once   A run says 1 time why it waits, at the gate or behind it.
 paused      The wait of a run that a case started does not count for the time
             limit of the case. The file MTC_WAITS shows that it waits.
 holds_name  distclean removes the file of a lock. A run that waited for it then
@@ -40,6 +41,7 @@ folders_left
 WAITED      The seconds that this run waited for other runs.
 """
 import contextlib
+import functools
 import os
 import threading
 import time
@@ -89,6 +91,10 @@ def paused():
     time.sleep(WAIT)
 
 
+def said_once(group, what):
+    return functools.cache(functools.partial(print, '%s: waits for %s' % (group, what), flush=True))
+
+
 def waited_for(handle):
     start = time.monotonic()
     while not SYSTEM.take_lock(handle):
@@ -97,10 +103,12 @@ def waited_for(handle):
 
 
 @contextlib.contextmanager
-def file_locked(name, place):
+def file_locked(name, place, say=None):
     handle = opened(name, place)
     try:
         if not SYSTEM.take_lock(handle):
+            if say:
+                say()
             waited_for(handle)
     except BaseException:
         os.close(handle)
@@ -112,10 +120,10 @@ def file_locked(name, place):
 
 
 @contextlib.contextmanager
-def at_gate(name, place=None):
+def at_gate(name, place, say):
     with run_lock('gate %s %s' % (name, place)), contextlib.ExitStack() as held:
-        with file_locked(name + '.turn', place):
-            held.enter_context(file_locked(name + '.gate', place))
+        with file_locked(name + '.turn', place, say):
+            held.enter_context(file_locked(name + '.gate', place, say))
         yield
 
 
@@ -185,11 +193,11 @@ def uses_locked(names, group, place=None):
             if not inner.acquire():
                 die('the lock of this run for %s was not free' % name)
             taken.append((inner, None))
-            handle = opened(name, place)
+            handle, say = opened(name, place), said_once(group, 'the use %s, which another run holds' % name)
             try:
-                with at_gate(name, place):
+                with at_gate(name, place, say):
                     if not SYSTEM.take_lock(handle):
-                        print('%s: waits for the use %s, which another run holds' % (group, name), flush=True)
+                        say()
                         waited_for(handle)
             except BaseException:
                 os.close(handle)
@@ -243,17 +251,15 @@ def free_one(name, count):
 
 @contextlib.contextmanager
 def some_of(name, count, group, most):
-    start, taken, told = time.monotonic(), [], False
+    start, taken, say = time.monotonic(), [], said_once(group, 'a use %s, which other runs hold' % name)
     try:
-        with at_gate(name, machine_folder()):
+        with at_gate(name, machine_folder(), say):
             while len(taken) < most:
                 found = free_one(name, count)
                 if found:
                     taken.append(found)
                     continue
-                if not told:
-                    print('%s: waits for a use %s, which other runs hold' % (group, name), flush=True)
-                    told = True
+                say()
                 paused()
         if time.monotonic() - start > WAIT:
             add_wait(time.monotonic() - start)
