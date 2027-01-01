@@ -13,9 +13,10 @@ Pack        An archive, and which of its files the folder gets.
 fetched     A source gets its patches and its stamp before its name. So a
             stopped run leaves the old folder whole, or no folder.
 RENAMING    The seconds to wait for a program that uses a file of the folder.
-is_whole    Reads names and sizes only. A file of the right size with other
-            bytes stays if the program still answers. A file that `keep` does
-            not name must not be there.
+is_whole    To read the names of a large archive takes a minute. So nobody
+            reads them if there is no folder. It reads names and sizes only. A
+            file of the right size with other bytes stays if the program still
+            answers. A file that `keep` does not name must not be there.
 readable    Python reads zstd only from 3.14 on, and the tools also run with an
             older one. So the system changes such an archive into a plain one
             first. 2 tools can share the archive, so its lock holds their runs
@@ -119,9 +120,11 @@ def readable(archive):
 
 
 def is_whole(archives, folder):
+    if not folder.is_dir():
+        return False
     rows = [(name, size, wanted(name, keep)) for archive, keep in archives for name, size in packed_files(archive)]
     kept = {name for name, _, mine in rows if mine}
-    return folder.is_dir() and all(has_size(folder / name, size) if mine else name in kept or not os.path.lexists(
+    return all(has_size(folder / name, size) if mine else name in kept or not os.path.lexists(
         folder / name) for name, size, mine in rows)
 
 

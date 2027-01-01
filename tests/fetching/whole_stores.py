@@ -26,6 +26,8 @@ machines  The tool has an archive for each target. The folder gets the tool and
           Then the folder is away, with its lock held, until a build asks for
           the lock (ASKS). A build that does not ask ends at once, and says that
           the tool is not fetched.
+TELLS     Says each time that fetch reads the names in an archive. To read those
+          of a large one takes a minute.
 stopped   fetch starts in empty folders and stops in the middle of a write, for
           each kind of file that it writes. The next fetch must give all files.
 """
@@ -52,7 +54,8 @@ STOPPED = 'a fetch after a stopped one gives all files'
 BACK = 'a stopped change of a source leaves the old one or the new one whole'
 MACHINE = 'a tool of another machine is no tool of this one'
 MOMENT = 'a command waits for a tool that gets a new folder'
-CLAIMS = LACKS, SURPLUS, PATCHED, AGAIN, STOPPED, BACK, MACHINE, MOMENT
+NAMES = 'fetch reads the names in an archive only for a folder that is there'
+CLAIMS = LACKS, SURPLUS, PATCHED, AGAIN, STOPPED, BACK, MACHINE, MOMENT, NAMES
 STOP, WHOLE = 86, ('none', 'removes')
 STOPPER = (HERE / 'tests' / 'projects' / 'stopper.py').as_posix()
 FAULTS = {
@@ -88,6 +91,8 @@ FAULTS = {
     'all machines of a store have 1 folder': (
         'core/settings.py', "target=this_target(",
         "target='any' if pin['title'] == 'a drawn archive' else this_target(", MACHINE),
+    'the names are read for a folder that is not there': (
+        'fetching/unpack.py', 'if not folder.is_dir():', 'if False:', NAMES),
     'nobody waits for the new folder': ('fetching/pins.py', ' or found_later(config, name)', '', MOMENT),
     'a tool is unpacked in its place': (
         'fetching/unpack.py', '''\
@@ -149,6 +154,17 @@ def lock_file(lock):
 
 unpack.lock_file = lock_file
 '''
+TELLS = '''from fetching import unpack
+names = unpack.packed_files
+
+
+def packed_files(archive):
+    print('the names are read')
+    return names(archive)
+
+
+unpack.packed_files = packed_files
+'''
 
 
 def packed(files, form='zip'):
@@ -184,6 +200,17 @@ def fetched(tools, root, *folders):
     need_fetched(tools, root, AGAIN)
     after = stamped(*folders)
     claim(before == after, '%s: %s' % (AGAIN, sorted(str(path) for path in after if after[path] != before.get(path))))
+
+
+def names_read(tools, root, folder):
+    for path in (folder / 'fetched.txt', folder):
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
+        said = tools.run(root, 'fetch', hook=with_stand_ins(TELLS))
+        claim(said.status == 0 and ('the names are read' in said.text) == (path != folder), '%s: with no %s: %d: %s' % (
+            NAMES, path.name, said.status, said.text[-900:]))
 
 
 def files_in(folder):
@@ -296,6 +323,8 @@ def holds(draw, world):
         claim(there <= kept, '%s: with keep %s, there: %s' % (SURPLUS, keep, sorted(there - kept)))
         changed = [one for one in tops if b'changed' in (into / one / 'text.txt').read_bytes()]
         claim(changed == [top], '%s: top is %s, and these have the patch: %s' % (PATCHED, top, changed))
+    if world.aimed in ('', NAMES):
+        names_read(tools, root, folder)
     if world.aimed in ('', STOPPED):
         stopped(draw, tools, root, folder, into)
     if world.aimed in ('', BACK):
