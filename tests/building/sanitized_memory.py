@@ -7,10 +7,11 @@ code.
 1 program in C and 1 in C++ do the act that their argument names. An act writes
 past the end of a block, an array or a global, reads a block that is free,
 makes a shift that C does not define, or loses its blocks. 1 act calls a shared
-library in C that writes past a block. The numbers are drawn, so the compiler
-cannot know them. The run must tell of each wrong act in its own words, and name
-the file and the line. The good acts also use threads, and C++ catches what a
-library of others throws.
+library in C that writes past a block. That library takes an archive of the
+project, and the archive has a count for each thread. The numbers are drawn, so
+the compiler cannot know them. The run must tell of each wrong act in its own
+words, and name the file and the line. The good acts also use threads, and C++
+catches what a library of others throws.
 
 SANITIZED  For each wrong act, the words of the sanitizer.
 LINES      For each wrong act, the function that does it, and its line there.
@@ -29,6 +30,7 @@ CLAIMS = UNFOUND, UNTRIED, UNLINED, SILENT, WRONG
 FAULTS = {
     'the flags of the sanitizers are lost': (
         'building/sanitizers.py', " + values['sanitize']", '', UNFOUND),
+    'an object of clang is for a program only': ('building/sanitizers.py', "[*kept, '-fPIC']", 'kept', UNTRIED),
     'nobody tells the runtime where the symbolizer is': (
         'building/sanitizers.py', "SYMBOLIZER = 'ASAN_SYMBOLIZER_PATH'", "SYMBOLIZER = 'NO_SYMBOLIZER_PATH'", UNLINED),
     'old memory comes back as it was': (
@@ -200,13 +202,31 @@ static int caught(int number)
     return (0);
 }
 '''}
-SHARED = '''#include "wrong.h"
+SHARED = '''#include "counted.h"
+#include "wrong.h"
 
 void wrong_write(char *block, int at)
 {
-    block[at] = 'x';
+    if (counted_call() > 0)
+        block[at] = 'x';
 }
 '''
+COUNTED = {'src/counted/counted.c': '''#include "counted.h"
+
+int counted_call(void)
+{
+    static thread_local int calls;
+
+    calls++;
+    return (calls);
+}
+''', 'src/counted/counted.h': '''#ifndef COUNTED_H
+    #define COUNTED_H
+
+int counted_call(void);
+
+#endif
+'''}
 HEADER = '''#ifndef WRONG_H
     #define WRONG_H
 
@@ -244,8 +264,11 @@ def case_of(name, act, at):
 
 
 def project_of(draw, names, at):
-    files, cases = {**LIBRARY, 'src/wrong/wrong.c': SHARED, 'src/wrong/wrong.h': HEADER}, []
-    artifacts = [{'name': 'wrong', 'kind': 'library', 'sources': ['src/wrong/wrong.c'], 'include': ['src/wrong']}]
+    files, cases = {**LIBRARY, **COUNTED, 'src/wrong/wrong.c': SHARED, 'src/wrong/wrong.h': HEADER}, []
+    artifacts = [{'name': 'counted', 'kind': 'archive', 'sources': ['src/counted/counted.c'],
+                  'include': ['src/counted']},
+                 {'name': 'wrong', 'kind': 'library', 'sources': ['src/wrong/wrong.c'],
+                  'include': ['src/wrong', 'src/counted'], 'link': ['{out}/counted.a']}]
     for language, name in names.items():
         path = 'src/%s/%s.%s' % (name, name, ENDINGS[language])
         files[path] = FOUND % (at, CASTS[language], at, CAUGHT[language])

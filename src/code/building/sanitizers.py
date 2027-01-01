@@ -8,6 +8,9 @@ clang compiles with the headers of zig, and zig links with the runtime of the
 pinned LLVM. So the program has the C library and the C++ library of a build
 without --sanitize, and the machine needs no package.
 
+zig makes each object for any address, and clang does so only with -fPIC.
+Without it, a shared library cannot take an archive of the project.
+
 The target is that of the machine. `sanitize` of a target holds the flags. It
 is empty if the tools have no sanitizer for the target.
 
@@ -52,7 +55,7 @@ def by_clang(argv, values):
             skip = True
         elif not word.startswith('-mcpu=') and word not in UNSANITIZED:
             kept.append(word)
-    return kept + values.get('clang_headers', {}).get(argv[1], []) + values['sanitize']
+    return [*kept, '-fPIC'] + values.get('clang_headers', {}).get(argv[1], []) + values['sanitize']
 
 
 def by_zig(argv, values):
