@@ -132,8 +132,9 @@ def main():
     print('\n'.join(found.values()))
     zig = found['zig']
     if unpacks:
-        print('zig keeps the objects of %d sources' % lists_renewed(
-            args.root, zig, config['pins']['zig']['version']))
+        kept, left = lists_renewed(args.root, zig, config['pins']['zig']['version'])
+        print('zig keeps the objects of %d sources' % kept)
+        print('%d lists of zig stay as they are, since nothing can write them now\n' % left * bool(left), end='')
     if args.toolchain or any('headers' in LANGUAGES[one] for one in languages_in(args.root)):
         print('the headers of zig are read' if headers_read(zig, config['targets']) else 'zig has no headers of C')
     for one in config['targets'] if args.llvm else []:

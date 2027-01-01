@@ -20,19 +20,33 @@ lists_renewed  Only the bytes decide. If they have the digest of the list, the
                it. In each other run, the files of zig still have their number.
 new_stat       The source is the first file of a list. For each other one, zig
                compares the digests right.
-whole_list       A list that differs from the form in anything stays as it is.
-HEAD           What a list says of a file, before its path.
+whole_list     A list that differs from the form in anything stays as it is.
+HEAD           What a list says of a file, before its path. A zero byte ends
+               the path, and the next file begins right after it. 1 more zero
+               byte ends the list.
 TOPS           The folder of the path, by the flags of the file: the project,
                or the library of zig. Each other value is no plain file there.
-TICK           A file can change again at the same time of the system clock.
-               So zig trusts no time that is not over. Such a list stays too.
+TICK           A file can change again at the same time of the clock of its
+               disk. So zig trusts no time that is not over. Such a list stays
+               too. The clock of FAT has steps of 2 seconds. Those of NTFS and
+               ext4 are far smaller.
+old_enough     An unpack of a zip gives each file the time of now. So a source
+               of zig can be newer than TICK, and its list would stay. All
+               these files are older than the first look. So all waits together
+               take about TICK at most. A time after now is wrong, and nobody
+               waits for it.
 seen           It reads the number and the time of a file, and then its bytes.
                So a file that changes after that has another time, and zig sees
                it. A number that has no place in a list changes nothing.
 seen_once      All lists with the same file get what 1 look at it gave. With a
                new time and an old digest, zig would take an old object.
-renewed        A build that uses the list holds its lock. The list then stays
-               as it is, and that build decides.
+renewed        True: the list has the new number and time. False: it needs
+               none. None: it stays, since a build that uses it holds its lock.
+renewed_or_left
+               None also if nobody can open the list, or if it is outside of
+               our folders. A cache can be a link to a folder of somebody else.
+               This only saves time, so it ends no fetch.
+lists_in       A folder that nobody can read counts as 1 list that stays.
 zig_digest     SipHash-1-3 with 128 bits, and the key of Cache.zig.
 """
 import os
@@ -43,12 +57,12 @@ from pathlib import Path
 
 from core.folders import build_names, store_folder
 from core.machine import SYSTEM
-from core.own_writes import need_at, opened_own, put_data
+from core.own_writes import is_own, need_at, opened_own, put_data
 
 FORM = '0.17.1'
 HEAD, STAT, STAT_AT = struct.Struct('<QQq16sB'), struct.Struct('<Qq'), 8
 TOPS = {0: 'project', 4: 'library'}
-TICK, MASK = 10 ** 8, (1 << 64) - 1
+TICK, MASK = 21 * 10 ** 8, (1 << 64) - 1
 KEY = struct.unpack('<QQ', bytes.fromhex('02e9fafee0958155f55a15cb4af40009'))
 START = 0x736f6d6570736575, 0x646f72616e646f6d ^ 0xee, 0x6c7967656e657261, 0x7465646279746573
 
@@ -81,14 +95,24 @@ def zig_digest(data):
 
 def whole_list(data):
     at = 0
-    while 0 <= (end := data.find(b'\0', at + HEAD.size)) < len(data) - 2:
-        at = end + 8 - end % 8
-    return 0 < end == len(data) - 2 and not data[-1]
+    while at + HEAD.size < len(data):
+        end = data.find(b'\0', at + HEAD.size)
+        if end < 0:
+            return False
+        at = end + 1
+    return 0 < at == len(data) - 1 and not data[at]
+
+
+def old_enough(path):
+    left = os.stat(path).st_mtime_ns + TICK - time.time_ns()
+    if 0 <= left <= TICK:
+        time.sleep(left / 10 ** 9 + 0.05)
+    return os.stat(path)
 
 
 def seen(path):
     try:
-        found = os.stat(path)
+        found = old_enough(path)
         over = 0 < found.st_mtime_ns < time.time_ns() - TICK
         if not (over and stat.S_ISREG(found.st_mode) and found.st_ino <= MASK):
             return None
@@ -119,7 +143,7 @@ def new_stat(data, tops, known):
 def renewed(path, tops, known):
     with opened_own(path, 'r+b') as opened:
         if not SYSTEM.take_lock(opened.fileno()):
-            return 0
+            return None
         try:
             found = new_stat(opened.read(), tops, known)
             if found:
@@ -128,13 +152,27 @@ def renewed(path, tops, known):
                 opened.flush()
         finally:
             SYSTEM.give_lock(opened.fileno())
-    return 1 if found else 0
+    return bool(found)
+
+
+def renewed_or_left(path, tops, known):
+    try:
+        return renewed(path, tops, known) if is_own(path) else None
+    except OSError:
+        return None
+
+
+def lists_in(folder):
+    try:
+        return sorted(folder.iterdir(), key=Path.as_posix) if os.path.lexists(folder) else []
+    except OSError:
+        return [folder]
 
 
 def lists_renewed(root, zig, version):
     if version != FORM:
-        return 0
+        return 0, 0
     tops, known = {'project': str(root), 'library': str(Path(zig).parent / 'lib')}, {}
-    caches = [cache / 'h' for cache in (store_folder() / 'zig-cache', Path(root) / build_names()['cache'])]
-    return sum(renewed(path, tops, known) for cache in caches if cache.is_dir()
-               for path in sorted(cache.iterdir(), key=Path.as_posix))
+    caches = store_folder() / 'zig-cache', Path(root) / build_names()['cache']
+    ends = [renewed_or_left(path, tops, known) for cache in caches for path in lists_in(cache / 'h')]
+    return ends.count(True), ends.count(None)
