@@ -8,8 +8,9 @@ writes. So this says what each of them waits for.
 need_makers   A source that is the output of an artifact needs that file in
               inputs. Else the compile can come first, or read an old file.
 made_of       The made sources of 1 artifact. Such a pattern names 1 file.
-need_there    With no maker in inputs, a command must have made the source
-              before the build. Nobody else brings it.
+need_there    A command or an artifact of inputs must have made the source by
+              now. inputs can name an artifact that does not write it, so the
+              text does not say that inputs is empty.
 Made          What the steps of 1 build wait for. placed has the outputs that
               are sources: these go into their place at once, also if the other
               outputs wait for the end. beside has the files that an artifact
@@ -56,8 +57,8 @@ def need_makers(config, values):
 
 def need_there(name, root, path):
     if not (root / path).is_file():
-        die('%s has the source %s, and that file is not there: name the output of its maker in inputs of %s'
-            % (name, path, name))
+        die('%s has the source %s, and that file is not there: run the command that makes it, or name in inputs of %s '
+            'the output of an artifact that writes it' % (name, path, name))
 
 
 def wanted_by(plans, makers, values):
