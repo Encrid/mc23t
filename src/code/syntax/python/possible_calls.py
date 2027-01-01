@@ -14,6 +14,9 @@ counted    The line goes into `blind`.
 run_by     A function gets one of ours. RUN_IT says that it calls it, and
            CAN_RUN that no line shows it. An inner function can run later. So
            a call there proves nothing for the outer one.
+goes_out   Code that is not ours gets one of ours. It can call it with values
+           that no line of ours shows. So if ours calls such an argument, the
+           line is counted. `wants` tells that.
 taken_by   The same for a function of Python. handed_functions reads it.
 TABLES     The tables of Python. Each other object of Python can work later, as
            `map` does. So a line that names it can call what it holds.
@@ -29,9 +32,9 @@ from syntax.python.asked_methods import (
     ASKED, FREE, HASHED, KEYED, LOOPED, LOOPS, MAPS, ORDERED, OWN, PAIRED, QUIET, RUN, RUNS, STORED, TEXTED,
     WHOLE, Asked, runs_first)
 from syntax.python.handed_functions import python_runs
-from syntax.python.scopes import python_object
+from syntax.python.scopes import arguments_of, every_argument, python_object
 from syntax.python.value_flow import (
-    ANY, CAN_RUN, FUNCTION, GIVEN, LIBRARY, MADE, NOTHING, OBJECT, OPEN, OURS, RUN_IT, SELF, UNKNOWN)
+    ANY, CAN_RUN, FUNCTION, GIVEN, HELD, LIBRARY, MADE, NOTHING, OBJECT, OPEN, OURS, RUN_IT, SELF, UNKNOWN)
 from syntax.python.value_members import NUMBERS, TEXTS
 
 WITH_BYTES = ('__index__', '__buffer__')
@@ -74,19 +77,30 @@ class Possible(Asked):
         sure = runs and every.isdisjoint(OPEN)
         self.note(self.runs if sure else self.can_run, node, keys)
 
-    def taken_by(self, node, name, is_bound):
-        places = [*enumerate(node.args), *((one.arg, one.value) for one in node.keywords)]
+    def goes_out(self, node, values, runs=None):
+        self.run_by(node, values, runs)
+        for one in self.seen(self.deep(values), None) if runs is not False else ():
+            for _, key, bound in [one] if one[0] == FUNCTION else [(FUNCTION, key, 1) for key in (
+                    self.starts_of(one[1]) if one[0] == OURS else self.functions_of(one, '__call__') if one[0] in (
+                        OBJECT, SELF) else ())]:
+                top = self.inner[key].node
+                names = every_argument(top) - {*arguments_of(top)[:bound]}
+                self.note(self.can_run, node, {key} if any(
+                    self.got(self.wants, (key, name)) - {HELD} for name in names) else NOTHING)
+
+    def taken_by(self, node, name, is_bound, rest=None):
+        places = [*enumerate((rest or node).args), *((one.arg, one.value) for one in node.keywords)]
         for at, one in places:
             star = at is None or isinstance(one, ast.Starred)
             values = self.read(one.value if isinstance(one, ast.Starred) else one)
-            if any(inner[0] in (FUNCTION, OURS, GIVEN) for inner in self.deep(values)):
+            if any(inner[0] in (FUNCTION, OURS, GIVEN, OBJECT, SELF) for inner in self.deep(values)):
                 asks = name == 'iter' and at == 0 and len(node.args) > 1
-                self.run_by(node, values, asks or (python_runs(name, at, is_bound) if name and not star else None))
+                self.goes_out(node, values, asks or (python_runs(name, at, is_bound) if name and not star else None))
 
     def put_in(self, node, whole, values):
         if any(map(is_theirs, whole)):
             self.can_ask(node, values)
-            self.run_by(node, values, None)
+            self.goes_out(node, values)
 
     def working(self, node, values):
         self.can_ask(node, NOTHING.union(*(
