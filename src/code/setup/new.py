@@ -51,7 +51,7 @@ from fetching.pins import need_fetched
 NAME = re.compile(r'https://[^/\s]+/[^/\s]+/([a-z][a-z0-9_]{0,39})')
 HOLDER = re.compile(r'(?! )[ -)+-\[\]-~]{1,48}(?<! )')
 BAR = '=' * 79
-ADDRESS = 'https://github.com/Encrid/mc23t'
+ADDRESS = 'https://github.com/Encrid/my_toolchain'
 SETTINGS = '''[toolchain]
 repository = "{address}"
 commit = "{commit}"

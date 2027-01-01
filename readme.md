@@ -5,7 +5,7 @@ It knows C, C++, C#, Slang and Python, on Windows and Linux.
 
 ## Security
 
-Report a vulnerability in private: https://github.com/Encrid/mc23t/security/advisories/new.
+Report a vulnerability in private: https://github.com/Encrid/my_toolchain/security/advisories/new.
 Do not write a vulnerability in a public issue.
 
 ## Install
@@ -66,7 +66,7 @@ A page tells the rule. The documents of the tools tell the command, the setting 
 
 ## Contributing
 
-Report a bug or ask for a change in an issue: https://github.com/Encrid/mc23t/issues.
+Report a bug or ask for a change in an issue: https://github.com/Encrid/my_toolchain/issues.
 Before the first pull request, sign `cla.md`: `docs/agreement.md`.
 
 Your change follows the pages of *Guidelines*, and the tools here check them.
