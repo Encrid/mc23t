@@ -190,6 +190,22 @@ FAULTS = {
     'Python: a yield from gives nothing to a with': (
         'syntax/python/dropped_results.py', 'not yields or any(isinstance(node, ast.YieldFrom) for node in yields)',
         'not yields', COUNTED % 'python_counts'),
+    'Python: no module asks a file of ours for a name': (
+        'checks/python/python_style.py', 'for one in modules_of(path, trees)', 'for one in ()',
+        ROW % ('unittest asks a file for the functions around its tests', 'python_names')),
+    'Python: 2 files have no right to the same name for unittest': (
+        'checks/python/python_style.py', 'for path, line in places if not is_asked(path, name, trees)]',
+        'for path, line in places]',
+        ROW % ('unittest asks 2 files for the same name in lowercase words', 'python_names')),
+    'Python: only sys.modules itself gives a file of ours': (
+        'syntax/python/library_calls.py', "ast.unparse(node.func).rpartition('.')[2] in givers", 'node in givers',
+        ROW % ('unittest asks 2 files for the same name in lowercase words', 'python_names')),
+    'Python: a file asks for the names of unittest without it': (
+        'checks/python/python_style.py', 'for one in modules_of(path, trees)', "for one in ('unittest',)",
+        ROW % ('nobody asks a file without unittest for such a function', 'python_names')),
+    'Python: only the imports of the file itself count': (
+        'syntax/python/scopes.py', 'left += [file] if file and file not in left else []', 'left += []',
+        ROW % ('a file of ours imports unittest for the other one', 'python_names')),
     'Python: each text is right for format': (
         'syntax/python/asked_methods.py', 'suppress(ValueError)', 'suppress(KeyError)', 'ValueError: ',
         ENDS % 'python_counts'),

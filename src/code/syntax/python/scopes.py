@@ -15,6 +15,7 @@ loop_names  A name that a comprehension sets is not the one of outside. The
             iterable of its first loop still sees the outer one.
 found_by    An import can start from the folder of its file. A name can also
             come from the __init__.py of a folder, before a file of that name.
+modules_of  What a file imports from Python, also through a file of ours.
 python_object
             It imports only what Python itself has, and no other library. A
             file of the project can have the same name, so the file must stand
@@ -216,6 +217,16 @@ def found_by(path, node, alias, trees):
     inner = file_of(folder, '%s.%s' % (node.module or '', alias.name), trees)
     above = file_of(folder, node.module or '', trees)
     return (above, alias.name) if above and (not inner or alias.name in names_there(trees[above])) else (inner, None)
+
+
+def modules_of(path, trees):
+    left, found = [path], set()
+    for one in left:
+        for node, alias in imports_in(trees[one]):
+            file, _ = found_by(one, node, alias, trees)
+            left += [file] if file and file not in left else []
+            found.update([(getattr(node, 'module', None) or alias.name).partition('.')[0]] if not file else ())
+    return found
 
 
 def names_there(tree):

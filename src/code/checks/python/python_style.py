@@ -11,9 +11,11 @@ P4  The imports stand at the top of the file and in their order: first those of
     takes all names.
 P5  A function and an argument have a name in lowercase words, and a class one
     in capitalized words. A name of the module has uppercase words. A name that
-    a class of Python above ours states or asks for is right in each form.
+    a class of Python above ours states or asks for is right in each form. The
+    same holds for a name that a module of Python asks our file for.
 P6  A name means 1 thing: it is there, it is defined 1 time, and nothing hides
-    it. The files of the systems have the same functions.
+    it. The files of the systems have the same functions. Python can ask each
+    file for the same name.
 P7  A call starts no shell, a text states its encoding, and an `except` names
     its error.
 P8  No function can reach itself, also not through others, through `yield` or
@@ -64,8 +66,8 @@ from core.settings import config_of, tools_table
 from syntax.python.dropped_results import lone_calls
 from syntax.python.function_calls import Calls, function_circles
 from syntax.python.imports import own_names
-from syntax.python.library_calls import asked_names, owners_of, stated_names
-from syntax.python.scopes import found_by, imports_in, own_nodes
+from syntax.python.library_calls import asked_names, asked_of_files, owners_of, stated_names
+from syntax.python.scopes import found_by, imports_in, modules_of, own_nodes
 
 DEFINED = {ast.FunctionDef: 'function', ast.AsyncFunctionDef: 'function', ast.ClassDef: 'class'}
 ROLES = ('main', 'faults')
@@ -220,6 +222,10 @@ def calls_of(tree):
     return found
 
 
+def is_asked(path, name, trees):
+    return any(name in asked_of_files(one) for one in modules_of(path, trees))
+
+
 def cased_names(calls, trees):
     found, every = [], [(path, node) for path, tree in trees.items() for node in ast.walk(tree)]
     for path, node in every:
@@ -228,7 +234,8 @@ def cased_names(calls, trees):
         name, line, above = getattr(node, 'name', '_'), node.lineno, calls.python_above(node)
         starts, words = zip(*map(asked_names, above)) if above else ((), ())
         if not (LOWER.match(name) or SPECIAL.match(name) or owners_of(above, name) or name.startswith(
-                tuple(itertools.chain(*starts))) or WORDS.match(name) and name in stated_names()):
+                tuple(itertools.chain(*starts))) or WORDS.match(name) and name in stated_names()
+                or node in trees[path].body and is_asked(path, name, trees)):
             found.append((path, line, 'P5', "the function '%s' is not in lowercase words" % name))
         found += [(path, one.lineno, 'P5', "the argument '%s' is not in lowercase words" % one.arg)
                   for one in ast.iter_child_nodes(node.args)
@@ -277,16 +284,21 @@ def shared_name(path):
     return '/'.join('*' if name in LANGUAGES or name in SYSTEMS else name for name in path.split('/'))
 
 
-def unique_of(trees):
+def is_double(places):
+    return len({shared_name(path) for path, _ in places}) > 1
+
+
+def unique_of(some, trees):
     where = collections.defaultdict(list)
-    for path, tree in trees.items():
+    for path, tree in some.items():
         for node in tree.body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name not in ROLES:
                 where[node.name].append((path, node.lineno))
+    left = {name: [(path, line) for path, line in places if not is_asked(path, name, trees)]
+            for name, places in where.items() if is_double(places)}
     return [(path, line, 'P6', "the function '%s' is also a function of %s" % (name, ', '.join(
-        other for other, _ in places if other != path))) for name, places in where.items()
-        if len({shared_name(path) for path, _ in places}) > 1
-        for path, line in places]
+        other for other, _ in places if other != path)))
+        for name, places in left.items() if is_double(places) for path, line in places]
 
 
 def shared_of(trees):
@@ -332,7 +344,8 @@ def main():
     calls = Calls(trees)
     tools = {path: trees[path] for path in taken(root, (CODE,), READS[1])}
     shared = {path: trees[path] for path in shared_of(trees) if path not in tools}
-    found += unique_of(tools) + unique_of(shared) + lone_of(trees) + cased_names(calls, trees) + circles_told(calls)
+    found += unique_of(tools, trees) + unique_of(shared, trees) + lone_of(trees) + circles_told(calls)
+    found += cased_names(calls, trees)
     dropped, unshown = lone_calls(calls)
     found += [(path, line, 'P9', what) for path, line, what in dropped]
     print(UNTOLD % (len(list(calls.untold())), len(list(calls.blind())), len(unshown)))
