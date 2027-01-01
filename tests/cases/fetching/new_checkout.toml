@@ -6,7 +6,7 @@
 name = "zig compiles a source with the same bytes no second time, and each other one again"
 run = ["{python}", "tests/projects/rule.py", "fetching/new_checkout", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [75, 255]
+cost = [60, 190]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]
