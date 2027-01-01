@@ -1,0 +1,195 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = ["tree_rules", "dropped_results"]
+words = true
+names = ["plant", "other"]
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/plant.c"]
+
+[[artifact]]
+name = "other_NN"
+kind = "program.cxx"
+sources = ["src/{folder}/other.cpp"]
+"""
+
+plants = [
+    ["G4 'kept' is static and can change", "    int32_t count = given;\n", "@    static int32_t kept;\n    int32_t count = given + kept;\n"],
+    ["G4 'kept' is static and can change", "    int32_t count = given;\n", "@    const static volatile int32_t NONE = 1, *kept;\n    int32_t count = given + NONE + (kept == nullptr);\n"],
+    ["G4 'kept' is static and can change", "    int32_t count = given;\n", "@    PLANT_KEEP(kept);\n    int32_t count = given + kept;\n"],
+    ["G4 'kept' is static and can change", "    int32_t count = given;\n", "@    [[maybe_unused]] static struct plant_row *kept;\n    int32_t count = given;\n"],
+    ["G4 'name' is static and can change", "static const char *const name", "static const char *name"],
+    ["G4 'list' is static and can change", "static const int32_t list[3]", "static int32_t list[3]"],
+    ["G4 'run' is static and can change", "static int32_t (*const run)(int32_t)", "static int32_t (*run)(int32_t)"],
+    ["G4 'row' is static and can change", "static const struct plant_row row", "static struct plant_row row"],
+    ["G4 'row' is static and can change", "static const struct plant_row row", "static thread_local struct plant_row row"],
+    ["G4 'left' is static and can change", "static thread_local uint32_t left", "static uint32_t left"],
+    ["G4 'rows' is static and can change", "    latest = given", "@    static thread_local const struct plant_row *rows[2];\n\n    rows[1] = &row;\n    latest = given"],
+    ["G4 'steps' is static and can change", "    latest = given", "@    static thread_local int32_t (*steps[2])(int32_t);\n\n    steps[1] = run;\n    latest = given"],
+    ["G4 'pair' is static and can change", "    latest = given", "@    static thread_local int32_t pair[2];\n\n    pair[1] = given;\n    latest = given"],
+    ["G4 'left' is static and can change", "static thread_local uint32_t left", "static _Atomic uint32_t left"],
+    ["G4 'frames' is static and can change", "static thread_local constinit uint32_t frames", "static constinit uint32_t frames"],
+    ["G4 'frames' is static and can change", "static thread_local constinit uint32_t frames", "thread_local constinit uint32_t frames"],
+    ["G4 'item' is static and can change", "static constexpr item_t item", "static constinit item_t item"],
+    ["G4 'box' is static and can change", "static constexpr other_box_t<const int32_t> box", "static constinit other_box_t<const int32_t> box"],
+    ["G4 'inner' is static and can change", "constexpr int32_t inner", "static constinit int32_t inner"],
+    ["F7 the result of 'plant_help' changes nothing", "    *into = given;\n", "    *into = given;\n@    if (plant_help(given) == 3)\n        return;\n"],
+    ["F7 the result of 'plant_help' changes nothing", "    *into = given;\n", "    *into = given;\n@    if (given > 3 && !plant_help(given)) {\n        return;\n    }\n"],
+    ["F7 the result of 'plant_help' changes nothing", "    *into = given;\n", "    *into = given;\n    if (given > 3) {\n        *into = 2;\n@        if (plant_help(given) == 3)\n            return;\n    }\n"],
+    ["F7 the result of 'plant_help' changes nothing", "        *into += at;\n", "        *into += at;\n@        if (plant_help(at) == 3)\n            continue;\n"],
+    ["F7 the result of 'plant_help' changes nothing", "    *into = given;\n", "    *into = given;\n@    if (plant_help(given) == 3) {\n    } else {\n        return;\n    }\n"],
+    ["F7 the result of 'other_help' changes nothing", "    *to = given;\n", "    *to = given;\n@    if (other_help(given) == 3u)\n        return;\n"],
+    ["F7 the result of 'other_help' changes nothing", "        *to += at;\n", "        *to += at;\n@        if (other_help(at) == 3u)\n            continue;\n"],
+    ["F7 the result of 'plant_help' changes nothing", "    *into = given;\n", "@    if (plant_help(given) == 3) {\n    }\n    *into = given;\n"],
+    ["F7 the result of 'plant_help' changes nothing", "    *into = given;\n", "@    if (plant_help(given) == 3) {\n    } else {\n        ;\n    }\n    *into = given;\n"],
+    ["F7 the result of 'plant_help' changes nothing", "    *into = given;\n", "    if (given == 4) {\n@    } else if (plant_help(given) == 3) {\n        {\n        }\n    }\n    *into = given;\n"],
+    ["F7 the result of 'plant_help' changes nothing", "    *into = given;\n", "    *into = given;\n    do {\n        *into += 1;\n@        if (plant_help(given) == 3)\n            continue;\n    } while (*into < given);\n"],
+    ["F7 the result of 'plant_help' changes nothing", "            *into += 2;\n", "            *into += 2;\n@            if (plant_help(given) == 3)\n                break;\n"],
+    ["F7 the result of 'plant_help' changes nothing", "            *into += 2;\n", "            *into += 2;\n@            if (plant_help(given) == 3) {\n            }\n"],
+    ["F7 the result of 'plant_help' changes nothing", "            *into += 4;\n", "            *into += 4;\n@            if (plant_help(given) == 3)\n                break;\n"],
+    ["F7 the result of 'other_help' changes nothing", "    *to = given;\n", "@    if (other_help(given) == 3u) {\n    }\n    *to = given;\n"],
+]
+
+[files]
+"plant.c" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+#include <stdint.h>
+
+#define PLANT_KEEP(name) static int32_t name
+
+struct plant_row {
+    int32_t a;
+};
+
+static int32_t plant_help(int32_t given)
+{
+    int32_t count = given;
+
+    count++;
+    return (count);
+}
+
+static int32_t plant_more(int32_t given)
+{
+    static const int32_t list[3] = {1, 2, 3};
+    static const char *const name = "ab";
+    static const struct plant_row row = {2};
+    static int32_t (*const run)(int32_t) = plant_help;
+    static thread_local uint32_t left = 2;
+    static thread_local const struct plant_row *latest;
+
+    latest = given > 1 ? &row : latest;
+    left += latest != nullptr;
+    return (run(list[given & 1]) + name[0] + (int32_t)left);
+}
+
+static void plant_note(int32_t given, int32_t *into)
+{
+    if (plant_help(given) > 2)
+        return;
+    for (int32_t at = 0; at < given; at++) {
+        if (plant_help(at) == 2)
+            continue;
+        *into += at;
+    }
+    switch (given) {
+        case 1:
+            if (plant_help(given) == 4)
+                break;
+            *into += 2;
+            break;
+        default:
+            if (plant_help(given) == 5) {
+                *into += 3;
+                break;
+            }
+            *into += 4;
+    }
+    do {
+        if (plant_help(*into) == 6)
+            break;
+        *into += 1;
+    } while (*into < given);
+    *into = given;
+}
+
+int main(int count, char **words)
+{
+    int32_t all = 0;
+
+    plant_note(count, &all);
+    return (plant_more(count) + all > words[0][0]);
+}
+"""
+"other.cpp" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+#include <stdint.h>
+
+struct other_wide_t {
+    int32_t many[9];
+};
+
+template <typename item_t>
+struct other_box_t {
+    item_t *held;
+};
+
+template <typename item_t>
+static item_t other_one(item_t given)
+{
+    static constexpr item_t item = 1;
+
+    return given + item;
+}
+
+static uint32_t other_help(int32_t given)
+{
+    static thread_local constinit uint32_t frames = 0;
+    static constexpr other_box_t<const int32_t> box = {.held = nullptr};
+    const auto read = [](int32_t more) -> int32_t {
+        constexpr int32_t inner = 2;
+
+        return more + inner;
+    };
+
+    frames += box.held == nullptr;
+    return frames + static_cast<uint32_t>(read(given));
+}
+
+static void other_note(int32_t given, int32_t *to)
+{
+    if (other_help(given) > 2u)
+        return;
+    for (int32_t at = 0; at < given; at++) {
+        if (other_help(at) == 2u)
+            continue;
+        *to += at;
+    }
+    *to = given;
+}
+
+int main(int count, char **words)
+{
+    other_wide_t wide = {.many = {count}};
+    other_wide_t next = {};
+
+    next = wide;
+    count = next.many[0];
+    other_note(count, &count);
+    return other_help(count) > static_cast<uint32_t>(other_one<int32_t>(words[0][0]));
+}
+"""

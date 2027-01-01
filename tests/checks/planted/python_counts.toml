@@ -1,0 +1,911 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Right code that a check could take for a fault. No line shows the class of
+# some objects, so a guess would tell a fault that is not there. `counts` has
+# what the check counts in place of it, for each form of `counted`.
+checks = ["python_style"]
+names = ["plant"]
+counted = [
+    'calls that no line explains: (\d+)\.',
+    'places that could run a function of ours: (\d+)\.',
+    'no line shows what they give: (\d+)',
+]
+
+[files]
+"plant.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant has no call.
+"""
+PLANT_END = 1
+'''
+
+[[plants]]
+name = "a method calls one with its name on an argument"
+faults = []
+counts = [1, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class Plant:
+    def plant_walk(self, lower):
+        return lower.plant_walk(self)
+''']]
+
+[[plants]]
+name = "a method reaches its own name on an argument through a function"
+faults = []
+counts = [1, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class Plant:
+    def plant_walk(self, lower):
+        return plant_start(lower)
+
+
+def plant_start(lower):
+    return lower.plant_walk(None)
+''']]
+
+[[plants]]
+name = "a method calls one with its name on a field that comes from outside"
+faults = []
+counts = [1, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class Plant:
+    def __init__(self, file):
+        self.file = file
+
+    def plant_walk(self):
+        return self.file.plant_walk()
+''']]
+
+[[plants]]
+name = "a method calls one with its name on what a list from outside holds"
+faults = []
+counts = [1, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class PlantTree:
+    def plant_f(self, others):
+        return others[0].plant_f(self) if others else 0
+''']]
+
+[[plants]]
+name = "a method calls one with its name in a loop over an argument"
+faults = []
+counts = [1, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class PlantTree:
+    def plant_run(self, others):
+        return [other.plant_run() for other in others]
+''']]
+
+[[plants]]
+name = "a method gives a number to one that calls it on that number"
+faults = []
+counts = [1, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class PlantTree:
+    def plant_h(self):
+        return self.plant_k(1)
+
+    def plant_k(self, other):
+        return other.plant_h()
+''']]
+
+[[plants]]
+name = "a call stands alone, and no line shows what it gives"
+faults = []
+counts = [2, 0, 8]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import argparse
+import asyncio
+import zlib
+
+PLANT_PACK = zlib.compressobj()
+PLANT_PACK.flush()
+
+
+class PlantHolder:
+    def __init__(self, act):
+        self.plant_told = act
+
+
+class PlantParser(argparse.ArgumentParser):
+    def plant_help(self):
+        super().format_help()
+        self.format_usage()
+        return self.prog
+
+
+def plant_lone(path, holder, act, loop: asyncio.AbstractEventLoop):
+    path.resolve()
+    holder.plant_told(1)
+    act()
+    loop.call_soon(act)
+    with open(path, 'rb') as file:
+        file.seek(1)
+''']]
+
+[[plants]]
+name = "a method with the name of one of Python gives a value"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class PlantFile:
+    def close(self):
+        return self
+''']]
+
+[[plants]]
+name = "a return hands on a call that gives nothing"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+def plant_told(text):
+    print(text)
+
+
+def plant_lone(text):
+    if text:
+        return text
+    return plant_told(text)
+
+
+def plant_short(text):
+    return text if len(text) > 3 else plant_told(text)
+''']]
+
+[[plants]]
+name = "a class asks the class above it by its name"
+faults = []
+counts = [0, 2, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import threading
+
+
+class PlantLower(dict):
+    def __getitem__(self, key):
+        return dict.__getitem__(self, key.lower())
+
+
+class PlantThread(threading.Thread):
+    def __init__(self):
+        threading.Thread.__init__(self)
+''']]
+
+[[plants]]
+name = "a line names a kind of Python whose members are no functions"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import types
+
+
+def plant_made(code):
+    return types.FunctionType(code, {})
+''']]
+
+[[plants]]
+name = "super() reaches a method of ours that gives nothing"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import dataclasses
+
+
+@dataclasses.dataclass
+class PlantLow:
+    plant_one: int
+
+    def __post_init__(self):
+        self.plant_two = self.plant_one + 1
+
+    def __del__(self):
+        print('gone')
+
+
+@dataclasses.dataclass
+class PlantHigh(PlantLow):
+    def __post_init__(self):
+        super().__post_init__()
+
+    def __del__(self):
+        super().__del__()
+''']]
+
+[[plants]]
+name = "a line names a class and makes no object"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class Plant:
+    def __init__(self, count):
+        kind = Plant
+        if self.__class__ != Plant or kind.__name__ == 'other':
+            raise ValueError('%s of %s' % (self.__class__, count))
+        print(f'{self.__class__} {Plant.__name__}')
+''']]
+
+[[plants]]
+name = "a function reads the texts of the functions in a table"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+def plant_usage():
+    for name, call in sorted(PLANT_ROWS.items()):
+        print(name, call.__doc__)
+    return [*sorted(PLANT_ROWS), *PLANT_ROWS]
+
+
+PLANT_ROWS = {'usage': plant_usage}
+''']]
+
+[[plants]]
+name = "a function takes its own row out of a table"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import weakref
+
+PLANT_ROWS = []
+
+
+def plant_gone(ref):
+    rows, count = PLANT_ROWS, 1
+    if rows and count:
+        rows.remove(ref)
+
+
+def plant_kept(one):
+    ref = weakref.ref(one, plant_gone)
+    PLANT_ROWS.append(ref)
+    return ref() is one
+''']]
+
+[[plants]]
+name = "a value is of ours or of a class that no line shows"
+faults = []
+counts = [1, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class Plant:
+    def __init__(self, other):
+        self.inner = other or PLANT_TOP
+
+    def plant_walk(self):
+        return self.inner.plant_walk()
+
+
+PLANT_TOP = Plant([])
+
+
+def plant_begin(other):
+    return Plant(other)
+''']]
+
+[[plants]]
+name = "a call reaches a function of ours or one that no line shows"
+faults = []
+counts = [1, 1, 1]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+def plant_told(text):
+    return text + 'a'
+
+
+def plant_lone(holder):
+    (holder.plant_act or plant_told)('a')
+''']]
+
+[[plants]]
+name = "a function gives back what no line shows"
+faults = []
+counts = [0, 0, 1]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+def plant_kept(act):
+    one = act()
+    return one
+
+
+def plant_lone(act):
+    plant_kept(act)
+''']]
+
+[[plants]]
+name = "a machine of states gives its next state"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+def plant_word(text):
+    return plant_space if text else plant_word
+
+
+def plant_space(text):
+    return plant_word if text else plant_space
+''']]
+
+[[plants]]
+name = "a decorator gives itself for the case with no function"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import functools
+
+
+def plant_timed(call=None, *, name=''):
+    if call is None:
+        return functools.partial(plant_timed, name=name)
+    return call
+''']]
+
+[[plants]]
+name = "a handler takes itself away from what Python keeps"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import atexit
+
+
+def plant_stop():
+    atexit.unregister(plant_stop)
+''']]
+
+[[plants]]
+name = "a method hands itself to a call that no line shows"
+faults = []
+counts = [0, 1, 1]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class Plant:
+    def __init__(self, bus):
+        self.bus = bus
+
+    def plant_go(self):
+        self.bus.remove(self.plant_go)
+''']]
+
+[[plants]]
+name = "3 functions hand on the next one to 1 that calls it"
+faults = []
+counts = [0, 0, 1]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+def plant_apply(act):
+    act()
+
+
+def plant_first():
+    plant_apply(plant_second)
+
+
+def plant_second():
+    plant_apply(plant_third)
+
+
+def plant_third():
+    print('a')
+''']]
+
+[[plants]]
+name = "a function puts what it gets into a table of its own, and calls it from there"
+faults = []
+counts = [0, 0, 1]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+def plant_apply(act, other):
+    for one in (act, other):
+        one()
+
+
+def plant_first():
+    plant_apply(plant_second, plant_third)
+
+
+def plant_second():
+    plant_apply(plant_third, plant_third)
+
+
+def plant_third():
+    print('a')
+''']]
+
+[[plants]]
+name = "the first of 2 functions with a decorator calls the second one"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import functools
+
+
+def plant_timed(call):
+    @functools.wraps(call)
+    def inner(*args):
+        return call(*args)
+    return inner
+
+
+@plant_timed
+def plant_first(count):
+    return plant_second(count)
+
+
+@plant_timed
+def plant_second(count):
+    return count + 1
+''']]
+
+[[plants]]
+name = "a function that gets this one only reads it"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import inspect
+
+
+def plant_told(act):
+    print(act.__doc__)
+
+
+def plant_note():
+    plant_told(plant_note)
+    return inspect.isfunction(plant_note)
+''']]
+
+[[plants]]
+name = "no line shows if Python calls what it gets"
+faults = []
+counts = [0, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import json
+
+
+def plant_read(row):
+    return json.loads('{}', object_hook=plant_read) if row else row
+''']]
+
+[[plants]]
+name = "no line shows which argument gets a value of a table"
+faults = []
+counts = [0, 1, 1]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class Plant:
+    def __call__(self):
+        plant_child(owner=self, act=print)
+
+
+def plant_made(owner=None, act=print):
+    act()
+    print(owner is None)
+
+
+def plant_child(**more):
+    plant_made(**more)
+''']]
+
+[[plants]]
+name = "a call of Python gives nothing, or what it gets gives"
+faults = []
+counts = [0, 0, 1]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import asyncio
+from pathlib import Path
+
+
+async def plant_main():
+    print('a')
+
+
+asyncio.run(plant_main())
+Path('a').mkdir()
+object.__setattr__(plant_main, 'a', 1)
+''']]
+
+[[plants]]
+name = "a function that stops the tool gives no answer to a line"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import sys
+import unittest
+
+
+def plant_end(text):
+    plant_stop(text)
+
+
+def plant_stop(text):
+    sys.exit(text)
+
+
+def plant_read(text):
+    count = len(text) if text else plant_end('no text')
+    return count
+
+
+class PlantCase(unittest.TestCase):
+    def plant_lost(self, text):
+        self.fail(text)
+
+    def plant_read(self, text):
+        count = len(text) if text else self.plant_lost('no text')
+        return count
+''']]
+
+[[plants]]
+name = "an inner function can run later"
+faults = []
+counts = [0, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+def plant_timed(call):
+    def inner():
+        return call()
+    return inner
+
+
+def plant_first():
+    return plant_timed(plant_first)
+''']]
+
+[[plants]]
+name = "a logger and a parser have a class"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import argparse
+import logging
+
+
+def plant_told():
+    parser = argparse.ArgumentParser()
+    parser.add_subparsers().add_parser('a').set_defaults(one=1)
+    logging.getLogger('a').getChild('b').setLevel(3)
+''']]
+
+[[plants]]
+name = "an operator between 2 objects of 1 class asks the first one"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class Plant:
+    def __pow__(self, count):
+        return 1 if isinstance(count, int) else NotImplemented
+
+    def __rpow__(self, count):
+        return Plant() ** self
+''']]
+
+[[plants]]
+name = "a name has the function that stood there before"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+if __name__ == '__main__':
+    def plant_read(text):
+        return text
+
+    PLANT_FIRST = plant_read
+else:
+    def plant_read(text):
+        return PLANT_FIRST(text)
+''']]
+
+[[plants]]
+name = "each object of a class has its own function, and 1 of them uses the other"
+faults = []
+counts = [0, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class PlantTimed:
+    def __init__(self, call):
+        self.call = call
+
+    def __call__(self, *args):
+        return self.call(*args)
+
+
+@PlantTimed
+def plant_read(path):
+    return path
+
+
+@PlantTimed
+def plant_walk(path):
+    return plant_read(path)
+''']]
+
+[[plants]]
+name = "each field has its own function, and 1 of them reads the other field"
+faults = []
+counts = [0, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class PlantLazy:
+    def __init__(self, call):
+        self.call = call
+
+    def __get__(self, one, kind):
+        return self.call(one)
+
+
+class Plant:
+    @PlantLazy
+    def plant_rows(self):
+        return [1]
+
+    @PlantLazy
+    def plant_size(self):
+        return len(self.plant_rows)
+''']]
+
+[[plants]]
+name = "each row of a table has its own function, and 1 of them uses a row"
+faults = []
+counts = [0, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import dataclasses
+
+
+@dataclasses.dataclass
+class PlantRow:
+    name: str
+    call: object
+
+    def plant_go(self, path):
+        return self.call(path)
+
+
+def plant_read(path):
+    return path
+
+
+def plant_walk(path):
+    return PlantRow('a', plant_read).plant_go(path)
+
+
+PLANT_ROWS = [PlantRow('b', plant_walk), PlantRow('c', plant_read)]
+''']]
+
+[[plants]]
+name = "a function of Python makes a lambda that calls what it gets"
+faults = []
+counts = [0, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import importlib.util
+
+
+def plant_walk():
+    return importlib.util.LazyLoader.factory(plant_walk)
+''']]
+
+[[plants]]
+name = "an object of Python keeps a function, and each later line can call it"
+faults = []
+counts = [0, 2, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import json
+import threading
+
+
+def plant_read(one):
+    return json.JSONDecoder(object_hook=plant_read).decode(one)
+
+
+def plant_walk():
+    threading.Timer(0, plant_walk).run()
+''']]
+
+[[plants]]
+name = "a function of Python puts the function into a table"
+faults = []
+counts = [0, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import shutil
+
+
+def plant_read(member, path):
+    shutil.unpack_archive(member, path, filter=plant_read)
+''']]
+
+[[plants]]
+name = "a field and a table of a module of Python get a function"
+faults = []
+counts = [0, 3, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import copyreg
+import sys
+
+
+def plant_read(*rows):
+    sys.excepthook = plant_read
+    setattr(sys, 'displayhook', plant_read)
+    copyreg.dispatch_table[int] = plant_read
+    sys.excepthook(*rows)
+''']]
+
+[[plants]]
+name = "a method gives each object its function, and 1 of them uses the other object"
+faults = []
+counts = [0, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class Plant:
+    def plant_put(self, call):
+        self.call = call
+
+    def plant_go(self):
+        return self.call()
+
+
+def plant_leaf():
+    return 1
+
+
+def plant_low():
+    one = Plant()
+    one.plant_put(plant_leaf)
+    return one.plant_go()
+
+
+def plant_top():
+    one = Plant()
+    one.plant_put(plant_low)
+    return one.plant_go()
+''']]
+
+[[plants]]
+name = "the list of each object has its own function, and 1 of them uses the other object"
+faults = []
+counts = [0, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+class Plant:
+    def __init__(self, call):
+        self.calls = [call]
+
+    def plant_go(self):
+        return [one() for one in self.calls]
+
+
+def plant_leaf():
+    return 1
+
+
+def plant_low():
+    return Plant(plant_leaf).plant_go()
+
+
+def plant_top():
+    return Plant(plant_low).plant_go()
+''']]
+
+[[plants]]
+name = "a type says that a call is possible, and each call gives its own function"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+from collections.abc import Callable
+
+
+def plant_run(call: Callable[[], int] | None):
+    return call() if call else 0
+
+
+def plant_leaf():
+    return 1
+
+
+def plant_low():
+    return plant_run(plant_leaf)
+
+
+def plant_top():
+    return plant_run(plant_low)
+''']]
+
+[[plants]]
+name = "a name of a field is no text"
+faults = []
+counts = [0, 0, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+def plant_put(one):
+    setattr(one, 3, 1)
+''']]
+
+[[plants]]
+name = "a line with no object, or with 2, calls a method of Python that gives the answer of ours"
+faults = []
+counts = [0, 0, 5]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import ast
+
+
+class Plant(ast.NodeVisitor):
+    def visit_Name(self, node):
+        return 1
+
+
+class PlantOwn(ast.NodeVisitor):
+    def __init__(self):
+        self.visit = Plant().visit
+
+    def plant_walk(self, tree):
+        self.visit(tree)
+
+
+class PlantOver(Plant):
+    def visit(self, node):
+        self.at = node
+
+
+class PlantLow(ast.NodeVisitor):
+    def visit_Name(self, node):
+        self.at = node
+
+
+def plant_tell(tree, at):
+    plant_act = Plant().visit
+    plant_act(tree)
+    Plant.visit(Plant(), tree)
+    one = Plant() if at else ast.NodeVisitor()
+    one.visit(tree)
+    low = PlantLow() if at else PlantOver()
+    low.visit(tree)
+''']]
+
+[[plants]]
+name = "a lambda, a part of an object and the class of a method stand in the place of a name"
+faults = []
+counts = [0, 1, 0]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+import contextlib
+import dataclasses
+
+
+class PlantLate:
+    def __init__(self, call):
+        self.call = call
+
+    def __get__(self, one, kind):
+        return self.call(one)
+
+
+class Plant:
+    plant_go = lambda self: 1
+    if plant_go:
+        @PlantLate
+        def plant_go(self):
+            return 2
+
+    @PlantLate
+    def plant_far(self):
+        return 3
+
+    def plant_run(self):
+        return self.plant_go
+
+    def plant_cell(self, one):
+        rows = []
+
+        def plant_set():
+            nonlocal __class__
+            __class__ = one
+            rows.append(one)
+        return plant_set
+
+
+@dataclasses.dataclass
+class PlantRow:
+    name: str
+    Plant.plant_size: int = 1
+
+
+def plant_held():
+    with contextlib.ExitStack() as held:
+        held.enter_context((lambda: contextlib.nullcontext(1))())
+
+
+def plant_stop(text):
+    with (lambda: contextlib.nullcontext(text))():
+        raise ValueError(text)
+
+
+def plant_read(text):
+    return PlantRow(text)
+
+
+def plant_text(text):
+    plant_tell = '{}'.format
+    return plant_tell(text) + '{'.format(text)
+''']]

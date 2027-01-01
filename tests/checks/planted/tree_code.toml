@@ -1,0 +1,293 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = ["tree_rules", "compiler_names"]
+words = true
+names = ["plant", "other"]
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/plant.c"]
+
+[[artifact]]
+name = "other_NN"
+kind = "program.cxx"
+sources = ["src/{folder}/other.cpp"]
+"""
+
+plants = [
+    ["C5 a loop with no condition that can change", "    count++;\n", "@    for (;;)\n        count++;\n"],
+    ["C5 a loop with no condition that can change", "    count++;\n", "@    for (; true;)\n        count++;\n"],
+    ["C5 a loop with no condition that can change", "    count++;\n", "@    for (; 1;)\n        count++;\n"],
+    ["C5 a loop with no condition that can change", "    count++;\n", "@    while (true)\n        count++;\n"],
+    ["C5 a loop with no condition that can change", "    count++;\n", "@    while (!0)\n        count++;\n"],
+    ["C5 a loop with no condition that can change", "    count++;\n", "@    while (0x1)\n        count++;\n"],
+    ["C5 a loop with no condition that can change", "    count++;\n", "@    while (1 == 1)\n        count++;\n"],
+    ["C5 a loop with no condition that can change", "    count++;\n", "@    while (PLANT_TURNS)\n        count++;\n"],
+    ["C5 a loop with no condition that can change", "    count++;\n", "@    while (sizeof(given))\n        count++;\n"],
+    ["C5 a loop with no condition that can change", "    count++;\n", "@    do {\n        count++;\n    } while (1);\n"],
+    ["C5 a loop with no condition that can change", "    frames += box.held == nullptr;\n", "@    while (sizeof(given) == 4u)\n        frames += box.held == nullptr;\n"],
+    ["C5 a loop with no condition that can change", "    frames += box.held == nullptr;\n", "@    for (; true;)\n        frames += box.held == nullptr;\n"],
+    ["A5 no compiler of a target gives the macro __SANITIZE_ADDRESS__", "    count++;\n", "@#ifdef __SANITIZE_ADDRESS__\n    count++;\n#endif\n    count++;\n"],
+    ["A5 no compiler of a target gives the macro __PLANT_FAST__", "    count++;\n", "@#if defined(__PLANT_FAST__)\n    count++;\n#endif\n    count++;\n"],
+    ["A5 this #if asks __AVX2__", "    count++;\n", "@#ifdef __AVX2__\n    count++;\n#endif\n    count++;\n"],
+    ["A5 this #if asks __wasm_simd128__", "    count++;\n", "@#ifdef __wasm_simd128__\n    count++;\n#endif\n    count++;\n"],
+    ["A5 this #if asks _M_X64", "    count++;\n", "@#ifdef _M_X64\n    count++;\n#endif\n    count++;\n"],
+    {name = "a macro of a flag of the build", changes = [["plant.c", "    int32_t count = given;\n\n", "    int32_t count = given;\n\n#ifdef __OPTIMIZE__\n    count++;\n#endif\n"]], faults = []},
+    {name = "a macro of all processors of a system", changes = [["plant.c", "    int32_t count = given;\n\n", "    int32_t count = given;\n\n#ifdef __ELF__\n    count++;\n#endif\n"]], faults = []},
+    {name = "a macro that the project gives", artifact = '''
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/plant.c"]
+defines = ["__PLANT_FAST__=1"]
+
+[[artifact]]
+name = "other_NN"
+kind = "program.cxx"
+sources = ["src/{folder}/other.cpp"]
+''', changes = [["plant.c", "    int32_t count = given;\n\n", "    int32_t count = given;\n\n#ifdef __PLANT_FAST__\n    count++;\n#endif\n"]], faults = []},
+    ["A4 __argc is a name inside of the library of the system", "struct plant_row {\n", "#include <stdlib.h>\n\n@#define PLANT_COUNT __argc\n\nstruct plant_row {\n"],
+    ["A4 __argc is a name inside of the library of the system", "using other_step_t", "#include <stdlib.h>\n\n@#define OTHER_COUNT __argc\n\nusing other_step_t"],
+    ["A4 the extension __int128", "struct plant_row {\n", "#include <sched.h>\n\n@typedef unsigned __int128 plant_wide_t;\n\nstruct plant_row {\n"],
+    ["A4 the extension ___plant_free", "struct plant_row {\n", "#include <stdlib.h>\n\n@#define PLANT_COUNT ___plant_free\n\nstruct plant_row {\n"],
+    ["V4 more than 2 levels of dereference", "latest->next->a", "latest->next->next->a"],
+    ["V4 more than 2 levels of dereference", "latest->next->a", "latest->side.up->next->a"],
+    ["V4 more than 2 levels of dereference", "latest->next->a", "latest->next[1].next->next->a"],
+    ["V4 more than 2 levels of dereference", "given->next->a", "given->next->next->a"],
+    ["V4 more than 2 levels of dereference", "latest->next->a", "(*latest->next).next->next->a"],
+    ["V4 more than 2 levels of dereference", "latest->next->a", "((struct plant_row *)latest->next)->next->a"],
+    ["V4 more than 2 levels of dereference", "latest->next->a", "(latest->next + 1)->next->a"],
+    ["V4 more than 2 levels of dereference", "latest->next->a", "(latest->a > 1 ? latest->next : latest)->next->a"],
+    ["V4 more than 2 levels of dereference", "latest->next->a", "(&latest->next[1])->next->a"],
+    ["V4 more than 2 levels of dereference", "given->next->a", "(*given->next).next->next->a"],
+    {name = "levels in the number of an element and in a second value", changes = [["plant.c", "latest->next->a", "latest[latest->next->a].next->a + latest->next->a"]], faults = []},
+    ["V4 the type 'plant_file_t' hides a pointer", "struct plant_row {\n", "typedef char *plant_text_t;\n@typedef plant_text_t plant_file_t;\n\nstruct plant_row {\n"],
+    ["V4 the type 'plant_text_t' hides a pointer", "struct plant_row {\n", "@typedef typeof(char *) plant_text_t;\n\nstruct plant_row {\n"],
+    ["V4 the type 'plant_text_t' hides a pointer", "struct plant_row {\n", "@typedef _Atomic(char *) plant_text_t;\n\nstruct plant_row {\n"],
+    ["V4 the type 'plant_text_t' hides a pointer", "struct plant_row {\n", "@typedef typeof_unqual(char *[2]) plant_text_t;\n\nstruct plant_row {\n"],
+    ["V4 the type 'other_text_t' hides a pointer", "using other_step_t", "using other_words_t = char *;\n@using other_text_t = const other_words_t;\nusing other_step_t"],
+    ["V4 the type 'other_text_t' hides a pointer", "using other_step_t", "@using other_text_t = decltype(static_cast<char *>(nullptr));\nusing other_step_t"],
+    ["V4 the type 'other_text_t' hides a pointer", "using other_step_t", "template <typename item_t>\n@using other_text_t = item_t *;\nusing other_step_t"],
+    {name = "types whose end is no pointer", changes = [["plant.h", "typedef int32_t (*plant_step_t)", "#ifndef __cplusplus\ntypedef _Atomic(int32_t) plant_count_t;\ntypedef typeof(int32_t[3]) plant_list_t;\ntypedef unsigned _BitInt(24) plant_wide_t;\ntypedef plant_list_t plant_more_t;\n#endif\ntypedef struct plant_shape plant_shape_t;\ntypedef int32_t (*plant_steps_t[2])(int32_t);\ntypedef int32_t (*plant_step_t)"], ["other.hpp", "using other_step_t", "using other_plain_t = other_box_t<int32_t *>;\nusing other_kind_t = decltype(nullptr);\nusing other_step_t"]], faults = []},
+    {name = "a loop that waits for a value of the hardware", changes = [["plant.h", "typedef int32_t (*plant_step_t)", "extern const volatile uint32_t PLANT_TICKS;\n\ntypedef int32_t (*plant_step_t)"], ["plant.c", "count = given;\n\n    count++;\n", "count = given;\n\n    count++;\n    while (PLANT_TICKS < 3u)\n        count++;\n"]], faults = []},
+    ["V4 the type 'plant_point_t' hides a pointer", "struct plant_row {\n", "@typedef struct {\n    int32_t a;\n} *plant_point_t;\n\nstruct plant_row {\n"],
+    ["V4 the type 'plant_words_t' hides a pointer", "struct plant_row {\n", "@typedef char *plant_words_t[4];\n\nstruct plant_row {\n"],
+    ["V4 the type 'plant_row_t' hides a pointer", "struct plant_row {\n", "@typedef struct plant_row *plant_row_t;\n\nstruct plant_row {\n"],
+    ["V4 the type 'other_place_t' hides a pointer", "using other_step_t", "@using other_place_t = int32_t *;\nusing other_step_t"],
+    ["A3 an operator on an atomic value", "        count += atomic_load_explicit", "@        (*place)++;\n        count += atomic_load_explicit"],
+    ["A3 an operator on an atomic value", "        count += atomic_load_explicit", "@        place[0]++;\n        count += atomic_load_explicit"],
+    ["A3 an operator on an atomic value", "        count += atomic_load_explicit", "@        --*place;\n        count += atomic_load_explicit"],
+    ["A3 an operator on an atomic value", "        count += atomic_load_explicit", "@        *place = 1;\n        count += atomic_load_explicit"],
+    ["A3 an operator on an atomic value", "        count += atomic_load_explicit", "@        place[0] += 2;\n        count += atomic_load_explicit"],
+    ["A3 an operator on an atomic value", "count += atomic_load_explicit(place, memory_order_relaxed);", "count += *place;"],
+    ["A3 an operator on an atomic value", "    return atomic_load", "@    (*place)++;\n    return atomic_load"],
+    ["A3 an operator on an atomic value", "    return atomic_load", "@    *place = 1;\n    return atomic_load"],
+    ["A3 an operator on an atomic value", "    return atomic_load", "@    *place += 2;\n    return atomic_load"],
+    ["A3 an operator on an atomic value", "return atomic_load_explicit(place, memory_order_relaxed);", "return *place;"],
+    {name = "a static_assert between the fields of a structure of C", changes = [["plant.h", "    int32_t width;\n", "    int32_t width;\n    static_assert(sizeof(int32_t) == 4, \"4 bytes\");\n"]], faults = []},
+    {name = "variables with an attribute behind the name, and with brackets in the brackets of a parameter", changes = [["plant.c", "    int32_t count = given;\n", "    int32_t count = given;\n    int32_t (*act)(uint8_t data[sizeof(int32_t)]) = nullptr;\n    int32_t (*const step)(int32_t (*)(int32_t)) = nullptr;\n    uint64_t more [[maybe_unused]] = act || step ? 1 : 2;\n"]], faults = []},
+    ["X3 no check of the text finds 'single'", "    int32_t count = given;\n", "    int32_t count = given;\n@    [[maybe_unused]] int32_t (single) = 2;\n"],
+    {name = "arrays whose size has an array of its own", changes = [["plant.h", "    int32_t width;\n", "    int32_t width;\n    int32_t sides[sizeof(int32_t[2])];\n"], ["plant.c", "    int32_t count = given;\n", "    int32_t count = given;\n    [[maybe_unused]] uint8_t kept[2][sizeof(PLANT_SIDES[0])] = {};\n"], ["plant.c", "static constexpr int32_t PLANT_TURNS = 3;\n", "static constexpr int32_t PLANT_TURNS = 3;\nstatic constexpr int32_t PLANT_SIDES[2] = {1, 2};\n"], ["other.cpp", "    atomic_int place = count;\n", "    atomic_int place = count;\n    [[maybe_unused]] uint8_t kept[sizeof(words[0])] = {};\n"]], faults = []},
+    ["X3 no check of the text finds 'plant_shape'", "    int32_t width;\n", "    int32_t width;\n#ifdef __cplusplus\n    int32_t turn() const;\n#endif\n", 11],
+    ["X3 no check of the text finds 'plant_shape'", "struct plant_shape {\n", "#ifdef __cplusplus\nstruct plant_base {\n    int32_t a;\n};\n\n@struct plant_shape : plant_base {\n#else\nstruct plant_shape {\n#endif\n"],
+    ["X3 no check of the text finds 'plant_odd'", "int main(int count", "#define PLANT_HEAD int32_t plant_odd(int32_t given)\n\nPLANT_HEAD;\n\nPLANT_HEAD\n@{\n    return (given + 1);\n}\n\nint main(int count"],
+    ["X3 no check of the text finds 'other_odd'", "static int32_t other_deep(", "extern auto other_odd(int32_t given) -> int32_t;\n\nauto other_odd(int32_t given) -> int32_t\n@{\n    return given + 1;\n}\n\nstatic int32_t other_deep("],
+    ["X3 no check of the text finds 'deep_t'", "template <typename item_t>\nstruct other_box_t", "namespace other {\n\nstruct deep_t;\n\n}\n\n@struct other::deep_t {\n    int32_t a;\n};\n\ntemplate <typename item_t>\nstruct other_box_t"],
+]
+
+[files]
+"plant.h" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+#pragma once
+
+#include <stdint.h>
+
+struct plant_shape {
+    int32_t width;
+    union {
+        int32_t height;
+        struct plant_shape *next;
+    };
+    struct plant_edge {
+        int32_t bits : 3;
+    } edge;
+};
+
+typedef int32_t (*plant_step_t)(int32_t);
+typedef int32_t (*plant_quick_t)(int32_t) [[clang::preserve_most]];
+"""
+"plant.c" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+#include "plant.h"
+
+#include <stdatomic.h>
+#include <stdint.h>
+
+#define PLANT_KEEP(name) static int32_t name
+
+static constexpr int32_t PLANT_TURNS = 3;
+
+struct plant_side {
+    struct plant_row *up;
+};
+
+struct plant_row {
+    int32_t a;
+    struct plant_row *next;
+    struct plant_side side;
+};
+
+static int32_t plant_shared(atomic_int *place)
+{
+    int32_t count = 0;
+
+    do {
+        count += atomic_load_explicit(place, memory_order_relaxed);
+    } while (0);
+    return (count);
+}
+
+static int32_t plant_deep(const struct plant_row *latest)
+{
+    return (latest->next->a);
+}
+
+static int32_t plant_help(int32_t given)
+{
+    int32_t count = given;
+
+    count++;
+    return (count);
+}
+
+static int32_t plant_ends(const char *text, const int32_t *const most)
+{
+    int32_t count = 0;
+
+    for (const char *at = text; *at; at++)
+        count++;
+    while (*text && count < *most)
+        text++;
+    while (*most > count)
+        count++;
+    return (count);
+}
+
+static int32_t plant_more(int32_t given)
+{
+    static const int32_t list[3] = {1, 2, 3};
+    static const char *const name = "ab";
+    static const struct plant_row row = {.a = 2};
+    static int32_t (*const run)(int32_t) = plant_help;
+    static thread_local uint32_t left = 2;
+    static thread_local const struct plant_row *latest;
+
+    latest = given > 1 ? &row : latest;
+    left += latest != nullptr;
+    return (run(list[given & 1]) + name[0] + (int32_t)left);
+}
+
+int main(int count, char **words)
+{
+    struct plant_row row = {.a = count, .next = nullptr};
+    atomic_int place = 0;
+    plant_step_t step = plant_more;
+
+    row.next = &row;
+    return (step(count) + plant_shared(&place) + plant_deep(&row) + plant_ends(words[0], &count) > words[0][0] + PLANT_TURNS);
+}
+"""
+"other.hpp" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+#pragma once
+
+#include "plant.h"
+
+#include <stdint.h>
+
+template <typename item_t>
+struct other_box_t {
+    item_t *held;
+};
+
+using other_step_t = int32_t (*)(int32_t);
+"""
+"other.cpp" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+#include "other.hpp"
+
+#include <stdatomic.h>
+#include <stdint.h>
+
+struct other_row_t {
+    int32_t a;
+    other_row_t *next;
+};
+
+template <typename item_t>
+static item_t other_one(item_t given)
+{
+    static constexpr item_t item = 1;
+
+    return given + item;
+}
+
+static uint32_t other_help(int32_t given)
+{
+    static thread_local constinit uint32_t frames = 0;
+    static constexpr other_box_t<const int32_t> box = {.held = nullptr};
+    const auto read = [](int32_t more) -> int32_t {
+        constexpr int32_t inner = 2;
+
+        return more + inner;
+    };
+
+    frames += box.held == nullptr;
+    return frames + static_cast<uint32_t>(read(given));
+}
+
+static int32_t other_shared(atomic_int *place)
+{
+    return atomic_load_explicit(place, memory_order_relaxed);
+}
+
+static int32_t other_deep(const other_row_t *given)
+{
+    return given->next->a;
+}
+
+int main(int count, char **words)
+{
+    other_row_t row = {.a = count, .next = nullptr};
+    atomic_int place = count;
+    other_step_t step = [](int32_t given) -> int32_t { return given; };
+
+    row.next = &row;
+    if (step(other_shared(&place) + other_deep(&row)) > 4)
+        return 1;
+    return other_help(count) > static_cast<uint32_t>(other_one<int32_t>(words[0][0]));
+}
+"""

@@ -1,0 +1,308 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = {style = '', compiler_names = ': A[45]'}
+names = ["good", "take"]
+
+plants = [
+    ["L3", "body", "@    if(a > 0)\n        take(a);\n"],
+    ["L3", "body", "@    take (a);\n"],
+    ["L3", "body", "@    a ++;\n"],
+    ["L3", "body", "@    a = a<<1;\n"],
+    ["L3", "body", "@    a=1;\n"],
+    ["L3", "body", "@    a = a+1;\n"],
+    ["L3", "body", "@    take(1'000,0xFF'FF);\n"],
+    ["F6", "body", "@    /* why */\n    take(a);\n"],
+    ["F6", "body", "@    take(a); // why\n"],
+    ["H1", "body", "@    take(sizeof(struct { int32_t b; }));\n"],
+    ["H1", "body", "@    struct {\n        int32_t b;\n    } kept = {1};\n    take(kept.b);\n"],
+    ["H1", "body", "@    take((struct {\n        int32_t b;\n    }){1}.b);\n"],
+    ["L5", "body", "    if (a > 0) {\n        take(a);\n@        int32_t b = a;\n        take(b);\n    }\n"],
+    ["F8", "body", "@    assert(a++ > 0);\n"],
+    ["L2", "body", "@      take(a);\n"],
+    ["L2", "body", "    while (a > 0) {\n        a--;\n@      }\n"],
+    ["L1", "body", "@    take(a); take(a);\n"],
+    ["L1", "body", "@    while ((a = next(a)))\n        take(a);\n"],
+    ["L1", "body", "@    if (a > 0) take(a);\n"],
+    ["L1", "body", "@    take(a), take(a);\n"],
+    ["L1", "body", "@    a = b = 1;\n"],
+    ["L4", "body", "    if (a > 0) {\n@        take(a); }\n"],
+    ["L4", "body", "    if (a > 0) {\n        take(a);\n@    } take(a);\n"],
+    ["L4", "body", "    if (a > 0)\n@    {\n        take(a);\n    }\n"],
+    ["L4", "body", "@    if (a > 0) { take(a);\n    }\n"],
+    ["C2", "body", "@    a = a > 1 ? 1 : a > 0 ? 2 : 3;\n"],
+    ["C2", "body", "@    if (a > 1 ? 1 : a > 0 ? 2 : 3)\n        take(a);\n"],
+    ["C2", "body", "@    a > 0 ? take(a) : take(0);\n"],
+    ["C1", "body", "    if (a > 3)\n        a = 1;\n    else if (a > 2)\n        a = 2;\n    else if (a > 1)\n        a = 3;\n@    else\n        a = 4;\n"],
+    ["C1", "body", "    while (a > 0)\n        while (a > 1)\n@            if (a > 2)\n                a--;\n"],
+    ["C3", "body", "@    goto done;\ndone:\n    take(a);\n"],
+    ["L5", "body", "    switch (a) {\n        case 1:\n@            int32_t b = a;\n            take(b);\n    }\n"],
+    ["L5", "body", "    take(a);\n@    int32_t b = a;\n    take(b);\n"],
+    ["L5", "body", "@    int32_t b = 1, c = 2;\n\n    take(b + c);\n"],
+    ["V4", "body", "@    void (*pick)(int32_t) = take;\n\n    pick(a);\n"],
+    ["L6", "body", "    take(a);\n@\n    take(a);\n"],
+    ["L6", "body", "    int32_t b = a;\n@    take(b);\n"],
+    ["L3", "body", "@    return(a);\n"],
+    ["L3", "body", "@    take(! a);\n"],
+    ["F8", "body", "@    assert((a = 1) > 0);\n"],
+    ["A2", "body", "@    long many = a;\n\n    take(many);\n"],
+    ["A2", "body", "@    unsigned long many = a;\n\n    take(many);\n"],
+    ["A4", "body", "@    take(__builtin_expect(a, 0));\n"],
+    ["A4", "body", "@    __atomic_store_n(&a, 1, __ATOMIC_RELAXED);\n"],
+    ["A4", "body", "@    take(__sync_fetch_and_add(&a, 1));\n"],
+    ["A4", "body", "@    take(__c11_atomic_is_lock_free(4));\n"],
+    ["A4", "h", "@    #define FULL_NN() __sync_synchronize()\n"],
+    ["A5", "body", "@    __asm__(\"pause\");\n"],
+    ["A5", "body", "@#if defined(__x86_64__)\n    a = 1;\n#endif\n"],
+    ["A5", "body", "@#if defined(__x86_64__)\n    a = 1;\n#elif defined(__aarch64__)\n    a = 2;\n#endif\n"],
+    ["A5", "body", "@#ifdef __x86_64__\n    a = 1;\n#elifdef __aarch64__\n    a = 2;\n#endif\n"],
+    ["A5", "body", "@#if defined(FAST)\n    a = 1;\n#elif defined(__x86_64__)\n    a = 2;\n#endif\n"],
+    ["A5", "body", "@#if defined(FAST) && \\\n    defined(__x86_64__)\n    a = 1;\n#endif\n"],
+    ["A5", "body", "@#ifdef __AVX2__\n    a = 1;\n#endif\n"],
+    ["A5", "body", "@#ifndef __ARM_NEON\n    a = 1;\n#endif\n"],
+    ["A5", "body", "@#if defined(_M_AMD64)\n    a = 1;\n#endif\n"],
+    ["A5", "body", "@#if defined(__wasm__)\n    a = 1;\n#endif\n"],
+    ["A5", "body", "@#ifdef __x86_64__\n    a = 1;\n#else\n#endif\n"],
+    ["A5", "body", "@#ifdef __x86_64__\n    a = 1;\n#elif defined(__aarch64__)\n    a = 2;\n#else\n    #error no code\n#endif\n"],
+    ["A5", "body", "@#ifdef __x86_64__\n    a = 1;\n#else\n    #warning no code\n#endif\n"],
+    ["A5", "body", "@#ifdef _WIN23\n    a = 1;\n#else\n    a = 2;\n#endif\n"],
+    ["A5", "body", "@#ifdef __x86_46__\n    a = 1;\n#else\n    a = 2;\n#endif\n"],
+    ["A3", "body", "@    atomic_store(place, a);\n"],
+    ["A3", "body", "@    atomic_load(place, a);\n"],
+    ["A3", "body", "@    atomic_exchange(place, a);\n"],
+    ["A3", "body", "@    atomic_compare_exchange_strong(place, a);\n"],
+    ["A3", "body", "@    atomic_compare_exchange_weak(place, a);\n"],
+    ["A3", "body", "@    atomic_fetch_add(place, a);\n"],
+    ["A3", "body", "@    atomic_fetch_sub(place, a);\n"],
+    ["A3", "body", "@    atomic_fetch_or(place, a);\n"],
+    ["A3", "body", "@    atomic_fetch_xor(place, a);\n"],
+    ["A3", "body", "@    atomic_fetch_and(place, a);\n"],
+    ["A3", "body", "@    atomic_flag_test_and_set(place, a);\n"],
+    ["A3", "body", "@    atomic_flag_clear(place, a);\n"],
+    ["L2", "c", "static const int32_t TAB_NN =\n@\t4;\n"],
+    ["L3", "c", "@static const int32_t END_NN = 4; \n"],
+    ["L3", "c", "@static const int32_t PAIR_NN[] = {1,2};\n"],
+    ["L3", "c", "@static const size_t SIZE_NN = sizeof (int32_t);\n"],
+    ["V3", "h", "@void pointNN(char* name);\n"],
+    ["V3", "h", "@void apartNN(char * name);\n"],
+    ["V4", "h", "@void levelsNN(char ***names);\n"],
+    ["A2", "h", "@void looseNN(long many);\n"],
+    ["H4", "h", "@    #define ITEMS_NN { float x; float y; }\n"],
+    ["H4", "h", "@    #define FIRST_NN { float x; \\\n        float y; \\\n    }\n"],
+    ["H4", "h", "@    #define NONE_NN { \\\n    }\n"],
+    ["H4", "h", "@    #define LAST_NN { \\\n        float x; \\\n        }\n"],
+    ["H4", "h", "@    #define NEAR_NN { \\\n      float x; \\\n    }\n"],
+    ["H4", "h", "@    #define GROUP_NN { \\\n        (x) \\\n    }\n"],
+    ["H4", "h", "@    #define PAIRS_NN { \\\n        float x; float y; \\\n    }\n"],
+    ["G3", "c", "@# error \"no\"\n"],
+    ["G3", "c", "@/* a */#include <a_NN.h>\n"],
+    ["G3", "c", "@#\\\ninclude <a_NN.h>\n"],
+    ["G3", "c", "@#inc\\\nlude <a_NN.h>\n"],
+    ["G3", "c", "@#include \\\n<a_NN.h>\n"],
+    ["G3", "c", "@#include /* a */ <a_NN.h>\n"],
+    ["G3", "c", "@#ifdef /* a */ A_NN\n#endif\n"],
+    ["G3", "c", "@#define READY_\\\nNN 1\n"],
+    ["G3", "c", "@#define CALL_NN\\\n(a) take(a)\n"],
+    ["G3", "c", "@#\\\n\n"],
+    ["G3", "c", "@#ifdef A_\\\nNN\n#endif\n"],
+    ["H2", "h", "@    #pragma once\n"],
+    ["F2", "h", "@void doItNN(void);\n"],
+    ["F6", "c", "@/* why */\n"],
+    ["V1", "h", "@    #define lowNN(a) (a)\n"],
+    ["H5", "h", "@    #define NAME_NN(a) #a\n"],
+    ["H5", "h", "@    #define JOIN_NN(a, b) a ## b\n"],
+    ["H5", "h", "@    #define LOG_NN(...) take(__VA_ARGS__)\n"],
+    ["H3", "h", "@    #define ZERO_NN 0\n"],
+    ["H3", "h", "@    #define SAME_NN OTHER_LIMIT\n"],
+    ["H3", "h", "@    #define TWICE_NN(a) take(a); take(a)\n"],
+    ["H1", "c", "@#define LEFT_NN(a) (a)\n"],
+    ["G3", "c", "#ifdef READY_NN\n@#error \"no\"\n#endif\n"],
+    ["H5", "c", "@#undef READY_NN\n"],
+    ["H2", "c", "@#pragma once\n"],
+    ["V5", "h", "@typedef enum : uint8_t { ONE_NN, TWO_NN = 2, SIX_NN } someNN_t;\n"],
+    ["H6", "c", "static const int32_t EARLY_NN = 1;\n@#include <stdint.h>\n"],
+    ["H1", "c", "@struct laterNN;\n"],
+    ["H1", "c", "@static const struct {\n    int32_t a;\n} ROW_NN[] = {{1}};\n"],
+    ["H1", "c", "@[[maybe_unused]] static const struct placeNN {\n    int32_t a;\n} SPOT_NN = {1};\n"],
+    ["H1", "c", "@static const enum modeNN : uint32_t { LOW_NN, HIGH_NN } MODE_NN = LOW_NN;\n"],
+    ["H1", "c", "@union {\n    float f;\n    uint32_t u;\n} const BITS_NN = {1.0f};\n"],
+    ["H1", "c", "@static const volatile struct {\n    int32_t a;\n} HEARD_NN = {1};\n"],
+    ["H1", "c", "@alignas(16) static const struct {\n    int32_t a;\n} WIDE_NN[] = {{1}};\n"],
+    ["H1", "c", "@void declaredNN(void);\n"],
+    ["V1", "h", "@struct PointNN;\n"],
+    ["V1", "h", "@typedef struct { int32_t CountNN; } fieldNN_t;\n"],
+    ["V1", "h", "@typedef enum : uint8_t { lowNN } levelNN_t;\n"],
+    ["F2", "h", "@void DoItNN(void);\n"],
+    ["H1", "h", "@static void heldNN(void)\n{\n    take(1);\n}\n"],
+    ["H1", "c", "@static inline void fastNN(void)\n{\n    take(1);\n}\n"],
+    ["F7", "h", "@int32_t valueNN(void);\n"],
+    ["F7", "c", "@static int32_t givenNN(void)\n{\n    return (0);\n}\n"],
+    ["G5", "c", "@void openNN(void)\n{\n    take(1);\n}\n"],
+    ["F5", "h", "@void noneNN();\n"],
+    ["F5", "h", "@void manyNN(char *a, char *b, char *c, char *d, char *e)\n    __attribute__((nonnull(1)));\n"],
+    ["V4", "h", "@void chosenNN(int32_t (*pick)(int32_t));\n"],
+    ["V4", "h", "typedef void (*callNN_t)(int32_t);\n@void usedNN(callNN_t run);\n"],
+    ["V1", "h", "@void namedNN(int32_t Count);\n"],
+    ["F5", "h", "@void copyNN(struct place p);\n"],
+    ["F8", "c", "static void bareNN(void)\n@{\n    take(1);\n    take(1);\n    take(1);\n    take(1);\n    take(1);\n    take(1);\n    take(1);\n    take(1);\n    take(1);\n    take(1);\n    take(1);\n}\n"],
+    ["F4", "c", "static void tallNN(int32_t a)\n@{\n    assert(a > 0);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n    take(a);\n}\n"],
+    ["F2", "c", "@static void DoNN(void)\n{\n    take(1);\n}\n"],
+    ["L4", "c", "@static void flatNN(void) {\n    take(1);\n}\n"],
+    ["L4", "c", "static void shutNN(void)\n{\n@    take(1); }\n"],
+    ["A3", "h", "@void sharedNN(_Atomic int32_t *a);\n"],
+    ["A3", "top", "@#include <threads.h>\n"],
+    ["A4", "h", "@[[gnu::packed]] void packedNN(void);\n"],
+    ["H2", "    #define GOOD_H\n", "", 1],
+    ["H1", "c", "static const char TEXT_NN[] = \"a\\\nb\";\n\n@#define LEFT_NN(a) (a)\n"],
+    ["C3", "c", "static void coldNN(void) [[gnu::cold]]\n{\n@    goto done;\ndone:\n    take(1);\n}\n"],
+    ["C3", "c", "static void (*pickNN(void))(void)\n{\n@    goto done;\ndone:\n    take(1);\n}\n"],
+    ["C3", "c", "static void (plainNN)(void)\n{\n@    goto done;\ndone:\n    take(1);\n}\n"],
+    ["C3", "c", "static char (*rowsNN(void))[4]\n{\n@    goto done;\ndone:\n    take(1);\n}\n"],
+    ["G3", "c", "@#ifdef READY_NN\nstatic void headNN(int32_t a)\n{\n#else\nstatic void headNN(void)\n{\n#endif\n    take(1);\n}\n"],
+    ["C3", "c", "#ifdef READY_NN\nstatic void turnNN(int32_t a)\n{\n#else\nstatic void turnNN(void)\n{\n#endif\n    take(1);\n}\n\nstatic void afterNN(void)\n{\n@    goto done;\ndone:\n    take(1);\n}\n"],
+    ["A4", "h", "@    #define NEVER_NN() __builtin_unreachable()\n"],
+    ["A4", "h", "@    #define ASSUME_NN(x) __builtin_assume(x)\n"],
+    ["A4", "h", "@    #define PACK_NN [[gnu::packed]]\n"],
+    ["A5", "h", "@    #define PAUSE_NN() __asm__(\"pause\")\n"],
+    ["C3", "h", "@    #define FAIL_NN(x) if (x) goto fail\n"],
+    ["A2", "h", "@    #define BIG_NN(x) unsigned long x\n"],
+    ["A3", "h", "@    #define AT_NN _Atomic\n"],
+    ["A3", "h", "@    #define ADD_NN(x) atomic_fetch_add(x, 1)\n"],
+    ["C2", "h", "@    #define ACT_NN(a, b, c) ((a) ? (b) ? 1 : 2 : (c))\n"],
+    ["C5", "h", "@    #define LOOP_NN(x) while (1) x\n"],
+    ["A4", "h", "    #define LATE_NN() \\\n@        __builtin_unreachable()\n"],
+    ["H3", "h", "@    #define VALUE_NN (uint32_t)4\n"],
+    ["H3", "h", "@    #define VALUE_NN UINT32_C(4)\n"],
+    ["H3", "h", "@    #define VALUE_NN ~0u\n"],
+    ["H3", "h", "@    #define VALUE_NN true\n"],
+    ["H3", "h", "@    #define VALUE_NN (OTHER_NN | LAST_NN)\n"],
+    ["H3", "h", "@    #define VALUE_NN sizeof(int32_t)\n"],
+    ["H3", "h", "@    #define VALUE_NN L\"abc\"\n"],
+    ["H3", "h", "@    #define VALUE_NN .5f\n"],
+    ["H3", "h", "@    #define VALUE_NN (OTHER_NN * 4)\n"],
+    ["H3", "h", "@    #define VALUE_NN OTHER_NN + 1\n"],
+    ["F8", "body", "@    assert(a += 1);\n"],
+    ["F8", "body", "@    assert(a -= 1);\n"],
+    ["F8", "body", "@    assert(a *= 1);\n"],
+    ["F8", "body", "@    assert(a /= 1);\n"],
+    ["F8", "body", "@    assert(a %= 1);\n"],
+    ["F8", "body", "@    assert(a &= 1);\n"],
+    ["F8", "body", "@    assert(a |= 1);\n"],
+    ["F8", "body", "@    assert(a ^= 1);\n"],
+    ["F8", "body", "@    assert(a <<= 1);\n"],
+    ["F8", "body", "@    assert(a >>= 1);\n"],
+    ["L1", "body", "@    if (a += 1)\n        take(a);\n"],
+    ["L1", "body", "@    while (a -= 1)\n        take(a);\n"],
+    ["L1", "body", "@    a = b += 1;\n"],
+    ["L1", "body", "@    a += b = 1;\n"],
+    ["L1", "body", "@    a = (b = 1);\n"],
+    ["C2", "body", "@    (a > 0 ? take(a) : take(0));\n"],
+    ["C2", "body", "@    take((a > 1 ? 1 : 2) ? 3 : 4);\n"],
+    ["A4", "c", "@#pragma pack(push, 1)\n"],
+    ["A4", "c", "@#pragma clang optimize off\n"],
+    ["A4", "c", "@#pragma weak take\n"],
+    ["A4", "c", "@#pragma comment(lib, \"x\")\n"],
+    ["A4", "c", "@#pragma GCC diagnostic ignored \"-Wconversion\"\n"],
+    ["A4", "body", "@    _Pragma(\"GCC diagnostic ignored \\\"-Wconversion\\\"\")\n    take(a);\n"],
+    ["A4", "body", "@    __extension__ take(a);\n"],
+    ["G3", "body", "    if (a > 1) {\n        take(1);\n@#ifdef READY_NN\n    } else {\n#endif\n        take(2);\n    }\n"],
+    ["G3", "c", "static void cut_NN(void)\n{\n    take(1);\n@#ifdef __cplusplus\n}\n#endif\n"],
+    ["G3", "body", "@#ifdef __cplusplus\n    take(1 +\n#else\n    take(2 +\n#endif\n        a);\n"],
+    ["G3", "h", "@    #ifdef __cplusplus\nextern \"C\" {\n    #endif\n"],
+    {name = "a linkage at the end of a text that somebody writes", changes = [["good.h", "\n#endif\n", "\n#endif\n\nextern \"C\" {"]], faults = []},
+    {name = "a linkage behind a branch", changes = [["good.h", "    #include <stdint.h>\n", "    #include <stdint.h>\n\n    #ifdef __cplusplus\nextern \"C\" {\n    #endif\n"], ["good.h", "\n#endif", "\n    #ifdef __cplusplus\n}\n    #endif\n\n#endif"]], faults = []},
+    ["H2", "    #define GOOD_H\n", "    #define OTHER_H\n", 1],
+    {name = "a name that starts with return", changes = [["good.c", "    take(a);\n", "    return_value = a;\n    returned(a);\n"]], faults = []},
+    {name = "directives that a search finds", changes = [["good.c", "static void good_run", "#if(A_NN)\n#elif!defined(B_NN)\n#else // why\n#endif /* why */\n#if A_NN\n    #include<a_NN.h>\n#endif // why\n#\n#define HOLDS_NN\\\n    (1 > 0)\n\nstatic void good_run"], ["good.h", "void take(int32_t a);\n", "void take(int32_t a);\n\n    #define CALL_NN(a)\\\n        take(a)\n    #pragma once\n"]], faults = [["F6", "good.c", 23], ["F6", "good.c", 24], ["H6", "good.c", 26], ["F6", "good.c", 27], ["H1", "good.c", 29], ["H3", "good.c", 29], ["H2", "good.h", 31]]},
+    {name = "a condition of 2 lines", changes = [["good.c", "static void good_run", "#if defined(A_NN) && \\\n    defined(B_NN)\n#else\n#endif\n\nstatic void good_run"]], faults = []},
+    {name = "a parameter whose size has an array of its own", changes = [["good.h", "void take(int32_t a);\n", "void take(int32_t a);\nvoid sides_NN(int32_t into[sizeof(int32_t[2]) + GOOD_LIMIT]);\n"]], faults = []},
+    {name = "a ternary in each of 2 arguments", changes = [["good.c", "    take(a);\n", "    pick(a > 1 ? 1 : 2, a > 3 ? 3 : 4);\n"]], faults = []},
+    {name = "a branch that opens and closes its brackets", changes = [["good.c", "static void good_run", "#ifdef READY_NN\nstatic void early_NN(void)\n{\n    take(1);\n}\n\n#else\nstatic void early_NN(void)\n{\n    take(2);\n}\n\n#endif\n\nstatic void good_run"]], faults = []},
+    {name = "a text of values with a comma", changes = [["good.h", "void take(int32_t a);\n", "    #define TEXTS_NN \\\n        \"a\", \\\n        \"b\",\n\nvoid take(int32_t a);\n"]], faults = []},
+    {name = "an export of Windows and an import of WebAssembly", changes = [["good.h", "void take(int32_t a);\n", "    #define EXPORT_NN(name) [[gnu::dllexport]] void name(void)\n    #define IN_NN(name) \\\n        [[clang::import_module(\"a\"), clang::import_name(#name)]]\n\nvoid take(int32_t a);\n"]], faults = []},
+    ["O3", "static void good_run", "static void morea_NN(void)\n{\n    take(1);\n}\n\nstatic void moreb_NN(void)\n{\n    take(1);\n}\n\nstatic void morec_NN(void)\n{\n    take(1);\n}\n\nstatic void mored_NN(void)\n{\n    take(1);\n}\n\nstatic void moree_NN(void)\n{\n    take(1);\n}\n\n@static void good_run"],
+    ["G2", "}\n\nvoid take", "}\n\n\nvoid take", 25],
+    ["F3", "    take(a);\n", "    take(a + 11111111111111111111111111111111111111111111111111111111111111111);\n"],
+    ["A4", "body", "@    __forceinline take(a);\n"],
+    ["F8", "h", "@    #define NDEBUG\n"],
+    {name = "names that a header of the intrinsics gives", changes = [["good.c", "#include \"good.h\"\n", "#include \"good.h\"\n\n#include <arm_acle.h>\n#include <immintrin.h>\n"], ["good.c", "    take(a);\n", "    take(__rbit(a));\n    take(__rdtsc() > 1);\n    take(sizeof(__m128i_u));\n"]], faults = []},
+    {name = "names of the header of the intrinsics on Windows", changes = [["good.c", "#include \"good.h\"\n", "#include \"good.h\"\n\n#include <intrin.h>\n"], ["good.c", "    take(a);\n", "    take(__rdtsc() > 1);\n    take(__popcnt(1u) > 1);\n"]], faults = []},
+    {name = "a macro of the library of the system", changes = [["good.c", "#include \"good.h\"\n", "#include \"good.h\"\n\n#include <stdlib.h>\n"], ["good.c", "    take(a);\n", "#ifdef __GLIBC__\n    take(1);\n#else\n    take(2);\n#endif\n"]], faults = []},
+    {name = "a macro of ours that asks the processor", changes = [["good.h", "void take(int32_t a);\n", "    #define FAST_NN defined(__x86_64__)\n\nvoid take(int32_t a);\n"], ["good.c", "    take(a);\n", "#if FAST_NN\n    take(1);\n#endif\n"]], faults = [["A5", "good.c", 23]]},
+    {name = "a macro of ours in an #if of a processor", changes = [["good.h", "void take(int32_t a);\n", "    #ifdef __x86_64__\n        #define WIDE_NN(a) ((a) > 1)\n    #else\n        #define WIDE_NN(a) ((a) > 2)\n    #endif\n\n    #define LONG_NN(a) WIDE_NN(a)\n\nvoid take(int32_t a);\n"], ["good.c", "    take(a);\n", "#if LONG_NN(3)\n    take(1);\n#endif\n"]], faults = [["A5", "good.c", 23]]},
+]
+
+[files]
+"good.h" = '''
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+/*
+===============================================================================
+
+good is what the check reads.
+
+===============================================================================
+*/
+
+#ifndef GOOD_H
+    #define GOOD_H
+
+    #include <stdint.h>
+
+constexpr int32_t GOOD_LIMIT = 4;
+
+typedef struct {
+    int32_t x;
+    int32_t y[2];
+} good_t;
+
+void take(int32_t a);
+
+#endif
+'''
+"good.c" = '''
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+/*
+===============================================================================
+
+good is what the check reads.
+
+===============================================================================
+*/
+
+#include "good.h"
+
+#include <assert.h>
+
+static const int32_t GOOD_FIRST = 4;
+
+static void good_run(int32_t a)
+{
+    take(a);
+}
+
+void take(int32_t a)
+{
+    good_t kept = {.x = a};
+
+    assert(a > 0);
+    if (a > GOOD_FIRST)
+        good_run(kept.x);
+}
+'''
+
+[places]
+body = ["    take(a);\n", "{}"]
+h = ["void take(int32_t a);\n", "{}\nvoid take(int32_t a);\n"]
+c = ["static void good_run", "{}\nstatic void good_run"]
+top = ["#include <assert.h>\n", "{}#include <assert.h>\n"]

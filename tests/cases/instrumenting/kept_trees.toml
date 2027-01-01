@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[case]]
+name = "after each change, a run with kept syntax trees gives the answer of the code"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/kept_trees", "{seeds}", "{build}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
+
+[[case.false]]
+name = "part 1 of 2"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/kept_trees", "{seeds}", "{build}", "{case}", "faults", "1/2"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 2 of 2"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/kept_trees", "{seeds}", "{build}", "{case}", "faults", "2/2"]
+breaks = "lacks"

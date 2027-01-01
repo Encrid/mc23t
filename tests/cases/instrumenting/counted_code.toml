@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[case]]
+name = "the counted code does the same as the code that ships, and its report has each branch that did not run"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_code", "{seeds}", "{build}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
+
+[[case.false]]
+name = "part 1 of 6"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_code", "{seeds}", "{build}", "{case}", "faults", "1/6"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 2 of 6"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_code", "{seeds}", "{build}", "{case}", "faults", "2/6"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 3 of 6"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_code", "{seeds}", "{build}", "{case}", "faults", "3/6"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 4 of 6"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_code", "{seeds}", "{build}", "{case}", "faults", "4/6"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 5 of 6"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_code", "{seeds}", "{build}", "{case}", "faults", "5/6"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 6 of 6"
+run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_code", "{seeds}", "{build}", "{case}", "faults", "6/6"]
+breaks = "lacks"

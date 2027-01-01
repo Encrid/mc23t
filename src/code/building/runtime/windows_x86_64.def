@@ -1,0 +1,7 @@
+LIBRARY ntdll.dll
+EXPORTS
+___chkstk_ms == __chkstk
+fill_memory == memset
+memcmp
+move_memory == memmove
+strlen

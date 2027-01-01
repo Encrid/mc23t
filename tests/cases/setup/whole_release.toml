@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[case]]
+name = "a release holds only what its tag names, with its notes and its digests"
+run = ["{python}", "tests/projects/rule.py", "setup/whole_release", "{seeds}", "{build}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
+false = { run = ["{python}", "tests/projects/rule.py", "setup/whole_release", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

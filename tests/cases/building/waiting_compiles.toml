@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[case]]
+name = "a source that the build makes is compiled when its maker has written it"
+run = ["{python}", "tests/projects/rule.py", "building/waiting_compiles", "{seeds}", "{build}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
+false = { run = ["{python}", "tests/projects/rule.py", "building/waiting_compiles", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

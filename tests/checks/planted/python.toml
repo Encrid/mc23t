@@ -1,0 +1,239 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = ["python_style"]
+names = ["plant"]
+
+plants = [
+    ["P2", "body", "@    count = 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1\n"],
+    ["P3", "end", "@def plant_long():\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n    print(1)\n"],
+    ["P4 2", "end", "@import json\n\nprint(json)\n"],
+    ["P4 2", "body", "@    import json\n    count += len(json.dumps(count))\n"],
+    ["P4 3", "imports", "@from json import *\n"],
+    ["P4 2", "imports", "@import json\n"],
+    ["P4", "import os\n", "@import json\nimport os\n"],
+    ["P4", "import os\nimport subprocess\n", "import subprocess\n@import os\n"],
+    ["P4", "import os\nimport subprocess\nfrom pathlib import Path\n", "import os\nfrom pathlib import Path\n@import subprocess\n"],
+    ["P5", "end", "@def plantMore():\n    return 1\n"],
+    ["P5", "end", "@class plant_kind:\n    pass\n"],
+    ["P5", "end", "@def plant_less(Count):\n    return Count\n"],
+    ["P5", "end", "def plant_outer():\n@    def plantIn():\n        return 1\n    return plantIn\n"],
+    ["P5", "end", "class PlantOuter:\n    def plant_run(self):\n@        def plantIn():\n            return self\n        return plantIn\n"],
+    ["P5", "end", "class PlantOuter:\n    class PlantDeep:\n@        def plantIn(self):\n            return self\n"],
+    ["P5", "end", "if PLANT_LIMIT:\n@    async def plantIn():\n        return 1\n"],
+    ["P5", "end", "@print(lambda Count: Count)\n"],
+    ["P5", "end", "@def plant_less(count: (lambda Count: Count)):\n    return count\n"],
+    ["P5", "end", "@def plant_less(*Rest):\n    return Rest\n"],
+    ["P5", "end", "@def plant_less(**More):\n    return More\n"],
+    ["P5", "end", "@def plant_less(*, Only):\n    return Only\n"],
+    ["P5", "end", "@def plant_less(First, /):\n    return First\n"],
+    ["P5", "end", "@plant_level = 3\n"],
+    ["P5", "end", "@plant_level: int = 3\n"],
+    ["P5", "end", "@plant_level: int\n"],
+    ["P6", "body", "@    count += plant_unknown\n"],
+    ["P6", "body", "@    subprocess = 1\n    count += subprocess\n"],
+    ["P6", "end", "@def plant_run(words):\n    return words\n"],
+    ["P6", "end", "@def plant_other():\n    return 1\n"],
+    ["P6", "body", "    if count:\n        count += 1\n    else:\n        def more():\n            return 1\n\n@        def more():\n            return 2\n        count += more()\n"],
+    ["P6", "body", "    try:\n        count += 1\n    finally:\n        def more():\n            return 1\n\n@        def more():\n            return 2\n        count += more()\n"],
+    ["P6", "\n\ndef plant_free():\n    return 2\n", "", 1],
+    ["P6", "end", "@def plant_typed(text: 'two words'):\n    return text\n"],
+    ["P6", "end", "@def plant_typed(text) -> 'list[\"two words\"]':\n    return [text]\n"],
+    ["P7", "body", "    try:\n        count += 1\n@    except:\n        count += 2\n"],
+    ["P7", "body", "@    count += len(subprocess.run(text, shell=True).args)\n"],
+    ["P7", "body", "@    count += len(subprocess.run([text], text=True).args)\n"],
+    ["P7", "import os\nimport subprocess\n", "import os\nimport subprocess\nimport subprocess as sp\n\n@print(sp.Popen('a', text=True))\n"],
+    ["P7", "imports", "from subprocess import check_output as asked\n\n@print(asked('a', universal_newlines=True))\n"],
+    ["P7", "body", "@    count += len(path.read_text())\n"],
+    ["P7", "body", "@    count += path.write_text(text)\n"],
+    ["P7", "body", "@    with open(text) as file:\n        count += len(file.read())\n"],
+    ["P7", "body", "@    with open(text, 'w') as file:\n        count += file.write(text)\n"],
+    ["P8", "end", "@def plant_down(count):\n    return plant_down(count - 1) if count else 0\n"],
+    ["P8", "end", "@def plant_left(count):\n    return plant_right(count - 1) if count else 0\n\n\ndef plant_right(count):\n    return plant_left(count)\n"],
+    ["P8", "end", "class PlantTree:\n    def __init__(self, count):\n        self.count = count\n\n@    def plant_walk(self):\n        self.count -= 1\n        return self.plant_walk() if self.count else 0\n"],
+    ["P8", "end", "class PlantTree:\n@    def plant_walk(self, count):\n        return plant_start(count - 1) if count else 0\n\n\ndef plant_start(count):\n    tree = PlantTree()\n    return tree.plant_walk(count)\n"],
+    ["P8", "end", "class PlantTree:\n    def __init__(self):\n        self.lower = PlantLower()\n\n@    def plant_walk(self, count):\n        return self.lower.plant_step(count)\n\n\nclass PlantLower:\n    def plant_step(self, count):\n        return PlantTree().plant_walk(count - 1) if count else 0\n"],
+    ["P8", "end", "class PlantTree:\n@    def plant_walk(self, count):\n        return self.plant_next(count - 1) if count else 0\n\n\nclass PlantTall(PlantTree):\n    def plant_next(self, count):\n        return super().plant_walk(count)\n\n    def plant_low(self, count):\n        return self.plant_walk(count)\n"],
+    ["P8", "end", "class PlantTree:\n@    def __init__(self, count):\n        self.next = PlantTree(count - 1) if count else None\n"],
+    ["P8", "end", "class PlantTree:\n@    def __call__(self, count):\n        return self(count - 1) if count else 0\n"],
+    ["P8", "end", "@def plant_each(count):\n    yield count\n    if count:\n        yield from plant_each(count - 1)\n"],
+    ["P8", "end", "def plant_outer(count):\n@    def plant_inner(left):\n        return plant_inner(left - 1) if left else 0\n    return plant_inner(count)\n"],
+    ["P8", "end", "@def plant_outer(count):\n    def plant_inner(left):\n        return plant_outer(left - 1)\n    return plant_inner(count) if count else 0\n"],
+    ["P8", "end", "@def plant_sum(parts):\n    return sum(map(plant_sum, parts)) if isinstance(parts, list) else parts\n"],
+    ["P8", "end", "@def plant_ask(name, count):\n    return PLANT_TABLE[name](name, count - 1) if count else 0\n\n\nPLANT_TABLE = {'ask': plant_ask}\n"],
+    ["P8", "end", "@PLANT_SMALL = lambda count: PLANT_SMALL(count - 1) if count else 0\n"],
+    ["P8", "\n\ndef plant_other():\n    return 2\n", "\nimport plant\n\n\n@def plant_other():\n    return plant.plant_more(1, '')\n"],
+    ["P9", "end", "def plant_lone(text):\n@    Path(text).exists()\n"],
+    ["P9", "end", "def plant_lone(text):\n@    Path(text).resolve()\n"],
+    ["P9", "end", "def plant_lone(text):\n@    Path(text).read_text(encoding='utf-8')\n"],
+    ["P9", "end", "def plant_lone(text):\n@    Path('a').write_text(text, encoding='utf-8')\n"],
+    ["P9", "end", "import re\n\n\ndef plant_lone(text):\n@    re.sub('a', 'b', text)\n"],
+    ["P9", "end", "import json\n\n\ndef plant_lone(text):\n@    json.loads(text)\n"],
+    ["P9", "end", "import shutil\n\n\ndef plant_lone(text):\n@    shutil.which(text)\n"],
+    ["P9", "end", "def plant_lone(text):\n@    subprocess.check_output([text], encoding='utf-8')\n"],
+    ["P9", "body", "@    len(text)\n"],
+    ["P9", "body", "@    plant_run([text])\n"],
+    ["P9", "body", "@    plant_far.plant_other()\n"],
+    ["P9", "body", "@    Plant(count, text)\n"],
+    ["P9", "body", "@    Plant(count, text).plant_size()\n"],
+    ["P9", "body", "@    os.write(1, text.encode())\n"],
+    ["P9", "body", "    rows = {}\n@    rows.setdefault(count, text)\n"],
+    ["P9", "body", "@    _ = plant_run([text])\n"],
+    ["P9", "end", "def plant_through(words):\n    return plant_run(words)\n\n\ndef plant_lone(words):\n@    plant_through(words)\n"],
+    ["P9", "end", "def plant_rows(count):\n    yield count\n\n\ndef plant_lone(count):\n@    plant_rows(count)\n"],
+    ["P9", "end", "def plant_kept(text):\n    try:\n        raise SystemExit(text)\n    except SystemExit:\n        print(text)\n\n\ndef plant_lone(text):\n@    count = plant_kept(text)\n    return count\n"],
+    ["P9", "end", "def plant_kept(text):\n    try:\n        print(text)\n    except OSError:\n        raise SystemExit(text)\n    else:\n        print(text)\n\n\ndef plant_lone(text):\n@    count = plant_kept(text)\n    return count\n"],
+    ["P9", "import html\nimport os\nimport subprocess\nfrom pathlib import Path\n\nimport plant_far\n\nPLANT_LIMIT = 3\n", "import contextlib\nimport html\nimport os\nimport subprocess\nfrom pathlib import Path\n\nimport plant_far\n\nPLANT_LIMIT = 3\n\n\ndef plant_kept(text):\n    with contextlib.suppress(SystemExit):\n        raise SystemExit(text)\n\n\ndef plant_lone(text):\n@    count = plant_kept(text)\n    return count\n"],
+    ["P9", "end", "class PlantGate:\n    def __enter__(self):\n        return self\n\n    def __exit__(self, kind, error, trace):\n        return kind is SystemExit\n\n\ndef plant_kept(text):\n    with PlantGate():\n        raise SystemExit(text)\n\n\ndef plant_lone(text):\n@    count = plant_kept(text)\n    return count\n"],
+    ["P9", "body", "@    count = plant_told(text) or count\n"],
+    ["P9", "end", "class PlantTall(Plant):\n    def plant_lone(self):\n@        self.plant_size()\n"],
+    ["P9", "body", "@    count == 1\n"],
+    ["P9", "body", "@    path.name\n"],
+    ["P9", "body", "@    count\n"],
+    ["P9", "body", "@    text and plant_told(text)\n"],
+    ["P9 2", "body", "@    [plant_told(one) for one in text]\n"],
+    ["P9", "body", "@    _, _ = plant_run([text]), count\n"],
+    ["P9", "body", "@    _ = __ = plant_run([text])\n"],
+    ["P9", "body", "@    _: object = plant_run([text])\n"],
+    ["P9", "body", "@    count += len(text) if (_ := plant_run([text])) else 0\n"],
+    ["P9", "body", "@    with open(path, 'rb') as _:\n        count += 1\n"],
+    ["P9", "body", "@    os.getpid()\n"],
+]
+
+[places]
+imports = ["from pathlib import Path\n", "from pathlib import Path\n{}"]
+body = ["    for at in range(PLANT_LIMIT):\n", "{}    for at in range(PLANT_LIMIT):\n"]
+end = ["    return subprocess.run(words, check=True)\n", "    return subprocess.run(words, check=True)\n\n\n{}"]
+
+[files]
+"plant.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant adds numbers, and starts a program.
+"""
+import html
+import os
+import subprocess
+from pathlib import Path
+
+import plant_far
+
+PLANT_LIMIT = 3
+PLANT_TEXTS = {at: html.escape(str(at)) for at in range(PLANT_LIMIT)}
+os.environ['PLANT_LEVEL'] = PLANT_TEXTS[0]
+
+
+class Plant:
+    def __init__(self, count, file):
+        self.count, self.file = count, file
+
+    def plant_close(self):
+        self.file.close()
+
+    def plant_size(self):
+        return self.count
+
+
+class PlantBox:
+    def __init__(self, words):
+        self.plant_close = subprocess.Popen(words)
+
+
+def plant_shut(plants):
+    for one in plants:
+        one.plant_close()
+    os.environ.clear()
+
+
+def plant_more(count, text):
+    path = Path(text)
+    for at in range(PLANT_LIMIT):
+        count += at + plant_far.plant_other()
+    with open(path, 'rb') as file:
+        count += len(file.read())
+    rows = {}
+    rows.update(text=path.read_text(encoding='utf-8'))
+    plant_told(text)
+    plant_passed(text)
+    return os.sep + rows['text'] + str(Plant(count, file).count)
+
+
+def plant_told(text):
+    print(text)
+
+
+def plant_passed(text):
+    return plant_told(text) if text else print(PLANT_TEXTS)
+
+
+def plant_ended(status):
+    try:
+        print(status)
+    finally:
+        os._exit(status)
+
+
+def plant_stopped():
+    plant_ended(1)
+
+
+def plant_quit(text):
+    try:
+        path = Path(text)
+    except ValueError:
+        raise SystemExit(text) from None
+    else:
+        with open(path, 'rb') as file:
+            raise SystemExit(file.read())
+
+
+def plant_needed(text):
+    return text or plant_quit(text) or plant_stopped()
+
+
+def plant_run(words):
+    return subprocess.run(words, check=True)
+'''
+"plant_far.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant_far has 1 more function.
+"""
+
+
+def plant_other():
+    return 2
+'''
+"posix.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""posix gives what Linux has.
+"""
+
+
+def plant_lock():
+    return 1
+
+
+def plant_free():
+    return 2
+'''
+"windows.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""windows gives what Windows has.
+"""
+
+
+def plant_lock():
+    return 1
+
+
+def plant_free():
+    return 2
+'''

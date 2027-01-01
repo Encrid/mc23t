@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[case]]
+name = "a command with a broken input names it and does not crash"
+run = ["{python}", "tests/projects/rule.py", "core/broken_inputs", "{seeds}", "{build}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
+false = { run = ["{python}", "tests/projects/rule.py", "core/broken_inputs", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

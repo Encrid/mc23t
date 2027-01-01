@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[case]]
+name = "a package with code of others and no license of it is refused, and the message names it"
+run = ["{python}", "tests/projects/rule.py", "building/package_licenses", "{seeds}", "{build}", "{case}"]
+seeds = [1, 2]
+claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
+false = { run = ["{python}", "tests/projects/rule.py", "building/package_licenses", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

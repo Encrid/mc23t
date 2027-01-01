@@ -14,31 +14,111 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  toolchain:
+  share:
+    name: share (${{ matrix.target }}, ${{ matrix.share }}/${{ matrix.of }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - target: x86_64-linux-gnu
-            runner: ubuntu-latest
-            architecture: x64
-          - target: aarch64-linux-gnu
-            runner: ubuntu-24.04-arm
-            architecture: arm64
-          - target: aarch64-macos
-            runner: macos-latest
-            architecture: arm64
-          - target: x86_64-macos
-            runner: macos-15-intel
+          - target: x86_64-windows-gnu
+            share: 1
+            of: 6
+            runner: windows-2025
             architecture: x64
           - target: x86_64-windows-gnu
-            runner: windows-latest
+            share: 2
+            of: 6
+            runner: windows-2025
+            architecture: x64
+          - target: x86_64-windows-gnu
+            share: 3
+            of: 6
+            runner: windows-2025
+            architecture: x64
+          - target: x86_64-windows-gnu
+            share: 4
+            of: 6
+            runner: windows-2025
+            architecture: x64
+          - target: x86_64-windows-gnu
+            share: 5
+            of: 6
+            runner: windows-2025
+            architecture: x64
+          - target: x86_64-windows-gnu
+            share: 6
+            of: 6
+            runner: windows-2025
             architecture: x64
           - target: aarch64-windows-gnu
+            share: 1
+            of: 5
             runner: windows-11-arm
             architecture: arm64
+          - target: aarch64-windows-gnu
+            share: 2
+            of: 5
+            runner: windows-11-arm
+            architecture: arm64
+          - target: aarch64-windows-gnu
+            share: 3
+            of: 5
+            runner: windows-11-arm
+            architecture: arm64
+          - target: aarch64-windows-gnu
+            share: 4
+            of: 5
+            runner: windows-11-arm
+            architecture: arm64
+          - target: aarch64-windows-gnu
+            share: 5
+            of: 5
+            runner: windows-11-arm
+            architecture: arm64
+          - target: x86_64-linux-gnu
+            share: 1
+            of: 4
+            runner: ubuntu-26.04
+            architecture: x64
+            llvm: 18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
+          - target: x86_64-linux-gnu
+            share: 2
+            of: 4
+            runner: ubuntu-26.04
+            architecture: x64
+            llvm: 18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
+          - target: x86_64-linux-gnu
+            share: 3
+            of: 4
+            runner: ubuntu-26.04
+            architecture: x64
+            llvm: 18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
+          - target: x86_64-linux-gnu
+            share: 4
+            of: 4
+            runner: ubuntu-26.04
+            architecture: x64
+            llvm: 18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
+          - target: aarch64-linux-gnu
+            share: 1
+            of: 3
+            runner: ubuntu-26.04-arm
+            architecture: arm64
+            llvm: 66cef051e42dd9b131130495079886549a51c6c03766636a7ec3d505c04ff153
+          - target: aarch64-linux-gnu
+            share: 2
+            of: 3
+            runner: ubuntu-26.04-arm
+            architecture: arm64
+            llvm: 66cef051e42dd9b131130495079886549a51c6c03766636a7ec3d505c04ff153
+          - target: aarch64-linux-gnu
+            share: 3
+            of: 3
+            runner: ubuntu-26.04-arm
+            architecture: arm64
+            llvm: 66cef051e42dd9b131130495079886549a51c6c03766636a7ec3d505c04ff153
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
@@ -51,29 +131,80 @@ jobs:
         with:
           python-version: '3.13'
           architecture: ${{ matrix.architecture }}
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      - name: Month and store
+        id: month
+        run: |
+          echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+          echo "STORE=${GITHUB_WORKSPACE%[/\\]*}/.my_toolchain" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: runtime
         with:
           path: |
-            build/zig-cache/global
-            build/zig
-          key: zig-${{ hashFiles('.toolchain/toolchain.toml', '.toolchain/graph.zig', '.toolchain/config/**', '.toolchain/runtime/**') }}-${{ matrix.target }}
-      - name: Repository
-        if: matrix.target == 'x86_64-linux-gnu'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python .toolchain/tools/repository.py
+            ${{ env.STORE }}/zig-cache
+            build/zig-cache
+          key: zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/fetching/c_runtime.py', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: archive
+        with:
+          path: ${{ env.STORE }}/archives
+          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
+          restore-keys: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-
       - name: Fetch
         run: python project.py fetch --toolchain
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        if: matrix.target == 'x86_64-linux-gnu'
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: steps.runtime.outputs.cache-hit != 'true'
         with:
-          path: build/archives/18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
-          key: llvm-18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
+          path: |
+            ${{ env.STORE }}/zig-cache
+            build/zig-cache
+          key: zig-${{ hashFiles('src/code/toolchain.toml', 'src/code/building/graph.zig', 'src/code/fetching/c_runtime.py', 'src/code/*/runtime/**') }}-${{ matrix.target }}-${{ steps.month.outputs.month }}
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: steps.archive.outputs.cache-hit != 'true'
+        with:
+          path: ${{ env.STORE }}/archives
+          key: zig-archive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/code/toolchain.toml') }}-${{ hashFiles('.toolchain/**') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: llvm
+        if: matrix.llvm
+        with:
+          path: ${{ env.STORE }}/archives/${{ matrix.llvm }}
+          key: llvm-${{ matrix.llvm }}
       - name: LLVM
-        if: matrix.target == 'x86_64-linux-gnu'
-        run: python project.py fetch --toolchain --llvm
+        if: matrix.llvm
+        run: python project.py fetch --toolchain --share ${{ matrix.share }}/${{ matrix.of }}
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        if: matrix.llvm && steps.llvm.outputs.cache-hit != 'true'
+        with:
+          path: ${{ env.STORE }}/archives/${{ matrix.llvm }}
+          key: llvm-${{ matrix.llvm }}
+      - name: Check
+        if: matrix.share == matrix.of
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python project.py check ${BASE:+--commits "$BASE..$HEAD"}
       - name: Toolchain
-        run: python project.py test --toolchain
+        run: python project.py test --toolchain --share ${{ matrix.share }}/${{ matrix.of }}
       - name: Break
         if: github.base_ref == 'main'
-        run: python project.py test --toolchain --break --masks all
+        run: python project.py test --toolchain --break --masks all --share ${{ matrix.share }}/${{ matrix.of }}
+  toolchain:
+    needs: share
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Shares
+        env:
+          RESULT: ${{ needs.share.result }}
+        run: test "$RESULT" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - name: Repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python project.py github_settings

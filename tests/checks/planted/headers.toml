@@ -1,0 +1,223 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = {file_headers = ': (?!a test reads )', environment_variables = ': a test reads '}
+words = true
+names = ["plant"]
+
+plants = [
+    ["the file has no header", "\"\"\"plant_python runs", "# plant_python runs", 1],
+    ["the header does not start with the name of the file", "plant_python runs", "This file runs"],
+    ["the header does not start with the name of the file", "plant_python runs", "plant_python.old runs"],
+    ["the header names plant_none, and the code does not have it", "plant_first, plant_last", "plant_first, plant_none"],
+    ["the header does not start with the name of the file", "plant_c runs", "plant_call runs"],
+    ["the file has no header", "\nplant_c runs", "plant_c runs", 1],
+    ["the header names plant_none, and the code does not have it", "plant_c_run ", "plant_none  "],
+    ["the line of the header is 80 columns, and 79 is the most", "The line is as long as a line of this header can be, that is, 79 columns of it.", "The line is as long as a line of this header can be, that is, 80 columns of it.."],
+    ["the header does not start with the name of the file", "plant_cxx runs", "It runs"],
+    ["the header names plant_none, and the code does not have it", "plant_cxx_run ", "plant_none    "],
+    ["the header does not start with the name of the file", "plant_slang runs", "It runs"],
+    ["the header names plant_none, and the code does not have it", "plant_slang_run ", "plant_none      "],
+    ["the header does not start with the name of the file", "PlantSharp runs", "It runs"],
+    ["the header names PlantNone, and the code does not have it", "PlantRun  ", "PlantNone  "],
+    ["a link outside of the part Sources", "\tPlantSharp runs a plant.", "\tPlantSharp runs a plant: https://example.org/."],
+    ["a link outside of the part Sources", "\tstatic void PlantRun()", "\t// https://example.org/\n\tstatic void PlantRun()"],
+    ["the part Sources has no link, and no line", "\tSources: https://example.org/plant", "\tSources: a book"],
+    ["the part Sources has no link, and no line", "\tSources: https://example.org/plant", "\tSources: none."],
+    ["a test reads the environment: getenv", "return more_c(\"PLANT\");", "return getenv(\"PLANT\");"],
+    ["a test reads the environment: secure_getenv", "return more_c(\"PLANT\");", "return secure_getenv(\"PLANT\");"],
+    ["a test reads the environment: _wgetenv", "return more_c(\"PLANT\");", "return _wgetenv(\"PLANT\");"],
+    ["a test reads the environment: GetEnvironmentVariableA", "return more_c(\"PLANT\");", "return GetEnvironmentVariableA(\"PLANT\");"],
+    ["a test reads the environment: getenv", "return more_cxx(\"PLANT\");", "return std::getenv(\"PLANT\");"],
+    ["a test reads the environment: GetEnvironmentVariable", "MoreSharp( \"PLANT\" )", "Environment.GetEnvironmentVariable( \"PLANT\" )"],
+    ["a test reads the environment: ExpandEnvironmentVariables", "MoreSharp( \"PLANT\" )", "Environment.ExpandEnvironmentVariables( \"PLANT\" )"],
+    ["a test reads the environment: getenv", "return more_python('PLANT')", "return os.getenv('PLANT')"],
+    ["a test reads the environment: environ.get", "return more_python('PLANT')", "return os.environ.get('PLANT')"],
+    ["a test reads the environment: environ['PLANT']", "return more_python('PLANT')", "return os.environ['PLANT']"],
+    ["a test reads the environment: in os.environ", "return more_python('PLANT')", "return 'PLANT' in os.environ"],
+    ["a test reads the environment: _environ", "return more_c(\"PLANT\");", "return _environ[0];"],
+    ["a test reads the environment: _wenviron", "return more_c(\"PLANT\");", "return (const char *)_wenviron[0];"],
+    ["a test reads the environment: environ", "return more_c(\"PLANT\");", "return environ[0];"],
+    ["a test reads the environment: _get_environ", "return more_c(\"PLANT\");", "return _get_environ(&more) ? nullptr : more[0];"],
+    ["a test reads the environment: int main(int count, char **words, char **envp", "int main(int count, char *words[])", "int main(int count, char **words, char **envp)"],
+    ["a test reads the environment: int main(int count, char *words[], char *envp[]", "int main(int count, char *words[])", "int main(int count, char *words[], char *envp[])"],
+    ["a test reads the environment: int main(int count, char **words, char **more", "int main(int count, char *words[])", "int main(int count, char **words, char **more)"],
+    ["a test reads the environment: int main(int count, char **words, char **envp", "int main(int count, char *words[])", "int main(int count, char **words,\n    char **envp)"],
+    ["a test reads the environment: int main(int count, char **words, char *const *envp", "int main(int count, char *words[])", "int main(int count, char **words, char *const *envp)"],
+    ["a test reads the environment: int main(int, char **, const char *const envp[]", "int main(int count, char *words[])", "int main(int, char **, const char *const envp[])"],
+    ["a test reads the environment: int main(int count, char **words, char **envp", "int main(int count, char *words[])", "int\nmain(int count, char **words, char **envp)"],
+    ["a test reads the environment: int main(int count /* of all, and 1 */, char **words, char **envp", "int main(int count, char *words[])", "int main(int count /* of all, and 1 */, char **words, char **envp)"],
+    ["a test reads the environment: int wmain(int count, wchar_t **words, wchar_t **envp", "int main(int count, char *words[])", "int wmain(int count, wchar_t **words, wchar_t **envp)"],
+    ["a test reads the environment: int main(int count, char **lines, char **envp", "int main(int count, char *lines[])", "int main(int count, char **lines, char **envp)"],
+    ["a test reads the environment: auto main(int count, char **lines, char *envp[]", "int main(int count, char *lines[])", "auto main(int count, char **lines, char *envp[]) -> int"],
+    ["a test reads the environment: extern \"C\" int wmain(int count, wchar_t **lines, wchar_t **envp", "int main(int count, char *lines[])", "extern \"C\" int wmain(int count, wchar_t **lines, wchar_t **envp)"],
+    ["a test reads the environment: .Environment[\"PLANT\"]", "MoreSharp( \"PLANT\" )", "new ProcessStartInfo().Environment[\"PLANT\"]"],
+    ["a test reads the environment: .EnvironmentVariables[\"PLANT\"]", "MoreSharp( \"PLANT\" )", "new ProcessStartInfo().EnvironmentVariables[\"PLANT\"]"],
+    ["a test reads the environment: .Environment.TryGetValue", "MoreSharp( \"PLANT\" )", "More( new ProcessStartInfo().Environment.TryGetValue( \"PLANT\", out _ ) )"],
+    ["a test reads the environment: AddEnvironmentVariables", "MoreSharp( \"PLANT\" )", "new ConfigurationBuilder().AddEnvironmentVariables().Build()[\"PLANT\"]"],
+    ["a test reads the environment: GetEnvironmentVariableW", "MoreSharp( \"PLANT\" )", "GetEnvironmentVariableW( \"PLANT\" )"],
+    ["a test reads the environment: environ.items", "return more_python('PLANT')", "return list(os.environ.items())"],
+    ["a test reads the environment: environ.popitem", "return more_python('PLANT')", "return os.environ.popitem()"],
+    ["a test reads the environment: expandvars", "return more_python('PLANT')", "return os.path.expandvars('$PLANT')"],
+]
+
+[files]
+"plant_python.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant_python runs a plant.
+
+plant_first, plant_last  The ends of it.
+"""
+
+
+def plant_first():
+    return 1
+
+
+def plant_last():
+    return 2
+'''
+"plant_c.c" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+/*
+===============================================================================
+
+plant_c runs a plant.
+
+The line is as long as a line of this header can be, that is, 79 columns of it.
+
+plant_c_run  It runs.
+
+===============================================================================
+*/
+
+void plant_c_run(void)
+{
+}
+"""
+"plant_cxx.cpp" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+/*
+===============================================================================
+
+plant_cxx runs a plant.
+
+plant_cxx_run  It runs.
+
+===============================================================================
+*/
+
+void plant_cxx_run()
+{
+}
+"""
+"plant_slang.slang" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+/*
+===============================================================================
+
+plant_slang runs a plant.
+
+plant_slang_run  It runs.
+
+===============================================================================
+*/
+
+void plant_slang_run()
+{
+}
+"""
+"PlantSharp.cs" = """
+// SPDX-FileCopyrightText: 2026 A Holder
+//
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/*
+===============================================================================
+
+	PlantSharp runs a plant.
+
+	PlantRun  It runs.
+
+	Sources: https://example.org/plant
+
+===============================================================================
+*/
+
+static class PlantSharp
+{
+	static void PlantRun()
+	{
+	}
+}
+"""
+"tests/plant_c_test.c" = """
+const char *plant_name(void)
+{
+    return more_c("PLANT");
+}
+
+int plant_ends(int count, char **words, char **envp)
+{
+    return count + (words == envp);
+}
+
+int main(int count, char *words[])
+{
+    return plant_ends(count, words, words);
+}
+"""
+"tests/plant_cxx_test.cpp" = """
+const char *plant_name()
+{
+    return more_cxx("PLANT");
+}
+
+class Plant {
+    int main(int count, char **lines, char **envp);
+};
+
+int Plant::main(int count, char **lines, char **envp)
+{
+    return count + (lines == envp);
+}
+
+int main(int count, char *lines[])
+{
+    return Plant().main(count /* of all, and 1 */, lines, lines);
+}
+"""
+"tests/PlantSharpTest.cs" = """
+static class PlantSharpTest
+{
+	static string Name() => MoreSharp( "PLANT" );
+	static void Give( ProcessStartInfo child ) => child.Environment["MORE"] = "1";
+}
+"""
+"tests/plant_python_test.py" = """
+import os
+
+
+def plant_name():
+    child = os.environ.copy()
+    os.environ['MORE'] = '1'
+    return more_python('PLANT')
+"""

@@ -1,0 +1,344 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[odd]]
+language = "c"
+command = "--branches"
+says = "is in a macro, and is not measured"
+file = "odd.c"
+text = '''
+#define PICK(a) ((a) < 2 ? 1 : 2)
+
+int odd(int a);
+int odd(int a)
+{
+!    return (PICK(a));
+}
+'''
+
+[[odd]]
+language = "c"
+command = "--branches"
+says = "this file has a condition and no probe"
+file = "alone.h"
+text = '''
+#include <stdint.h>
+
+static inline int alone(int a)
+{
+    return (a > 1 ? 1 : 2);
+}
+'''
+
+[[odd]]
+language = "c"
+command = "--branches"
+says = "the ending of these files names no language"
+file = "odd.inc"
+text = '''
+static inline int half(int a)
+{
+    if (a > 1)
+        return (a / 2);
+    return (a);
+}
+'''
+
+[[odd]]
+language = "cxx"
+command = "--branches"
+says = "this file has a condition and no probe"
+file = "alone.hpp"
+text = '''
+#include <stdint.h>
+
+static inline int alone(int a)
+{
+    return (a > 1 ? 1 : 2);
+}
+'''
+
+[[odd]]
+language = "c"
+command = "--leaks"
+says = "malloc"
+file = "odd.h"
+text = '''
+#include <stdlib.h>
+
+static inline void *taken(void)
+{
+!    return (malloc(8));
+}
+
+int odd(int a);
+'''
+
+[[odd]]
+language = "cxx"
+command = "--branches"
+says = "if consteval: no run reaches the part for the compiler"
+file = "odd.cpp"
+text = '''
+constexpr int which(void)
+{
+!    if consteval {
+        return (1);
+    }
+    return (2);
+}
+
+int odd(int a);
+int odd(int a)
+{
+    return (which() + a);
+}
+'''
+
+[[odd]]
+language = "cxx"
+command = "--branches"
+says = "a variable in a condition"
+file = "odd.cpp"
+text = '''
+int odd(int a);
+int odd(int a)
+{
+!    if (int b = a - 1)
+        return (b);
+    return (0);
+}
+'''
+
+[[odd]]
+language = "cxx"
+command = "--branches"
+says = "a loop over a class"
+file = "odd.cpp"
+text = '''
+struct list_t {
+    int items[2];
+    const int *begin(void) const { return (items); }
+    const int *end(void) const { return (items + 2); }
+};
+
+int odd(int a);
+int odd(int a)
+{
+    list_t list = {{a, a}};
+    int all = 0;
+
+!    for (int one : list.items[0] ? list : list)
+        all += one;
+    return (all);
+}
+'''
+
+[[odd]]
+language = "cxx"
+command = "--branches"
+says = "a static variable with a condition"
+file = "odd.cpp"
+text = '''
+int odd(int a);
+int odd(int a)
+{
+!    static int kept = a > 1 ? 1 : 2;
+
+    return (kept);
+}
+'''
+
+[[odd]]
+language = "cxx"
+command = "--leaks"
+says = "new"
+file = "odd.cpp"
+text = '''
+int odd(int a);
+int odd(int a)
+{
+!    int *kept = new int(a);
+    int got = *kept;
+
+!    delete kept;
+    return (got);
+}
+'''
+
+[[odd]]
+language = "csharp"
+command = "--branches"
+says = "a `??=` follows a `?.`, so no probe can stand there"
+file = "Odd.cs"
+text = '''
+public sealed class Box
+{
+	public string? Text;
+}
+
+public static class Odd
+{
+	public static int Get( int value )
+	{
+		Box? one = new();
+
+!		one?.Text ??= "a text";
+		return value + one.Text!.Length;
+	}
+}
+'''
+
+[[odd]]
+language = "csharp"
+command = "--branches"
+says = "the call of 'ReadAllText' stands in a lambda that is read as a tree"
+file = "Odd.cs"
+text = '''
+using System;
+using System.IO;
+using System.Linq.Expressions;
+
+public static class Odd
+{
+	public static int Get( int value )
+	{
+!		Expression<Func<string, string>> read = path => File.ReadAllText( path );
+
+		return value + read.Parameters.Count;
+	}
+}
+'''
+
+[[odd]]
+language = "csharp"
+command = "--branches"
+says = "the call of 'OpenRead'"
+file = "Odd.cs"
+text = '''
+using System.IO;
+
+public sealed class Next
+{
+	public Next? One;
+
+	public void OpenRead()
+	{
+	}
+}
+
+public static class Odd
+{
+	public static int Get( int a )
+	{
+		Next? one = new Next();
+
+!		one?.One.OpenRead();
+		return a;
+	}
+}
+'''
+
+[[odd]]
+language = "python"
+command = "--branches"
+says = "this run reads no code"
+
+[[green]]
+language = "slang"
+command = "--leaks"
+says = "leaks: nothing in 1 files of Slang, since"
+
+[[green]]
+language = "c"
+command = "--branches"
+says = "files that only a different target compiles"
+file = "only_{other}.c"
+text = '''
+int odd(int a);
+int odd(int a)
+{
+    return (a > 1 ? 1 : 2);
+}
+'''
+
+[[odd]]
+language = "c"
+command = "--branches"
+file = "odd.c"
+says = "this label stands in no block, so a probe cannot tell if a case reaches it"
+text = """
+int odd(int a);
+int odd(int a)
+{
+    switch (a) {
+        default:
+            if (a == 1)
+!                case 3: a++;
+    }
+    return (a);
+}
+"""
+
+[[odd]]
+language = "cxx"
+command = "--branches"
+file = "odd.cpp"
+says = "no case gives this switch a value that no label has"
+text = """
+int odd(int a);
+template <typename number_t>
+static int count_of(number_t a)
+{
+!    switch (a) {
+        case 1: return 4;
+        case 3: return 5;
+    }
+    return 0;
+}
+int odd(int a)
+{
+    return count_of(a);
+}
+"""
+
+[[odd]]
+language = "c"
+command = "--branches"
+file = "odd.c"
+says = "the code before this label falls into it from a macro that writes more: write [[fallthrough]] outside of it"
+text = """
+#define NEXT(more) more; [[fallthrough]]
+
+int odd(int a);
+int odd(int a)
+{
+    switch (a) {
+        case 1:
+            NEXT(a++);
+!        default: a++;
+    }
+    return (a);
+}
+"""
+
+[[odd]]
+language = "c"
+command = "--branches"
+file = "odd.c"
+says = "this case is in a macro, and is not measured"
+text = """
+#include <stdlib.h>
+
+#define CHOOSE(asked) switch (asked) { case 1: asked++; [[fallthrough]]; default: asked++; }
+
+int odd(int a);
+int odd(int a)
+{
+!    CHOOSE(a)
+    if (a < 2)
+        exit(4);
+    return (a);
+}
+"""

@@ -1,9 +1,12 @@
 [project]
-name = ""
-template = true
-targets = ["x86_64-windows-gnu", "x86_64-linux-gnu"]
+name = "my_toolchain"
+license = "AGPL-3.0-only"
+notice = ["SPDX-FileCopyrightText: <year> <holder>", "", "SPDX-License-Identifier: AGPL-3.0-only"]
+targets = ["x86_64-windows-gnu", "x86_64-linux-gnu", "aarch64-linux-gnu", "aarch64-windows-gnu"]
+
+[check]
+layers = [["src/code/core"], ["src/code/syntax"], ["src/code/fetching"], ["src/code/building"], ["src/code/instrumenting"], ["src/code/checks", "src/code/testing"], ["src/code/setup"], ["src/code/commands.py"]]
+more = ["tools/lone_writes.py", "tools/path_order.py", "tools/planted_texts.py", "tools/unused_code.py"]
 
 [test]
 timeout = 600
-copies = 1
-refusal = '^Traceback \(most recent call last\):|ERROR: AddressSanitizer|ERROR: LeakSanitizer|runtime error:|Assertion failed:|Assertion .+ failed\.'

@@ -1,0 +1,617 @@
+[pins.zig]
+title = "zig"
+file = "*/zig{exe}"
+version = "0.17.1"
+folder = "zig/{version}-{target}"
+url = "https://ziglang.org/download/{version}/zig-{host}-{version}.{format}"
+mirrors = "https://ziglang.org/download/community-mirrors.txt"
+source = "zig-fetch"
+
+[pins.zig.archives]
+x86_64-windows-gnu = { host = "x86_64-windows", format = "zip", digest = "b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e" }
+x86_64-linux-gnu = { host = "x86_64-linux", format = "tar.xz", digest = "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a" }
+aarch64-linux-gnu = { host = "aarch64-linux", format = "tar.xz", digest = "a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795" }
+aarch64-windows-gnu = { host = "aarch64-windows", format = "zip", digest = "4789895bdb1e312a2ea73b2a7c0a0cc8d2ab62ba6976e834a7c54cf443377c15" }
+
+[pins.llvm]
+option = "llvm"
+title = "LLVM"
+file = "*/bin/clang{exe}"
+version = "23.1.7"
+folder = "llvm/{version}-{target}"
+url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-{version}/{archive}"
+keep = ["bin/clang", "bin/clang++", "bin/clang-[0-9]*", "bin/clang.exe", "bin/clang-tidy", "bin/clang-tidy.exe", "bin/llvm-symbolizer", "lib/clang/**", "lib/libLLVM*", "lib/libclang-cpp*"]
+
+[pins.llvm.archives]
+x86_64-linux-gnu = { archive = "LLVM-23.1.7-Linux-X64.tar.xz", digest = "18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78" }
+x86_64-windows-gnu = { archive = "clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz", digest = "3e54d03209f260e806a303304766ce1c8451b931f846fbfb94938416c632eac0" }
+aarch64-linux-gnu = { archive = "LLVM-23.1.7-Linux-ARM64.tar.xz", digest = "66cef051e42dd9b131130495079886549a51c6c03766636a7ec3d505c04ff153" }
+aarch64-windows-gnu = { archive = "clang+llvm-23.1.7-aarch64-pc-windows-msvc.tar.xz", digest = "68c706884a3f12f1946affcb70f1b35563324a35c0a1c4b8daf1d50f2cb8fd9c" }
+
+[pins.dotnet]
+title = "the SDK of .NET"
+file = "dotnet{exe}"
+version = "11.0.101"
+folder = "dotnet/{version}-{target}"
+system_libraries = ["libstdc++.so.6", "libgcc_s.so.1"]
+url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-{host}.{format}"
+
+[pins.dotnet.archives]
+x86_64-windows-gnu = { host = "win-x64", format = "zip", digest = "990af75124d50732a6a9455cef83ed6bdccb47e46a0aec558cddebcc7767efb7e2d84e1464dbf14f9343d00fbbee24ab43d3a82be0752e0736103a6be73d788f" }
+x86_64-linux-gnu = { host = "linux-x64", format = "tar.gz", digest = "295c0ef8402bc44557afca3ec502aae5cff0fd3b0311e3aa617b15b04d5346bec039012c109fc27f116ab4db2b96f3af0846d72b38dfc5fd7d1aa2c0fc2d6c06" }
+aarch64-linux-gnu = { host = "linux-arm64", format = "tar.gz", digest = "cb8d2352cd729ecfdbf77df0f4fcd35304913bf4a6ad446c07a83b88190a51ec95a643372deca51e5d5ae24a7e539f347daefb7f8b3a20daf7c84d7d6847de7e" }
+aarch64-windows-gnu = { host = "win-arm64", format = "zip", digest = "96d4f5033fc831f31e65d4cf8440f420419a905b9e493c6deb474e9011b8a7a80ed67a171a655c1ab5529f62f700c870937938609ca1e8ca7c9fa44b0980e9d4" }
+
+[pins.csharp_guidelines]
+title = "the analyzers of C#"
+version = "3.8.5"
+folder = "csharp_guidelines/{version}"
+file = "analyzers/dotnet/cs/CSharpGuidelinesAnalyzer.dll"
+url = "https://api.nuget.org/v3-flatcontainer/csharpguidelinesanalyzer/{version}/csharpguidelinesanalyzer.{version}.nupkg"
+digest = "dd59c2cf68be37dc50851f9bfd94aec46dccb6d3e2592ff18341a8c3e297c53f"
+
+[pins.slangc]
+title = "the compiler of Slang"
+file = "bin/slangc{exe}"
+version = "2026.24.2"
+folder = "slangc/{version}-{target}"
+system_libraries = ["libstdc++.so.6", "libgcc_s.so.1"]
+url = "https://github.com/shader-slang/slang/releases/download/v{version}/slang-{version}-{host}.{format}"
+
+[pins.slangc.archives]
+x86_64-windows-gnu = { host = "windows-x86_64", format = "zip", digest = "fb138ece3d9d67ecd34006a19cd08e60e089e3bbe2fab6949f6ae7f09bada757" }
+x86_64-linux-gnu = { host = "linux-x86_64-glibc-2.28", format = "tar.gz", digest = "043e3a4e6ad9a22354e4eb7f4ee4738557f65c49bf6174d22b5369d45707c633" }
+aarch64-linux-gnu = { host = "linux-aarch64-glibc-2.28", format = "tar.gz", digest = "fd9cd662183037efcd58c477d2d72c946c9063faaff35d5f06c6ab8acb7a39ee" }
+aarch64-windows-gnu = { host = "windows-aarch64", format = "zip", digest = "0f4e74481824491232c5c58b7c73a88893436747ff17436f89f7772686bea05c" }
+
+[pins.lavapipe]
+title = "the Vulkan driver of Mesa that runs a shader on the processor"
+file = "**/*vulkan_lvp.*"
+version = "26.2"
+folder = "lavapipe/{version}-{target}"
+
+[pins.lavapipe.archives]
+x86_64-windows-gnu = [
+    { url = "https://github.com/JuliaBinaryWrappers/CompilerSupportLibraries_jll.jl/releases/download/CompilerSupportLibraries-v1.4.1/CompilerSupportLibraries.v1.4.1.x86_64-w64-mingw32-libgfortran5.tar.gz", digest = "132945a3e82c81aecdf68456cd2296a135a869d8fdd8c8730351416215f9faca", keep = ["libwinpthread-1.dll", "licenses/**"], license = "share/licenses/CompilerSupportLibraries/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Zlib_jll.jl/releases/download/Zlib-v1.4.3/Zlib.v1.4.3.x86_64-w64-mingw32.tar.gz", digest = "39eeb90cb39d7069e6c5808142be6144f4b6679c5bbd3edf7d5fa67fa4a967e6", keep = ["libz.dll", "licenses/**", "doc/zlib/zlib/LICENSE"], license = "share/licenses/Zlib/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Zstd_jll.jl/releases/download/Zstd-v1.6.0%2B1/Zstd.v1.6.0.x86_64-linux-gnu.tar.gz", digest = "63ffcb400df48ca13ab85a8f85193b50bd056a3f7d8b6c6b2c9f14555ad25b6c", keep = ["licenses/**"], license = "share/licenses/Zstd/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Zstd_jll.jl/releases/download/Zstd-v1.6.0%2B1/Zstd.v1.6.0.x86_64-w64-mingw32.tar.gz", digest = "c8d68aa4b9e68cb908732d01c8fc5ea6f02c812f125cd9eac9a08882f6b1ba56", keep = ["libzstd-1.dll", "licenses/**"], license = "share/licenses/Zstd/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Lavapipe_headless_jll.jl/releases/download/Lavapipe_headless-v26.2.2%2B0/Lavapipe_headless.v26.2.2.x86_64-w64-mingw32-cxx11.tar.gz", digest = "ed439108b6b3e7c9a61b94e5141abc6d6f57727864fa5fe1e1dcd547f39ef024", keep = ["vulkan_lvp.dll", "licenses/**"], license = "share/licenses/Lavapipe_headless/**/*" },
+]
+x86_64-linux-gnu = [
+    { url = "https://github.com/JuliaBinaryWrappers/CompilerSupportLibraries_jll.jl/releases/download/CompilerSupportLibraries-v1.4.1/CompilerSupportLibraries.v1.4.1.x86_64-linux-gnu-libgfortran5.tar.gz", digest = "f5ebef1d4e14bf2049897299ec15c9541a1a834f038a2ebe92ed93e5029ed708", keep = ["libgcc_s.so.1", "libstdc++.so.6*", "licenses/**"], license = "share/licenses/CompilerSupportLibraries/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Zlib_jll.jl/releases/download/Zlib-v1.4.3/Zlib.v1.4.3.x86_64-linux-gnu.tar.gz", digest = "de153337e773cade87ab993e2ffc0af13ce06da8975f0553636e7bffde2432b2", keep = ["libz.so.1*", "licenses/**", "doc/zlib/zlib/LICENSE"], license = "share/licenses/Zlib/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Zstd_jll.jl/releases/download/Zstd-v1.6.0%2B1/Zstd.v1.6.0.x86_64-linux-gnu.tar.gz", digest = "63ffcb400df48ca13ab85a8f85193b50bd056a3f7d8b6c6b2c9f14555ad25b6c", keep = ["libzstd.so.1*", "licenses/**"], license = "share/licenses/Zstd/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/libdrm_jll.jl/releases/download/libdrm-v2.4.134%2B0/libdrm.v2.4.134.x86_64-linux-gnu.tar.gz", digest = "670c556b518daf36a19eca739b16daec3268e252884767ac4cf09041a9698c97", keep = ["libdrm.so.2*", "licenses/**"], license = "share/licenses/libdrm/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Lavapipe_headless_jll.jl/releases/download/Lavapipe_headless-v26.2.2%2B0/Lavapipe_headless.v26.2.2.x86_64-linux-gnu-cxx11.tar.gz", digest = "1e3806a61ad20b88d1a5358f834e4fd39d44415eda49c1b8444c86bd71dbc44f", keep = ["libvulkan_lvp.so", "licenses/**"], license = "share/licenses/Lavapipe_headless/**/*" },
+]
+aarch64-linux-gnu = [
+    { url = "https://github.com/JuliaBinaryWrappers/CompilerSupportLibraries_jll.jl/releases/download/CompilerSupportLibraries-v1.4.1/CompilerSupportLibraries.v1.4.1.aarch64-linux-gnu-libgfortran5.tar.gz", digest = "9421ed3b168e64c6988e9f89a0959e8c38f47556e6966ed159787776fe473272", keep = ["libgcc_s.so.1", "libstdc++.so.6*", "licenses/**"], license = "share/licenses/CompilerSupportLibraries/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Zlib_jll.jl/releases/download/Zlib-v1.4.3/Zlib.v1.4.3.aarch64-linux-gnu.tar.gz", digest = "47c68869e4ea66405a8151c11ff53943b9affa7d8e4028e0f50a6033435ef8d9", keep = ["libz.so.1*", "licenses/**", "doc/zlib/zlib/LICENSE"], license = "share/licenses/Zlib/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Zstd_jll.jl/releases/download/Zstd-v1.6.0%2B1/Zstd.v1.6.0.aarch64-linux-gnu.tar.gz", digest = "4d9206874b78706f1df88e316595231a71b903bd765dabf127f4d0d57a39a2bc", keep = ["libzstd.so.1*", "licenses/**"], license = "share/licenses/Zstd/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/libdrm_jll.jl/releases/download/libdrm-v2.4.134%2B0/libdrm.v2.4.134.aarch64-linux-gnu.tar.gz", digest = "fe4dc53803e7e60d9d476bbbc266d0b946acf9023534d5b4488f2eb69ff56303", keep = ["libdrm.so.2*", "licenses/**"], license = "share/licenses/libdrm/**/*" },
+    { url = "https://github.com/JuliaBinaryWrappers/Lavapipe_headless_jll.jl/releases/download/Lavapipe_headless-v26.2.2%2B0/Lavapipe_headless.v26.2.2.aarch64-linux-gnu-cxx11.tar.gz", digest = "e853cb6431485ee325e7ed1065984d171712085258862a88cac7822553525fbf", keep = ["libvulkan_lvp.so", "licenses/**"], license = "share/licenses/Lavapipe_headless/**/*" },
+]
+aarch64-windows-gnu = [
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-zlib-1.4-4-any.pkg.tar.zst", digest = "053fb01d035f9150bfe126b80a754c2a420b91d69c70198185710a8b2fe40eb5", keep = ["bin/zlib1.dll", "share/licenses/**"], license = "clangarm64/share/licenses/zlib/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-zstd-1.6.0-1-any.pkg.tar.zst", digest = "ea0dca3f10de809a7823f23a2ab1b0528dff531f8747558104584761c05952ef", keep = ["bin/libzstd.dll", "share/licenses/**"], license = "clangarm64/share/licenses/zstd/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-libc%2B%2B-23.1.4-2-any.pkg.tar.zst", digest = "10e17548203e67f9cf773ee5d6937e6227dd9016cf79573e9f37f9daa7164882", keep = ["bin/libc++.dll", "share/licenses/**"], license = "clangarm64/share/licenses/libc++/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-libffi-3.8.3-1-any.pkg.tar.zst", digest = "4bb625dee2d6eda22d95caaa3da3fe1c751438d1907625d27f4d6d948b60aa0a", keep = ["bin/libffi-8.dll", "share/licenses/**"], license = "clangarm64/share/licenses/libffi/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-libiconv-1.19.1-1-any.pkg.tar.zst", digest = "71091b7681d3e94820422793a8c23b612d52b1a858615d95acbb389cd3dd7206", keep = ["bin/libiconv-2.dll", "share/licenses/**"], license = "clangarm64/share/licenses/libiconv/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-gettext-runtime-1.0-2-any.pkg.tar.zst", digest = "19d0d858cf85c17780ef9f3ec318142d85c4e858bd88e63e4bb27b5eb07207c8", keep = ["bin/libintl-8.dll", "share/licenses/**"], license = "clangarm64/share/licenses/gettext-runtime/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-libtre-0.9.0-2-any.pkg.tar.zst", digest = "ced17adfcbeb9c13daa4f91ad43b5569e715a3ee68c970bb1a5565d464a79bf9", keep = ["bin/libtre-5.dll", "share/licenses/**"], license = "clangarm64/share/licenses/libtre/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-libsystre-1.0.2-3-any.pkg.tar.zst", digest = "732f53a5976ab9a6f33c1087e449d84f6f244dbf9c656c2ebfb5617dcb2e1832", keep = ["bin/libsystre-0.dll", "share/licenses/**"], license = "clangarm64/share/licenses/libsystre/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-libxml2-2.15.4-3-any.pkg.tar.zst", digest = "e9834f865456b02022614f412c25aa998895ea241ff5977a609c260c5920fe94", keep = ["bin/libxml2-16.dll", "share/licenses/**"], license = "clangarm64/share/licenses/libxml2/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-llvm-libs-22.1.8-3-any.pkg.tar.zst", digest = "5f0ed83afa545bafe63c17622676731acdf5a204021bbb4bf5251561af41c251", keep = ["bin/libLLVM-22.dll", "share/licenses/**"], license = "clangarm64/share/licenses/llvm-libs/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-spirv-tools-3%7E1.4.357.0-1-any.pkg.tar.zst", digest = "b6e28c57dbd77bf67029137450f72fb40a1c178cfd2c8b5a5df845e74c0d347d", keep = ["bin/libSPIRV-Tools.dll", "share/licenses/**"], license = "clangarm64/share/licenses/spirv-tools/**/*" },
+    { url = "https://repo.msys2.org/mingw/clangarm64/mingw-w64-clang-aarch64-mesa-26.2.3-1-any.pkg.tar.zst", digest = "c094254ff1874909216ee59f93429f2a7cb41768a989f989ee00fb8390ff4e80", keep = ["bin/vulkan_lvp.dll", "share/licenses/**"], license = "clangarm64/share/licenses/mesa/**/*" },
+]
+
+[pins.wasmtime]
+option = "toolchain"
+title = "the engine that runs the modules of WebAssembly in our tests"
+file = "*/lib/*wasmtime.*"
+version = "48.0.5"
+folder = "wasmtime/{version}-{target}"
+url = "https://github.com/bytecodealliance/wasmtime/releases/download/v{version}/wasmtime-v{version}-{host}-c-api.{format}"
+keep = ["lib/wasmtime.dll", "lib/libwasmtime.so", "LICENSE"]
+
+[pins.wasmtime.archives]
+x86_64-windows-gnu = { host = "x86_64-mingw", format = "zip", digest = "7842335b4199bb5cdf3031c0d9084db17ab3d0619829726ed19576d48b5b8ead" }
+x86_64-linux-gnu = { host = "x86_64-linux", format = "tar.xz", digest = "81fffe5fe895c7f8f84a744f4d4d165dda28793d00ee943ee71fcfb6ab5ed923" }
+aarch64-linux-gnu = { host = "aarch64-linux", format = "tar.xz", digest = "3fd35813cf4a922b968fa3dbd12a300ecea032181a895c4ffe7b1f6f2824fca6" }
+aarch64-windows-gnu = { host = "aarch64-windows", format = "zip", digest = "a1b598234681cc04f56f7cb79bcd83f8e001f5545c26ad51363c38102c0065d8" }
+
+[branches]
+work = "dev"
+release = "main"
+
+[gates.test]
+into = ["work", "release"]
+run = ["check --commits {commits}", "test {groups}", "pack --target {target}"]
+
+[gates.debug]
+into = ["work", "release"]
+run = ["test --debug {groups}"]
+
+[gates.sanitize]
+into = ["work", "release"]
+languages = ["c", "cxx"]
+needs = "sanitize"
+fetch = ["--llvm"]
+run = ["clang_tidy", "test --sanitize {groups}"]
+
+[gates.break]
+into = ["release"]
+run = ["test --break --masks all {groups}"]
+
+[gates.measure]
+into = ["release"]
+run = ["test --branches --leaks {groups}"]
+
+[fetch]
+archives = "archives"
+timeout = 60
+mirror_timeout = 10
+mirror_rate = 1000000
+mirror_size = 1000000000
+mirrors_age = 86400
+
+[build]
+folder = "build"
+cache = "build/zig-cache"
+
+[variables]
+c = ["-std=c23", "-pedantic-errors", "-Wall", "-Wextra", "-Wconversion", "-Wshadow", "-Wcast-qual", "-Wvla", "-Wformat=2", "-Werror"]
+cxx = ["-std=c++23", "-fno-exceptions", "-pedantic-errors", "-Wall", "-Wextra", "-Werror", "-Wconversion", "-Wsign-conversion", "-Wold-style-cast", "-Wimplicit-fallthrough", "-Wshadow", "-Wcast-qual", "-Wvla", "-Wformat=2", "-Wreorder-init-list", "-Wglobal-constructors", "-Wexit-time-destructors", "-Wzero-as-null-pointer-constant", "-fenable-matrix", "-Wno-c23-extensions", "-Wno-bit-int-extension", "-Wno-c99-designator"]
+cxx_alone = ["-nostdlib++", "-fno-rtti"]
+cxx_linked = []
+optimize = ["-O2", "-DNDEBUG", "-g0", "-s", "-fno-sanitize=undefined", "-fstack-protector-strong", "-fno-omit-frame-pointer"]
+float = ["-ffp-contract=off", "-fno-fast-math", "-fno-rounding-math"]
+strip = "-fstrip"
+debug_info = "-g0"
+jobs = 8
+undefined = ["-fsanitize=undefined", "-fno-sanitize=vptr", "-fno-sanitize=function", "-fsanitize-trap=undefined"]
+
+slang = ["-target", "spirv", "-profile", "spirv_1_6", "-std", "2026", "-warnings-as-errors", "all", "-Wall", "-Wextra", "-Wpedantic", "-restrictive-capability-check", "-fvk-use-entrypoint-name", "-validate-with-downstream-compiler", "-diagnostic-color", "never"]
+slang_optimize = ["-O2", "-g0"]
+slang_run = ["{python}", "{toolchain}/commands.py", "run_shader", "{lavapipe}"]
+
+csharp = ["-nologo", "-utf8output", "-noconfig", "-nostdlib+", "-langversion:15.0", "-nullable:enable", "-warn:9999", "-warnaserror+", "-nowarn:CS1701,CS1702", "-deterministic+"]
+csharp_optimize = ["-optimize+", "-debug-"]
+csharp_run = ["{dotnet}", "exec", "--runtimeconfig", "{toolchain}/testing/runtime/csharp/program.json"]
+csharp_test_sources = ["{toolchain}/instrumenting/runtime/csharp/Counts.cs", "{toolchain}/instrumenting/runtime/csharp/CasePlaces.cs", "{toolchain}/instrumenting/runtime/csharp/PlaceRow.cs", "{toolchain}/instrumenting/runtime/csharp/CountPage.cs", "{toolchain}/instrumenting/runtime/csharp/Holder.cs", "{toolchain}/instrumenting/runtime/csharp/Host.cs", "{toolchain}/instrumenting/runtime/csharp/Links.cs", "{toolchain}/instrumenting/runtime/csharp/Making.cs", "{toolchain}/instrumenting/runtime/csharp/Makings.cs", "{toolchain}/instrumenting/runtime/csharp/Outcomes.cs", "{toolchain}/instrumenting/runtime/csharp/Plan.cs", "{toolchain}/instrumenting/runtime/csharp/LockedFile.cs", "{toolchain}/testing/runtime/csharp/Rows.cs"]
+
+[debug]
+slang_optimize = ["-O0", "-g3"]
+csharp_optimize = ["-optimize-", "-debug:embedded", "-define:DEBUG", "-checked+"]
+optimize = ["-O0", "-g", "-fsanitize=undefined", "-fno-sanitize=vptr", "-fno-sanitize=function", "-fstack-protector-strong", "-fno-omit-frame-pointer"]
+strip = "-fno-strip"
+debug_info = "-g"
+
+[targets.x86_64-windows-gnu]
+runs_on = ["Windows", "AMD64"]
+runner = "windows-2025"
+architecture = "x64"
+system = "windows"
+triple = "x86_64-windows.win10...win11_dt-gnu"
+cpu = "x86_64"
+exe = ".exe"
+library = ".dll"
+define = []
+pic = []
+rpath = []
+soname = []
+stack = "-Wl,--stack,16777216"
+errno = "-fmath-errno"
+imports = ["{zig}", "dlltool", "-m", "i386:x86-64", "-d", "{toolchain}/building/runtime/windows_x86_64.def", "-l", "{work}.imports.a"]
+runtime = ["{toolchain}/building/runtime/windows_x86_64_move.c", "{toolchain}/building/runtime/windows_x86_64_fill.c", "{work}.imports.a"]
+guard = ["{toolchain}/building/runtime/windows_guard.c"]
+sanitize = []
+install = []
+
+[targets.x86_64-linux-gnu]
+runs_on = ["Linux", "x86_64"]
+runner = "ubuntu-26.04"
+architecture = "x64"
+system = "posix"
+triple = "x86_64-linux.5.10.0...6.19.0-gnu.2.31.0"
+cpu = "x86_64"
+exe = ""
+library = ".so"
+define = ["-D_DEFAULT_SOURCE"]
+pic = ["-fPIC"]
+rpath = ["-Wl,-rpath,$ORIGIN"]
+soname = ["-Wl,-soname,{name}{library}"]
+stack = "-Wl,-z,stack-size=16777216"
+errno = "-fmath-errno"
+imports = []
+runtime = []
+guard = []
+sanitize = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+install = ["sudo apt-get update", "sudo apt-get install -y {packages}"]
+
+[targets.aarch64-linux-gnu]
+runs_on = ["Linux", "aarch64"]
+runner = "ubuntu-26.04-arm"
+architecture = "arm64"
+system = "posix"
+triple = "aarch64-linux.5.10.0...6.19.0-gnu.2.31.0"
+cpu = "generic"
+exe = ""
+library = ".so"
+define = ["-D_DEFAULT_SOURCE"]
+pic = ["-fPIC"]
+rpath = ["-Wl,-rpath,$ORIGIN"]
+soname = ["-Wl,-soname,{name}{library}"]
+stack = "-Wl,-z,stack-size=16777216"
+errno = "-fmath-errno"
+imports = []
+runtime = []
+guard = []
+sanitize = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+install = ["sudo apt-get update", "sudo apt-get install -y {packages}"]
+
+[targets.aarch64-windows-gnu]
+runs_on = ["Windows", "ARM64"]
+runner = "windows-11-arm"
+architecture = "arm64"
+system = "windows"
+triple = "aarch64-windows.win10...win11_dt-gnu"
+cpu = "generic"
+exe = ".exe"
+library = ".dll"
+define = []
+pic = []
+rpath = []
+soname = []
+stack = "-Wl,--stack,16777216"
+errno = "-fmath-errno"
+imports = []
+runtime = []
+guard = ["{toolchain}/building/runtime/windows_guard.c"]
+sanitize = []
+install = []
+
+[languages.c]
+title = "C"
+endings = [".c", ".h"]
+headers = [".h"]
+comment = "block"
+lacks = []
+
+[languages.cxx]
+title = "C++"
+endings = [".cpp", ".hpp"]
+headers = [".hpp"]
+shares = [".h"]
+comment = "block"
+lacks = []
+
+[languages.csharp]
+title = "C#"
+endings = [".cs"]
+comment = "tabbed"
+fetch = ["dotnet", "csharp_guidelines"]
+hides = ["DOTNET_", "COMPLUS_", "CORECLR_", "COREHOST_"]
+lacks = []
+settings = ["references", "usings", "rules"]
+
+[languages.python]
+title = "Python"
+endings = [".py"]
+comment = "docstring"
+lacks = ["changed_copy"]
+
+[languages.slang]
+title = "Slang"
+endings = [".slang"]
+comment = "block"
+fetch = ["slangc"]
+tests = ["lavapipe"]
+searches = ["-I"]
+includes = [".h", ".hpp"]
+imports = true
+lacks = ["hold"]
+nothing = { leaks = "a shader takes no resource that it must free", fail = "a shader calls nothing that can fail", hold = "a shader starts no thread of its own" }
+
+[languages.webassembly]
+title = "the text of WebAssembly"
+endings = [".wat"]
+comment = "semicolons"
+lacks = ["checks", "text_rules", "file_uses", "changed_copy", "first_files"]
+
+[languages.zig]
+title = "Zig"
+endings = [".zig"]
+comment = "slashes"
+lacks = ["checks", "text_rules", "file_uses", "changed_copy", "first_files"]
+
+[compilers.clang]
+names = ["cc", "c++", "clang", "clang++"]
+allows = [
+    '-(?:c|s|o|MD|MF|target|include|shared|static|pthread|nostdlib|fsyntax-only)', '-nostdlib\+\+',
+    '-[IL].*', '-l.+', '-U[A-Za-z]\w*', '-D(?!NDEBUG\b|_FORTIFY_SOURCE(?!=[123]$))[A-Z_]\w*(?:=.*)?', '-O[0-3sz]?', '-g[0-3]?',
+    '-W(?!no-)[a-z][a-z0-9+=-]*', '-Wno-unused-command-line-argument',
+    '-m(?:arch|cpu|tune)=.+', '-m(?:no-)?(?:simd128|relaxed-simd|bulk-memory|sign-ext|nontrapping-fptoint)',
+    '-m(?:no-)?(?:mutable-globals|multivalue|reference-types|multimemory|tail-call|exception-handling|atomics)',
+    '-m(?:no-)?(?:avx\w*|sse[0-9.]*|ssse3|fma|f16c|aes|pclmul|popcnt|bmi2?|lzcnt|sha|crc|crc32)',
+    '-f(?:PIC|pic|PIE|pie|strip|no-strip)', '-fvisibility=(?:hidden|default)', '-femit-bin=.+',
+    '-fno-(?:exceptions|rtti|builtin|omit-frame-pointer|fast-math|rounding-math|math-errno)', '-fmath-errno',
+    '-f(?:freestanding|function-sections|data-sections)', '-falign-(?:functions|loops)=\d+',
+    '-ffp-contract=off', '-fstack-protector-(?:strong|all)', '-fsanitize(?:-trap)?=.+',
+    '-fno-sanitize=(?:vptr|function)', '-fno-sanitize-recover=.+',
+    '-Wl,--(?:no-)?whole-archive', '-Wl,--(?:stack,\d+|export=\w+|no-entry|gc-sections|import-memory|(?:initial|max)-memory=\d+)',
+    '-Wl,-(?:rpath|soname),.+', '-Wl,-z,(?:stack-size=\d+|relro|now|noexecstack|defs)',
+]
+allows_release = ["-fno-sanitize=undefined"]
+silent = ["-isystem-after", "-isystem", "-cxx-isystem", "-iframework", "-idirafter"]
+
+[compilers.csc]
+names = ["csc"]
+allows = [
+    '(?i:[-/](?:nologo|utf8output|noconfig|nostdlib\+|deterministic\+?|checked\+?|optimize[+-]?))',
+    '(?i:[-/](?:t|target|out|r|reference|d|define|res|resource|linkres|m|main|doc|platform|pathmap):.+)',
+    '(?i:[-/]debug(?:[+-]|:\w+)?)', '(?i:[-/](?:warn|w):9\d*)', '(?i:[-/]warnaserror(?:\+(?::.+)?|:.+)?)',
+    '(?i:[-/]nullable(?:\+|:enable)?)', '(?i:[-/](?:a|analyzer|additionalfile):.+)',
+]
+allows_release = []
+silent = []
+
+[compilers.slangc]
+names = ["slangc"]
+allows = [
+    '-(?:target|profile|stage|entry|o|depfile|capability|module-name|fvk-use-entrypoint-name|emit-spirv-directly)',
+    '-[ID].*', '-O[0-3]?', '-g[0-3]?', '-W(?!no-)[a-z][a-z0-9-]*', '-matrix-layout-(?:row|column)-major',
+    '-fvk-(?:use-(?:gl|dx|scalar)-layout|[bstu]-shift|bind-globals|invert-y)',
+]
+allows_release = []
+silent = []
+
+[kinds.program.c]
+output = "{name}{exe}"
+each = { run = ["{zig}", "cc", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
+steps = [
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{inputs}", "{objects}", "{guard}", "{link}", "{flags}", "{cxx_linked}", "{rpath}", "-o", "{output}", "{stack}"] },
+]
+
+[kinds.program.cxx]
+output = "{name}{exe}"
+each = { run = ["{zig}", "c++", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{cxx}", "{cxx_alone}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
+steps = [
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{inputs}", "{objects}", "{guard}", "{link}", "{flags}", "{cxx_linked}", "{rpath}", "-o", "{output}", "{stack}"] },
+]
+
+[kinds.library.c]
+output = "{name}{library}"
+each = { run = ["{zig}", "cc", "-c", "-target", "{triple}", "-mcpu={cpu}", "{pic}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
+steps = [
+    { run = ["{imports}"] },
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "-shared", "{pic}", "{soname}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{objects}", "{runtime}", "{guard}", "{link}", "{flags}", "{cxx_linked}", "-o", "{output}"] },
+]
+
+[kinds.library.cxx]
+output = "{name}{library}"
+each = { run = ["{zig}", "c++", "-c", "-target", "{triple}", "-mcpu={cpu}", "{pic}", "{optimize}", "{float}", "{errno}", "{cxx}", "{cxx_alone}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
+steps = [
+    { run = ["{imports}"] },
+    { run = ["{zig}", "cc", "-target", "{triple}", "-mcpu={cpu}", "-shared", "{pic}", "{soname}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{objects}", "{runtime}", "{guard}", "{link}", "{flags}", "{cxx_linked}", "-o", "{output}"] },
+]
+
+[kinds.archive.c]
+output = "{name}.a"
+each = { run = ["{zig}", "cc", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{c}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
+steps = [
+    { run = ["{zig}", "build-lib", "-static", "-target", "{triple}", "-mcpu={cpu}", "{strip}", "-femit-bin={output}", "{objects}"] },
+]
+
+[kinds.archive.cxx]
+output = "{name}.a"
+each = { run = ["{zig}", "c++", "-c", "-target", "{triple}", "-mcpu={cpu}", "{optimize}", "{float}", "{errno}", "{cxx}", "{cxx_alone}", "-Wno-unused-command-line-argument", "{define}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-MD", "-MF", "{deps}", "-o", "{object}"] }
+steps = [
+    { run = ["{zig}", "build-lib", "-static", "-target", "{triple}", "-mcpu={cpu}", "{strip}", "-femit-bin={output}", "{objects}"] },
+]
+
+[kinds.program.csharp]
+output = "{name}.dll"
+starts = [["{csharp_run}", "{program}"]]
+probed = ["-warnaserror-", "-nowarn:CS8625,CS8846", "{tree}/Probe.cs", "{tree}/ChainExtensions.cs"]
+tested = ["{csharp_test_sources}"]
+steps = [
+    { run = ["{csharp_run}", "{csc}/csc.dll", "-target:exe", "{csharp}", "{csharp_optimize}", "{flags}", "{probed}", "{references}", "{linked}", "{csharp_usings}", "-out:{output}", "{tested}", "{sources}"] },
+]
+
+[kinds.library.csharp]
+output = "{name}.dll"
+probed = ["-warnaserror-", "-nowarn:CS8625,CS8846", "{tree}/Probe.cs", "{tree}/ChainExtensions.cs"]
+steps = [
+    { run = ["{csharp_run}", "{csc}/csc.dll", "-target:library", "{csharp}", "{csharp_optimize}", "{flags}", "{probed}", "{references}", "{linked}", "{csharp_usings}", "-out:{output}", "{sources}"] },
+]
+
+[kinds.program.slang]
+output = "{name}.spv"
+starts = [["{slang_run}", "compute", "{program}"], ["{slang_run}", "draw", "{program}", "", "{program}"]]
+probed = ["--counted", "{tree}/shader_flags.txt"]
+each = { run = ["{python}", "{toolchain}/commands.py", "compile_shader", "{probed}", "{slangc}", "{slang}", "{slang_optimize}", "{defines}", "{include}", "{inputs}", "{flags}", "{source}", "-o", "{object}", "-depfile", "{deps}"] }
+steps = [
+    { run = ["{python}", "{toolchain}/commands.py", "shader_output", "{slang_validator}", "{output}", "{objects}"] },
+]
+
+[kinds.file]
+output = "{name}"
+steps = [
+    { copy = ["{sources}", "{output}"] },
+]
+
+[style.c]
+columns = 80
+lines = 20
+functions = 5
+arguments = 4
+branches = 3
+depth = 2
+asserted = 10
+
+[style.cxx]
+constructs = [
+    "ArraySubscriptExpr", "AtomicExpr", "AttributedStmt", "BinaryOperator", "BreakStmt", "CXXBindTemporaryExpr",
+    "CXXBoolLiteralExpr", "CXXConstructExpr", "CXXDefaultArgExpr", "CXXDefaultInitExpr",
+    "CXXDependentScopeMemberExpr", "CXXForRangeStmt", "CXXMemberCallExpr", "CXXNullPtrLiteralExpr",
+    "CXXOperatorCallExpr", "CXXRecordDecl", "CXXReinterpretCastExpr", "CXXStaticCastExpr", "CallExpr", "CaseStmt",
+    "CharacterLiteral", "ClassTemplateDecl", "CompoundAssignOperator", "CompoundRequirement", "CompoundStmt",
+    "ConceptDecl", "ConceptSpecializationExpr", "ConditionalOperator", "ConstantExpr", "ContinueStmt",
+    "ConvertVectorExpr", "DeclRefExpr", "DeclStmt", "DefaultStmt", "DependentScopeDeclRefExpr", "DoStmt",
+    "EmbedExpr", "EmptyDecl", "EnumConstantDecl", "EnumDecl", "ExprWithCleanups", "ExtVectorElementExpr",
+    "FieldDecl", "FloatingLiteral", "ForStmt", "FunctionDecl", "FunctionTemplateDecl", "IfStmt", "ImplicitCastExpr",
+    "ImplicitConceptSpecializationDecl", "ImplicitValueInitExpr", "InitListExpr", "IntegerLiteral",
+    "LinkageSpecDecl", "MaterializeTemporaryExpr", "MatrixSubscriptExpr", "MemberExpr", "NamespaceDecl",
+    "NestedRequirement", "NonTypeTemplateParmDecl", "NullStmt", "OffsetOfExpr", "ParenExpr", "ParmVarDecl",
+    "PredefinedExpr", "RequiresExpr", "ReturnStmt", "SimpleRequirement", "StaticAssertDecl", "StringLiteral",
+    "SwitchStmt", "TemplateArgument", "TemplateTypeParmDecl", "TypeRequirement", "TypeTraitExpr", "TypedefDecl",
+    "UnaryExprOrTypeTraitExpr", "UnaryOperator", "UnresolvedLookupExpr", "VAArgExpr", "VarDecl", "VarTemplateDecl",
+    "WhileStmt",
+]
+
+[style.python]
+columns = 120
+lines = 40
+
+[style.csharp]
+columns = 120
+asserted = 7
+constructs = [
+    "AccessorDeclaration", "AccessorList", "AliasQualifiedName", "AllowsConstraintClause", "Argument", "ArgumentList",
+    "ArrayCreationExpression", "ArrayRankSpecifier", "ArrayType", "ArrowExpressionClause", "AssignmentExpression",
+    "Attribute", "AttributeArgument", "AttributeArgumentList", "AttributeList", "AttributeTargetSpecifier",
+    "AwaitExpression", "BaseExpression", "BaseList", "BinaryExpression", "BinaryPattern", "Block",
+    "BracketedArgumentList", "BracketedParameterList", "BreakStatement", "CasePatternSwitchLabel", "CaseSwitchLabel",
+    "CastExpression", "CatchClause", "CatchDeclaration", "CatchFilterClause", "CheckedExpression", "CheckedStatement",
+    "ClassDeclaration", "ClassOrStructConstraint", "CollectionExpression", "CompilationUnit",
+    "ConditionalAccessExpression", "ConditionalExpression", "ConstantPattern", "ConstructorConstraint",
+    "ConstructorDeclaration", "ConstructorInitializer", "ContinueStatement", "ConversionOperatorMemberCref",
+    "CrefBracketedParameterList", "CrefParameter", "CrefParameterList", "DeclarationExpression", "DeclarationPattern",
+    "DefaultConstraint", "DefaultExpression", "DefaultSwitchLabel", "DiscardDesignation", "DiscardPattern",
+    "DocumentationCommentTrivia", "DoStatement", "ElementAccessExpression", "ElementBindingExpression", "ElseClause",
+    "EmptyStatement", "EnumDeclaration", "EnumMemberDeclaration", "EqualsValueClause", "ExplicitInterfaceSpecifier",
+    "ExpressionColon", "ExpressionElement", "ExpressionStatement", "ExtensionBlockDeclaration", "ExtensionMemberCref",
+    "FieldDeclaration", "FieldExpression", "FileScopedNamespaceDeclaration", "FinallyClause", "ForEachStatement",
+    "ForEachVariableStatement",
+    "ForStatement", "GenericName", "IdentifierName", "IfStatement", "ImplicitArrayCreationExpression",
+    "ImplicitElementAccess", "ImplicitObjectCreationExpression", "ImplicitStackAllocArrayCreationExpression",
+    "IndexerDeclaration", "IndexerMemberCref", "InitializerExpression", "InterpolatedStringExpression",
+    "InterpolatedStringText", "Interpolation", "InterpolationAlignmentClause", "InterpolationFormatClause",
+    "InvocationExpression", "IsPatternExpression", "ListPattern", "LiteralExpression", "LocalDeclarationStatement",
+    "MemberAccessExpression", "MemberBindingExpression", "MethodDeclaration", "NameColon", "NameEquals",
+    "NameMemberCref", "NullableType", "ObjectCreationExpression", "OmittedArraySizeExpression", "OmittedTypeArgument",
+    "OperatorDeclaration", "OperatorMemberCref", "Parameter", "ParameterList", "ParenthesizedExpression",
+    "ParenthesizedLambdaExpression", "ParenthesizedPattern", "ParenthesizedVariableDesignation",
+    "PositionalPatternClause", "PostfixUnaryExpression", "PredefinedType", "PrefixUnaryExpression",
+    "PrimaryConstructorBaseType", "PropertyDeclaration", "PropertyPatternClause", "QualifiedCref", "QualifiedName",
+    "RangeExpression", "RecordDeclaration", "RecursivePattern", "RefExpression", "RefStructConstraint", "RefType",
+    "RelationalPattern", "ReturnStatement", "ScopedType", "SimpleBaseType", "SimpleLambdaExpression",
+    "SingleVariableDesignation", "SizeOfExpression", "SlicePattern", "SpreadElement",
+    "StackAllocArrayCreationExpression", "StructDeclaration", "Subpattern", "SwitchExpression", "SwitchExpressionArm",
+    "SwitchSection", "SwitchStatement", "ThisExpression", "ThrowExpression", "ThrowStatement", "TryStatement",
+    "TupleElement", "TupleExpression", "TupleType", "TypeArgumentList", "TypeConstraint", "TypeCref",
+    "TypeOfExpression", "TypeParameter", "TypeParameterConstraintClause", "TypeParameterList", "TypePattern",
+    "UnaryPattern", "UsingDirective", "UsingStatement", "VariableDeclaration", "VariableDeclarator", "VarPattern",
+    "WhenClause", "WhileStatement", "WithElement", "WithExpression", "XmlCDataSection", "XmlComment",
+    "XmlCrefAttribute", "XmlElement", "XmlElementEndTag", "XmlElementStartTag", "XmlEmptyElement", "XmlName",
+    "XmlNameAttribute", "XmlPrefix", "XmlProcessingInstruction", "XmlText", "XmlTextAttribute",
+]
+
+[counting_code]
+files = ["area.c", "area.h"]
+
+[csharp_analyzers]
+on = [
+    "IDE0004", "IDE0005", "IDE0008", "IDE0010", "IDE0011", "IDE0017", "IDE0021", "IDE0022", "IDE0023", "IDE0024",
+    "IDE0025", "IDE0026", "IDE0027", "IDE0033", "IDE0034", "IDE0035", "IDE0036", "IDE0037", "IDE0040", "IDE0042",
+    "IDE0043", "IDE0044", "IDE0047", "IDE0048", "IDE0051", "IDE0052", "IDE0054", "IDE0058", "IDE0059", "IDE0060",
+    "IDE0062", "IDE0064", "IDE0065", "IDE0070", "IDE0071", "IDE0072", "IDE0075", "IDE0076", "IDE0077", "IDE0079",
+    "IDE0080", "IDE0082", "IDE0100", "IDE0110", "IDE0120", "IDE0121", "IDE0150", "IDE0170", "IDE0180", "IDE0200",
+    "IDE0220", "IDE0221", "IDE0230", "IDE0240", "IDE0241", "IDE0250", "IDE0251", "IDE0280", "IDE0320", "IDE0340",
+    "IDE0350", "IDE0360", "IDE0370", "IDE0380", "IDE0390", "IDE0391", "IDE1005", "IDE1006", "IDE2000", "IDE2001",
+    "IDE2002", "IDE2003", "IDE2004", "IDE2005", "IDE2006",
+]
+
+[csharp_analyzers.limits]
+"AV1500.max_statement_count" = 15
+"AV1561.max_parameter_count" = 3
+"AV1561.max_constructor_parameter_count" = 3
+
+[csharp_analyzers.off]
+AV1008 = "Functions on rows have no state, so a static class holds them: D8."
+AV1130 = "A table gives its rows as a span: D5."
+AV1225 = "D15 and D16 refuse events and virtual members."
+AV1505 = "It compares with the name of the assembly, and the check gives that one."
+AV1562 = "csharp_style gives a narrower rule: ref is for a data struct."
+AV1564 = "The condition is the whole meaning of an assertion, and an enum of 2 names says no more."
+AV1568 = "The guide of the rules removed it."
+AV1580 = "The guide of the rules removed it."
+AV1738 = "The guide of the rules removed it."
+AV1755 = "The guide of the rules now asks for the opposite."
+AV2305 = "The block of a file describes it: L3."
+AV2310 = "csharp_style refuses each comment, also one that is outside of a function: L3."
+CA1002 = "A list is not a contract with other teams."
+CA1050 = "Only a library needs a namespace. A program can have none: AV1505."
+CA1051 = "A data struct is its public fields: D2."
+CA1062 = "The nullable types of the compiler check it: AV2202 and the setting Nullables."
+CA1303 = "All text is in US English: AV1701."
+CA1307 = "It asks for a comparison also where the culture has no effect. CA1310 finds the other cases."
+CA1515 = "A test program is a different assembly, so the types are public: AV1501."
+CA1724 = "It compares with namespaces that the code does not open."
+CA1815 = "No code compares 2 rows: D2."
+CA2007 = "No caller waits with a context of its own."
+CA2225 = "A function beside each operator serves a language with no operators."
+IDE0005_gen = "It is the form of IDE0005 for generated code."
+IDE0007 = "Each type is written in full: AV1520."
+IDE0009 = "AV1251 refuses the word this."
+IDE0016 = "A throw in an expression hides an exit of the function."
+IDE0039 = "AV1150 refuses local functions."
+IDE0045 = "A person decides if a ternary is clear: AV1545."
+IDE0046 = "A person decides if a ternary is clear: AV1545."
+IDE0053 = "The form of a lambda is a choice of its length."
+IDE0055 = "dotnet format checks the layout: AV2400."
+IDE0061 = "AV1150 refuses local functions."
+IDE0073 = "The check license reads the legal notice."
+IDE0130 = "A namespace names a program or a library, and no folder: AV1505."
+IDE0160 = "It is the opposite of N8."
+IDE0210 = "S1 refuses a statement outside of a type."
+IDE0211 = "It is the opposite of IDE0210."
+IDE0290 = "A person decides if the parameters of a type are clear."
+IDE0330 = "S1 refuses a lock."
+IDE0410 = "S1 refuses labels."
+
+[simplified_english]
+tags = ["pseudo", "c", "cpp", "toml", "sh", "text", "mermaid", "csharp", "python"]
+sentence = 25
+step = 20
+paragraph = 6
+description = 119
+
+[repeated_text]
+words = 8
+
+[commit_messages]
+types = ["feat", "fix", "refactor", "chore", "docs", "test", "build", "perf", "style", "ci", "revert"]
+words = 20
+verbs = ["accept", "add", "adjust", "allow", "apply", "avoid", "break", "build", "bump", "cache", "call", "cast",
+    "catch", "change", "check", "claim", "clamp", "clean", "close", "compare", "compile", "copy", "correct", "count",
+    "cover", "create", "cut", "decide", "declare", "define", "delete", "deprecate", "describe", "design", "destroy",
+    "detect", "disable", "divide", "document", "drop", "enable", "end", "ensure", "exclude", "export", "extract",
+    "fetch", "find", "fix", "flush", "fold", "format", "free", "generate", "give", "group", "grow", "guard", "handle",
+    "harden", "hash", "hide", "hold", "ignore", "implement", "improve", "include", "initialize", "inline", "install",
+    "introduce", "isolate", "join", "keep", "know", "leave", "let", "limit", "link", "list", "load", "log", "lower",
+    "make", "map", "mark", "match", "measure", "merge", "migrate", "move", "name", "open", "optimize", "order",
+    "pack", "parse", "pass", "pin", "port", "prepare", "print", "probe", "profile", "promote", "protect", "prove",
+    "publish", "put", "quote", "raise", "reach", "read", "record", "reduce", "refactor", "refuse", "register",
+    "reject", "release", "reload", "remove", "rename", "renumber", "reorder", "replace", "report", "require", "reset",
+    "restore", "revert", "reword", "rework", "rewrite", "run", "say", "scan", "scope", "seed", "select", "send",
+    "separate", "set", "share", "shorten", "show", "shut", "sign", "simplify", "skip", "sort", "split", "stamp",
+    "start", "state", "stop", "store", "strip", "support", "swap", "sweep", "sync", "take", "tell", "test", "trace",
+    "track", "translate", "turn", "unify", "unpack", "update", "upgrade", "use", "validate", "verify", "walk", "warn",
+    "wrap", "write"]
+headings = ["Change", "Reason", "Cases"]
+attribution = ["Generated with [", "Generated with Claude", "Co-Authored-By", "Claude-Session"]
+attribution_anywhere = ["claude.ai/code/", "claude.com/claude-code", "noreply@anthropic.com"]

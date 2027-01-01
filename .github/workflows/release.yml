@@ -1,19 +1,16 @@
 name: release
 
 on:
-  push:
-    tags: ['v*', '*-v*']
+  workflow_call:
 
 permissions: {}
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
       contents: read
-    outputs:
-      mode: ${{ steps.mode.outputs.mode }}
     env:
       TAG: ${{ github.ref_name }}
       PYTHONUNBUFFERED: '1'
@@ -37,45 +34,53 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: '3.13'
-      - name: Mode
-        id: mode
-        run: python .toolchain/tools/release.py >> "$GITHUB_OUTPUT"
-      - name: Runner
-        if: steps.mode.outputs.mode == 'project'
+      - name: Packages
         run: |
-          python .toolchain/tools/ci_setup.py --target x86_64-linux-gnu > "$RUNNER_TEMP/runner.sh"
-          bash -e "$RUNNER_TEMP/runner.sh"
+          python project.py ci_setup > "$RUNNER_TEMP/packages.sh"
+          bash -e "$RUNNER_TEMP/packages.sh"
+          echo "STORE=${GITHUB_WORKSPACE%[/\\]*}/.my_toolchain" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: archives
+        with:
+          path: ${{ env.STORE }}/archives
+          key: archives-all-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/**') }}
+          restore-keys: archives-all-${{ runner.os }}-${{ runner.arch }}-
       - name: Fetch
-        if: steps.mode.outputs.mode == 'project'
         run: python project.py fetch
       - name: Check
-        if: steps.mode.outputs.mode == 'project'
         run: python project.py check
       - name: Test
-        if: steps.mode.outputs.mode == 'project'
         run: python project.py test
-      - name: Fetch the toolchain
-        if: steps.mode.outputs.mode == 'template'
+
+  jobs:
+    needs: verify
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      rows: ${{ steps.rows.outputs.rows }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.13'
+      - name: The jobs of this project
+        id: rows
+        env:
+          INTO: main
         run: |
-          python project.py fetch --toolchain
-          python project.py fetch --toolchain --llvm
-      - name: Test the toolchain
-        if: steps.mode.outputs.mode == 'template'
-        run: python project.py test --toolchain
+          rows=$(python project.py gate --jobs --into "$INTO" --gate test)
+          echo "rows=$rows" >> "$GITHUB_OUTPUT"
 
   pack:
-    needs: verify
-    if: needs.verify.outputs.mode == 'project'
+    needs: jobs
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: x86_64-linux-gnu
-            runner: ubuntu-latest
-            architecture: x64
-          - target: x86_64-windows-gnu
-            runner: windows-latest
-            architecture: x64
+        include: ${{ fromJSON(needs.jobs.outputs.rows) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
@@ -93,10 +98,17 @@ jobs:
         with:
           python-version: '3.13'
           architecture: ${{ matrix.architecture }}
-      - name: Runner
+      - name: Packages
         run: |
-          python .toolchain/tools/ci_setup.py --target ${{ matrix.target }} > "$RUNNER_TEMP/runner.sh"
-          bash -e "$RUNNER_TEMP/runner.sh"
+          python project.py ci_setup --target ${{ matrix.target }} > "$RUNNER_TEMP/packages.sh"
+          bash -e "$RUNNER_TEMP/packages.sh"
+          echo "STORE=${GITHUB_WORKSPACE%[/\\]*}/.my_toolchain" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: archives
+        with:
+          path: ${{ env.STORE }}/archives
+          key: archives-all-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.toolchain/**') }}
+          restore-keys: archives-all-${{ runner.os }}-${{ runner.arch }}-
       - name: Fetch
         run: python project.py fetch
       - name: Pack
@@ -108,9 +120,8 @@ jobs:
           if-no-files-found: error
 
   join:
-    needs: [verify, pack]
-    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.pack.result == 'success' || needs.pack.result == 'skipped') }}
-    runs-on: ubuntu-latest
+    needs: pack
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -127,28 +138,16 @@ jobs:
         with:
           python-version: '3.13'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        if: needs.verify.outputs.mode == 'project'
         with:
           pattern: pack-*
-          path: assets
+          path: build
           merge-multiple: true
-      - name: Zip the files of the template
-        if: needs.verify.outputs.mode == 'template'
-        env:
-          NAME: ${{ github.event.repository.name }}
-        run: |
-          mkdir release
-          git archive --format=zip --prefix="$NAME-$TAG/" -o "release/$NAME-$TAG.zip" HEAD
-          (cd release && sha256sum *.zip > sha256.txt)
-          echo "$TAG" > release/title.txt
-          echo true > release/latest.txt
       - name: Join the zips of a part
-        if: needs.verify.outputs.mode == 'project'
         run: |
-          joined=$(python project.py join --tag "$TAG" --out assets)
+          joined=$(python project.py join --tag "$TAG")
           mkdir release
           if [ -z "$joined" ]; then
-            mv assets/*.zip release/
+            mv build/*.zip release/
             echo "$TAG" > title.txt
             echo true > latest.txt
           else
@@ -171,8 +170,7 @@ jobs:
 
   publish:
     needs: join
-    if: ${{ !cancelled() && needs.join.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: write

@@ -1,0 +1,274 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = ["csharp_style"]
+names = ["plant"]
+
+plants = [
+    ["data 2", "loop", "string text = given[at].ToString();\n\t\t\t_count += text.Length;"],
+    ["data", "loop", "_count += _kept( given[at] );"],
+    ["data 2", "loop", "_count += new int[at + 1].Length;"],
+    ["data", "body", "List<int> mine = [];\n\n\t\t_count += mine.Count;"],
+    ["data", "body", "int[] mine = [1, 2, sum];\n\n\t\t_count += mine.Length;"],
+    ["data", "body", "string cut = text[1..];\n\n\t\t_count += cut.Length;"],
+    ["data 2", "body", "string twice = text + sum;\n\n\t\t_count += twice.Length;"],
+    ["data", "body", "_count += _items.FindIndex( one => one > sum );"],
+    ["data", "body", "_count += _items.FindAll( static one => one > 1 ).Count;"],
+    ["data", "body", "object boxed = sum;\n\n\t\t_count += boxed.GetHashCode();"],
+    ["data", "body", "IComparable other = sum;\n\n\t\t_count += other.CompareTo( 1 );"],
+    ["data", "body", "_count += text.ToUpperInvariant().Length;"],
+    ["data", "\tpublic long Second;\n", "\tpublic long Second, A, B, C, D, E, F, G;\n", 27],
+    ["data", "\tpublic bool IsLive;\n", "\tpublic bool IsLive;\n\tpublic bool IsOld;\n", 27],
+    ["data", "\tpublic long Second;\n", "\tpublic int[] Second;\n", 27],
+    ["D2", "\tpublic long Second;\n", "\tpublic string Second;\n"],
+    ["D2", "\tpublic long Second;\n", "\tpublic long Second => First;\n"],
+    ["D2", "\tpublic long Second;\n", "\tprivate long _second;\n"],
+    ["data", "_rows.Length * 2 )", "_rows.Length + 4 )"],
+    ["D1", "public sealed class Plant\n", "public class Plant\n"],
+    ["S1", "public static class PlantRules", "public interface IPlant\n{\n\tint Size { get; }\n}\n\npublic static class PlantRules"],
+    ["S1", "public static class PlantRules", "public delegate int PlantCall( int value );\n\npublic static class PlantRules"],
+    ["S1", "body", "goto End;\n\tEnd:\n\t\t_count++;"],
+    ["S1", "body", "lock ( _text )\n\t\t{\n\t\t\t_count++;\n\t\t}"],
+    ["S1", "public static class PlantRules", "#pragma warning disable CS0168\npublic static class PlantRules"],
+    ["D8", "rules", "private static int s_held;"],
+    ["D8", "rules", "private static readonly int[] s_held = [1];"],
+    ["D8", "rules", "private static readonly List<int> s_held = [];"],
+    ["D8", "rules", "private static readonly Plant s_held = new();"],
+    ["D8", "rules", "private static readonly System.IO.MemoryStream s_held = new();"],
+    ["D8", "rules", "private static readonly Random s_held = new( 1 );"],
+    ["D8", "rules", "private static readonly System.Diagnostics.Stopwatch s_held = new();"],
+    ["D8", "rules", "private static readonly System.Runtime.CompilerServices.StrongBox<int> s_held = new();"],
+    ["D8", "rules", "private static readonly object s_held = new();"],
+    ["D8", "rules", "private static readonly IReadOnlyList<int> s_held = [1];"],
+    ["D8", "rules", "private static readonly ReadOnlyMemory<int> s_held = new( [1] );"],
+    ["D8", "rules", "private static readonly System.Collections.Immutable.ImmutableArray<int[]> s_held = [];"],
+    ["D8", "rules", "private static readonly (int, List<int>) s_held = (1, []);"],
+    ["D8", "rules", "private readonly record struct Holder( int[] Held );\n\n@\tprivate static readonly Holder s_held = new( [1] );"],
+    ["D8", "body", "AppContext.SetData( \"held\", 1 );"],
+    ["D8", "body", "AppContext.SetSwitch( \"held\", true );"],
+    ["D8", "body", "AppDomain.CurrentDomain.SetData( \"held\", 1 );"],
+    ["D8", "body", "Environment.SetEnvironmentVariable( \"HELD\", \"1\" );"],
+    ["S1", "rules", "private static event Action? Held;"],
+    ["D8", "rules", "private static int[] Held { get; } = [1];"],
+    ["D8", "public static class PlantRules", "internal static class Probe\n{\n@\tpublic static readonly List<Func<int, int>> Asked = [];\n}\n\npublic static class PlantRules"],
+    ["recursion", "rules", "public static int Count( this int one )\n\t{\n\t\treturn one > 0 ? (one - 1).Count() : 0;\n\t}"],
+    ["recursion", "rules", "extension( int one )\n\t{\n@\t\tpublic int Twice()\n\t\t{\n\t\t\treturn one > 0 ? (one - 1).Twice() : 0;\n\t\t}\n\t}"],
+    ["recursion", "rules", "extension( int one )\n\t{\n@\t\tpublic int Least()\n\t\t{\n\t\t\treturn one > 0 ? Least( one - 1 ) : 0;\n\t\t}\n\t}"],
+    ["S1", "rules", "[System.Diagnostics.CodeAnalysis.SuppressMessage( \"Performance\", \"CA1822\" )]\n\tpublic static int Same( int one )\n\t{\n\t\treturn one;\n\t}"],
+    ["S1", "rules", "[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage( \"Performance\", \"CA1822\" )]\n\tpublic static int Same( int one )\n\t{\n\t\treturn one;\n\t}"],
+    ["S1", "rules", "[System.CodeDom.Compiler.GeneratedCode( \"a program\", \"1\" )]\n\tpublic static int Same( int one )\n\t{\n\t\treturn one;\n\t}"],
+    ["D7", "body", "PlantRow row;\n\n@\t\trow = _rows[0];\n\t\t_count += (int)row.First;"],
+    ["D7", "body", "PlantRow row = First;\n\n\t\t_count += (int)row.First;"],
+    ["D7", "rules", "public static long Change( PlantRow row )\n\t{\n@\t\trow.First += 1;\n\t\treturn row.First;\n\t}"],
+    ["D7", "body", "ref PlantRow held = ref _rows[0];\n@\t\tPlantRow row = held;\n\n\t\t_count += (int)row.First;"],
+    ["D7", "body", "PlantRow row = sum > 1 ? _rows[0] : _rows[1];\n\n\t\t_count += (int)row.First;"],
+    ["D7", "body", "PlantRow row = sum switch { 1 => (_rows[0]), _ => default };\n\n\t\t_count += (int)row.First;"],
+    ["D7", "body", "if ( _rows[0] is { } row )\n\t\t{\n\t\t\t_count += (int)row.First;\n\t\t}"],
+    ["D7", "body", "if ( _rows is [var row, ..] )\n\t\t{\n\t\t\t_count += (int)row.First;\n\t\t}"],
+    ["D7", "body", "switch ( _rows[1] )\n\t\t{\n@\t\t\tcase PlantRow row:\n\t\t\t\t_count += (int)row.First;\n\t\t\t\tbreak;\n\t\t}"],
+    ["D7", "rules", "public static long Take( in PlantRow given )\n\t{\n@\t\tPlantRow row = given;\n\n\t\treturn row.First;\n\t}"],
+    ["D7", "rules", "public static ref PlantRow Find( Span<PlantRow> rows )\n\t{\n\t\treturn ref rows[0];\n\t}\n\n\tpublic static long Take( Span<PlantRow> rows )\n\t{\n@\t\tPlantRow row = Find( rows );\n\n\t\treturn row.First;\n\t}"],
+    ["D7", "rules", "public static void Fill( Span<PlantRow> rows )\n\t{\n@\t\tPlantRow row = s_zero;\n\n\t\trow.First = 5;\n\t\trows[0] = row;\n\t}"],
+    ["D7", "body", "PlantRow row = _rows[0] with { };\n\n\t\t_count += (int)row.First;"],
+    ["D7", "body", "PlantRow row = (PlantRow)_rows[0]!;\n\n\t\t_count += (int)row.First;"],
+    ["D7", "body", "PlantRow before = _last;\n\n\t\t_last.First -= sum;\n\t\t_count += (int)(before.First - _last.First);"],
+    ["D7", "rules", "public static long Zero()\n\t{\n@\t\treturn s_zero is { } row ? row.First : 0;\n\t}"],
+    ["D8", "body", "AppDomain.CurrentDomain.SetData( \"held\", null );"],
+    ["D8", "body", "System.Threading.Thread.SetData( System.Threading.Thread.GetNamedDataSlot( \"held\" ), null );"],
+    ["D8", "body", "Environment.SetEnvironmentVariable( \"HELD\", text );"],
+    { name = "a function with the name of one that keeps a value", changes = [["Plant.cs", "\tprivate const int Most = 4;\n", "\tprivate const int Most = 4;\n\n\tpublic static void Send( System.Runtime.InteropServices.ComTypes.IDataObject one,\n\t\tref System.Runtime.InteropServices.ComTypes.FORMATETC form,\n\t\tref System.Runtime.InteropServices.ComTypes.STGMEDIUM held )\n\t{\n\t\tone.SetData( ref form, ref held, true );\n\t}\n"]], faults = [["AV1562", "Plant.cs", 45], ["AV1562", "Plant.cs", 46]] },
+    ["D18", "body", "Debug.Assert( _items.Remove( sum ), \"it was there\" );"],
+    ["D18", "body", "int kept = 0;\n\n@\t\tDebug.Assert( int.TryParse( text, out kept ), \"it is a number\" );\n\t\t_count += kept;"],
+    ["D18", "rules", "public static int Print( int one )\n\t{\n\t\tint two = one;\n\n\t\ttwo++;\n\t\ttwo++;\n\t\ttwo++;\n\t\ttwo++;\n\t\ttwo++;\n\t\tDebug.Print( \"done\" );\n\t\treturn two;\n\t}"],
+    ["D7", "body", "(PlantRow row, int count) = (_rows[0], 1);\n\n\t\t_count += (int)row.First + count;"],
+    ["D7", "body", "var (row, count) = (_rows[0], 1);\n\n\t\t_count += (int)row.First + count;"],
+    ["D7", "rules", "public static long Sum( (PlantRow, int)[] pairs )\n\t{\n\t\tlong total = 0;\n\n@\t\tforeach ( (PlantRow row, int count) in pairs )\n\t\t{\n\t\t\ttotal += row.First * count;\n\t\t}\n\t\treturn total;\n\t}"],
+    ["D7", "rules", "public static long Sum( (PlantRow, int)[] pairs )\n\t{\n\t\tlong total = 0;\n\n@\t\tforeach ( var (row, count) in pairs )\n\t\t{\n\t\t\ttotal += row.First * count;\n\t\t}\n\t\treturn total;\n\t}"],
+    ["D7", "body", "PlantRow row;\n\t\tint count;\n\n@\t\t(row, count) = (_rows[0], 1);\n\t\t_count += (int)row.First + count;"],
+    ["D7", "body", "(PlantRow row, int count) = sum > 1 ? (_rows[0], 1) : (_rows[1], 2);\n\n\t\t_count += (int)row.First + count;"],
+    ["D7", "body", "((int other, PlantRow row), int count) = ((sum, _rows[0]), 1);\n\n\t\t_count += (int)row.First + count + other;"],
+    ["D7", "rules", "public static long Take( Span<(PlantRow, int)> pairs )\n\t{\n@\t\t(PlantRow row, int count) = pairs[0];\n\n\t\treturn row.First * count;\n\t}"],
+    ["D7", "rules", "public static long Change( PlantRow row )\n\t{\n\t\tint count;\n\n@\t\t(row.First, count) = (5, 1);\n\t\treturn row.First + count;\n\t}"],
+    ["results", "body", "(_, _) = Math.DivRem( sum, 2 );"],
+    ["results", "body", "var (_, _) = Math.DivRem( sum, 2 );"],
+    ["data", "rules", "public static int Count( (string?, int)[] pairs )\n\t{\n\t\tint total = 0;\n\n@\t\tforeach ( var (name, by) in pairs )\n\t\t{\n\t\t\tif ( name is null )\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\ttotal += by;\n\t\t}\n\t\treturn total;\n\t}"],
+    ["data", "rules", "public static long Sum( PlantRow[] rows )\n\t{\n\t\tlong total = 0;\n\t\tint at = 0;\n\t\tint step = 1;\n\n@\t\twhile ( at < rows.Length - 1 )\n\t\t{\n\t\t\t(at, step) = (at + step, 1);\n\t\t\tif ( !rows[at].IsLive )\n\t\t\t{\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\ttotal += rows[at].First;\n\t\t}\n\t\treturn total;\n\t}"],
+    ["data 2", "body", "(_rows, _count) = ([.. _rows, .. _rows], sum);"],
+    ["D8", "public static class PlantRules", "public sealed class PlantHeld( int start )\n{\n\tpublic int Read()\n\t{\n\t\tint count;\n\n\t\t(start, count) = (start + 1, 1);\n\t\treturn start + count;\n\t}\n}\n\npublic static class PlantProbe\n{\n@\tprivate static readonly PlantHeld s_held = new( 1 );\n\n\tpublic static int Ask()\n\t{\n\t\treturn s_held.Read();\n\t}\n}\n\npublic static class PlantRules"],
+    { name = "a table of wide rows that only a part of a tuple names", changes = [["Plant.cs", "public enum PlantKind\n", "public readonly record struct PlantWide( long A, long B, long C, long D, long E, long F, long G, long H, long I );\n\npublic enum PlantKind\n"], ["Plant.cs", "\tprivate const int Most = 4;\n", "\tprivate const int Most = 4;\n\n\tpublic static int Count( (PlantWide[], int) given )\n\t{\n\t\tvar (rows, by) = given;\n\n\t\treturn rows.Length + by;\n\t}\n"]], faults = [["data", "Plant.cs", 34]] },
+    { name = "a table of wide rows that only a loop names", changes = [["Plant.cs", "public enum PlantKind\n", "public readonly record struct PlantWide( long A, long B, long C, long D, long E, long F, long G, long H, long I );\n\npublic enum PlantKind\n"], ["Plant.cs", "\tprivate const int Most = 4;\n", "\tprivate const int Most = 4;\n\n\tpublic static int Count( PlantWide[][] given )\n\t{\n\t\tint total = 0;\n\n\t\tforeach ( PlantWide[] rows in given )\n\t\t{\n\t\t\ttotal += rows.Length;\n\t\t}\n\t\treturn total;\n\t}\n"]], faults = [["data", "Plant.cs", 34]] },
+    { name = "a loop that goes to the next object in a tuple", changes = [["Plant.cs", "public enum PlantKind\n", "public sealed class PlantLink\n{\n\tpublic PlantLink? Next { get; init; }\n}\n\npublic enum PlantKind\n"], ["Plant.cs", "\tprivate const int Most = 4;\n", "\tprivate const int Most = 4;\n\n\tpublic static int Count( PlantLink? first )\n\t{\n\t\tint total = 0;\n\t\tPlantLink? one = first;\n\n\t\twhile ( one is not null )\n\t\t{\n\t\t\t(one, total) = (one.Next, total + 1);\n\t\t}\n\t\treturn total;\n\t}\n"]], faults = [["data", "Plant.cs", 36]] },
+    { name = "a constructor that sets 2 fields at once", changes = [["Plant.cs", "\tprivate PlantRow[] _rows = new PlantRow[4];\n", "\tprivate PlantRow[] _rows;\n"], ["Plant.cs", "\tpublic Span<PlantRow> Rows =>", "\tpublic Plant( int most )\n\t{\n\t\t(_rows, _count) = (new PlantRow[most], 0);\n\t}\n\n\tpublic Span<PlantRow> Rows =>"]], faults = [] },
+    { name = "a constructor that gets a block in a tuple", changes = [["Plant.cs", "\tGrow        It takes memory.\n", "\tGrow        It takes memory.\n\tMake        It takes memory.\n"], ["Plant.cs", "\tprivate PlantRow[] _rows = new PlantRow[4];\n", "\tprivate PlantRow[] _rows;\n"], ["Plant.cs", "\tpublic Span<PlantRow> Rows =>", "\tpublic Plant( int most )\n\t{\n\t\t(_rows, _count) = Make( most );\n\t}\n\n\tprivate static (PlantRow[], int) Make( int most )\n\t{\n\t\treturn (new PlantRow[most], 0);\n\t}\n\n\tpublic Span<PlantRow> Rows =>"]], faults = [] },
+    { name = "an object of 1 piece of work in a part of a tuple", changes = [["Plant.cs", "\tGrow        It takes memory.\n", "\tGrow        It takes memory.\n\tWalk        It takes memory.\n"], ["Plant.cs", "public enum PlantKind\n", "public sealed class PlantStep\n{\n\tprivate int _at;\n\n\tpublic int Go()\n\t{\n\t\t_at++;\n\t\treturn _at;\n\t}\n}\n\npublic enum PlantKind\n"], ["Plant.cs", "\tprivate const int Most = 4;\n", "\tprivate const int Most = 4;\n\n\tpublic static int Walk( int by )\n\t{\n\t\t(PlantStep step, int most) = (new PlantStep(), by);\n\n\t\treturn step.Go() * most;\n\t}\n"]], faults = [] },
+    { name = "an adapter that starts 2 values at once", changes = [["Plant.cs", "public enum PlantKind\n", "public sealed class PlantError : Exception\n{\n\tpublic PlantError( string link, string source )\n\t{\n\t\t(HelpLink, Source) = (link, source);\n\t}\n}\n\npublic enum PlantKind\n"]], faults = [] },
+    { name = "parts that a function of the value gives", changes = [["Plant.cs", "\tprivate const int Most = 4;\n", "\tprivate const int Most = 4;\n\n\tpublic static long Sum( Dictionary<int, PlantRow> pairs )\n\t{\n\t\tlong total = 0;\n\n\t\tforeach ( (int count, PlantRow row) in pairs )\n\t\t{\n\t\t\ttotal += row.First * count;\n\t\t}\n\t\tforeach ( var (count, row) in pairs )\n\t\t{\n\t\t\ttotal += row.First - count;\n\t\t}\n\t\treturn total;\n\t}\n\n\tpublic static long Sum( PlantPair[] pairs )\n\t{\n\t\tlong total = 0;\n\n\t\tforeach ( (PlantRow row, int by) in pairs )\n\t\t{\n\t\t\ttotal += row.First * by;\n\t\t}\n\t\t(PlantRow last, int most) = pairs[0];\n\n\t\treturn total + last.First + most;\n\t}\n"], ["Plant.cs", "public enum PlantKind\n", "public readonly record struct PlantPair( PlantRow Row, int By );\n\npublic enum PlantKind\n"]], faults = [] },
+    { name = "parts of a left side that are no copy of a row", changes = [["Plant.cs", "\tprivate const int Most = 4;\n", "\tprivate const int Most = 4;\n\n\tpublic static void Swap( Span<PlantRow> rows )\n\t{\n\t\t(rows[0], rows[1]) = (rows[1], rows[0]);\n\t}\n\n\tpublic static long Read( (PlantRow Row, int By)[] pairs )\n\t{\n\t\tlong total = 0;\n\n\t\tforeach ( ref (PlantRow Row, int By) pair in pairs.AsSpan() )\n\t\t{\n\t\t\ttotal += pair.Row.First * pair.By;\n\t\t}\n\t\t(long first, PlantRow made) = (pairs[0].Row.First, s_zero with { First = total });\n\t\t(PlantRow other, (long second, int by)) = (new() { First = first }, (made.First, 2));\n\t\t(_, PlantRow last) = (pairs[0].Row, new() { First = by });\n\n\t\treturn other.First + second + last.First;\n\t}\n"]], faults = [] },
+    ["AV2310", "body", "_count++; // why"],
+    ["AV2400", "body", "_count  = 1;"],
+    ["AV2400", "body", "\t_count = 1;"],
+    ["AV2400", "body", "_count = _items.Count + _items.Count + _items.Count + _items.Count + _items.Count + _items.Count + _items.Count + _items.Count + _items.Count;"],
+    ["data 2", "\tPlant       It takes memory.\n", "\tRows        It takes memory.\n", 1],
+]
+
+[files]
+"Plant.cs" = '''
+// SPDX-FileCopyrightText: 2026 A Holder
+//
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/*
+===============================================================================
+
+	Plant is what the check reads.
+
+	Plant       It takes memory.
+	Grow        It takes memory.
+	PlantRules  It takes memory.
+
+===============================================================================
+*/
+
+using System;
+using System.Collections.Frozen;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Text;
+
+namespace Plants;
+
+public readonly record struct PlantId( int Place, int Version );
+
+public struct PlantRow
+{
+	public long First;
+	public long Second;
+	public bool IsLive;
+}
+
+public enum PlantKind
+{
+	None,
+	Some,
+}
+
+public static class PlantRules
+{
+	private const int Most = 4;
+	private static readonly FrozenSet<int> s_known = FrozenSet.Create( 1, 2 );
+	private static readonly System.Text.RegularExpressions.Regex s_form = new( "a" );
+	private static readonly System.Collections.Immutable.ImmutableArray<int> s_steps = [1, 2];
+	private static readonly KeyValuePair<string, TimeSpan> s_pause = new( "a", TimeSpan.Zero );
+	private static readonly (DateTime?, PlantKind) s_first = (DateTime.MinValue, PlantKind.Some);
+	private static readonly PlantId s_none = new( 0, 0 );
+	private static readonly PlantRow s_zero = new();
+
+	private static ReadOnlySpan<int> Steps => [1, 2];
+
+	public static int Half( int value )
+	{
+		return value / 2;
+	}
+
+	public static int CountDown( int left )
+	{
+		int rounds = 0;
+
+		while ( left > 0 )
+		{
+			left--;
+			rounds++;
+		}
+		return rounds;
+	}
+
+	public static void Step( Span<PlantRow> rows, long by )
+	{
+		foreach ( ref PlantRow row in rows )
+		{
+			row.First += by;
+		}
+	}
+
+	public static void Start( Span<PlantRow> rows )
+	{
+		rows[0] = s_zero with { First = 5 };
+	}
+
+	public static int Total( ReadOnlySpan<int> given )
+	{
+		int total = 0;
+
+		for ( int at = 0; at < given.Length; at++ )
+		{
+			total += Half( given[at] );
+		}
+		Debug.Assert( total > -Most, "a total has a floor" );
+		Debug.Assert( s_known.Contains( Steps[0] ), "the first step is known" );
+		return total;
+	}
+}
+
+public sealed class Plant
+{
+	private readonly PlantRow[] _whole = new PlantRow[4];
+	private readonly StringBuilder _text = new();
+	private readonly Func<int, int> _kept = static one => one + 1;
+	private readonly List<int> _items = [];
+	private PlantRow[] _rows = new PlantRow[4];
+	private PlantRow _last;
+	private int _count;
+
+	public Span<PlantRow> Rows => _rows.AsSpan( 0, _count );
+	public ref PlantRow First => ref _rows[0];
+
+	public int Read( ReadOnlySpan<int> given, string text )
+	{
+		int sum = _whole.Length;
+
+		sum += PlantRules.Total( given );
+		_count = sum + text.Length;
+		return sum;
+	}
+
+	public void Write( ReadOnlySpan<int> given )
+	{
+		ref PlantRow held = ref given.Length > 1 ? ref _rows[1] : ref First;
+
+		for ( int at = 0; at < given.Length; at++ )
+		{
+			_text.Append( given[at] );
+		}
+		_items.Clear();
+		held.First += _items.Count;
+		_count += _kept( _items.Count );
+	}
+
+	public bool HasChanged( long by )
+	{
+		long before = _last.First;
+
+		_last.First -= by;
+		return before > _last.First;
+	}
+
+	public void Grow()
+	{
+		Array.Resize( ref _rows, _rows.Length * 2 );
+	}
+}
+'''
+
+[project]
+".toolchain/config/artifacts.toml" = """
+[[artifact]]
+name = "plants"
+kind = "library"
+sources = ["src/*/*.cs"]
+"""
+
+[places]
+rules = ["\tprivate const int Most = 4;\n", "\tprivate const int Most = 4;\n\n@\t{}\n"]
+loop = ["\t\t\t_text.Append( given[at] );\n", "\t\t\t{}\n"]
+body = ["\t\t_count = sum + text.Length;\n", "\t\t{}\n"]

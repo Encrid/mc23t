@@ -1,0 +1,215 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = {call_graph = ': C4 ', data_loops = 'asks | for each row|a loop ', data_memory = ' memory| for 1 call| grows ', data_rows = ': a row | address'}
+words = true
+names = ["plant", "other"]
+artifact = """
+[[artifact]]
+name = "good_NN"
+kind = "program"
+sources = ["src/{folder}/*.c"]
+"""
+
+plants = [
+    ["C4 'plant_sum' calls itself", "    uint32_t sum = 0;\n", "@    uint32_t sum = table->count > 9 ? plant_sum(table) : 0;\n", 33],
+    ["C4 'plant_first' calls itself through other_first", "    return table->rows[0].count;\n", "    return other_first(table);\n", 61],
+    ["C4 'plant_first' calls ", "    return table->rows[0].count;\n", "    jmp_buf place;\n\n@    return table->count + (uint32_t)setjmp(place);\n"],
+    ["asks if a place is in use", "        sum += table->rows[at].count;\n", "@        if (table->rows[at].live)\n            sum += table->rows[at].count;\n"],
+    ["asks if a place is in use", "        sum += table->rows[at].count;\n", "@        if (!table->rows[at].live)\n            continue;\n        sum += table->rows[at].count;\n"],
+    ["'plant_each' calls one for each row", "    one(table->rows);\n", "    for (uint32_t at = 0; at < table->count; at++)\n@        one(&table->rows[at]);\n"],
+    ["a loop of 'plant_sum' takes a new block with malloc", "        sum += table->rows[at].count;\n", "@        sum += malloc(table->rows[at].count) != NULL;\n"],
+    ["a loop of 'plant_sum' takes a new block with plant_open", "        sum += table->rows[at].count;\n", "@        sum += plant_open(table->rows[at].count).room;\n"],
+    ["'plant_first' takes a block for 1 call", "    return table->rows[0].count;\n", "@    uint32_t *more = malloc(8);\n    uint32_t first = more ? table->rows[0].count : 0;\n\n    free(more);\n    return first;\n"],
+    ["'plant_first' takes a block for 1 call", "uint32_t plant_first(const plant_table_t *table)\n{\n    return table->rows[0].count;\n", "static void plant_turn(uint32_t *more, uint32_t count);\n\nstatic void plant_drop(uint32_t *more, uint32_t count)\n{\n    if (count)\n        plant_turn(more, count - 1);\n    else\n        free(more);\n}\n\nstatic void plant_turn(uint32_t *more, uint32_t count)\n{\n    if (count)\n        plant_drop(more, count - 1);\n}\n\nuint32_t plant_first(const plant_table_t *table)\n{\n@    uint32_t *more = malloc(8);\n    uint32_t first = more ? table->rows[0].count : 0;\n\n    plant_turn(more, 1);\n    return first;\n"],
+    ["'plant_grow' grows a table by a number of rows", "room = table->room + table->room / 2 + 1;\n", "room = table->room + 1;\n", 52],
+    ["'plant_open' takes new memory, and the header does not say", "plant_open  It takes memory for the rows.", "plant_open  It makes a table.", 24],
+    ["'plant_sum' takes no memory, and the header says", "plant_sum   It adds all counts.", "plant_sum   It takes memory.", 33],
+    ["a row of plant_row_t has 72 bytes, and 64 is the most", "    uint32_t count;\n    bool", "    uint32_t count;\n    uint64_t more[7];\n    bool", 13],
+    ["a row of plant_row_t has 2 flags", "    bool live;\n", "    bool live;\n@    bool is_new;\n"],
+    ["other_t.kept keeps the address of a row", "    uint32_t row;\n", "    uint32_t row;\n@    plant_row_t *kept;\n"],
+    ["other_t.rows leads to addresses of plant_row_t", "    uint32_t row;\n", "    uint32_t row;\n@    plant_row_t **rows;\n"],
+    ["link_t.next leads to addresses of link_t", "static other_t other_last;\n", """
+static other_t other_last;
+
+typedef struct link_t {
+@    struct link_t *next;
+    uint32_t count;
+} link_t;
+
+static link_t other_links;
+
+uint32_t other_links_sum(void)
+{
+    uint32_t sum = 0;
+
+    for (const link_t *link = other_links.next; link; link = link->next)
+        sum += link->count;
+    return sum;
+}
+"""],
+]
+
+[files]
+"plant.h" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+#ifndef PLANT_H
+#define PLANT_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+typedef struct {
+    uint32_t count;
+    bool live;
+} plant_row_t;
+
+typedef struct {
+    plant_row_t *rows;
+    uint32_t count;
+    uint32_t room;
+} plant_table_t;
+
+typedef struct {
+    uint32_t row;
+} other_t;
+
+typedef void (*plant_run_t)(plant_row_t *first, uint32_t count);
+typedef void (*plant_one_t)(plant_row_t *row);
+
+plant_table_t plant_open(uint32_t room);
+void plant_close(plant_table_t *table);
+bool plant_grow(plant_table_t *table);
+uint32_t plant_sum(const plant_table_t *table);
+uint32_t plant_first(const plant_table_t *table);
+void plant_each(plant_table_t *table, plant_run_t run, plant_one_t one);
+uint32_t other_first(const plant_table_t *table);
+uint32_t other_row(const other_t *other, const plant_table_t *table);
+
+#endif
+"""
+"plant.c" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+/*
+===============================================================================
+
+plant has a table of plants.
+
+plant_open  It takes memory for the rows.
+plant_grow  It takes memory for half the rows more.
+plant_sum   It adds all counts.
+
+===============================================================================
+*/
+
+#include "plant.h"
+
+#include <setjmp.h>
+#include <stdlib.h>
+
+plant_table_t plant_open(uint32_t room)
+{
+    plant_table_t table = {0};
+
+    table.rows = malloc(room * sizeof(*table.rows));
+    table.room = table.rows ? room : 0;
+    return table;
+}
+
+uint32_t plant_sum(const plant_table_t *table)
+{
+    uint32_t sum = 0;
+
+    for (uint32_t at = 0; at < table->count; at++) {
+        sum += table->rows[at].count;
+    }
+    return sum;
+}
+
+void plant_close(plant_table_t *table)
+{
+    free(table->rows);
+    table->rows = NULL;
+}
+
+bool plant_grow(plant_table_t *table)
+{
+    uint32_t room = table->room + table->room / 2 + 1;
+    plant_row_t *rows = realloc(table->rows, room * sizeof(*rows));
+
+    if (!rows)
+        return false;
+    table->rows = rows;
+    table->room = room;
+    return true;
+}
+
+uint32_t plant_first(const plant_table_t *table)
+{
+    return table->rows[0].count;
+}
+
+void plant_each(plant_table_t *table, plant_run_t run, plant_one_t one)
+{
+    run(table->rows, table->count);
+    one(table->rows);
+}
+"""
+"other.c" = """
+/*
+** SPDX-FileCopyrightText: 2026 A Holder
+**
+** SPDX-License-Identifier: AGPL-3.0-only
+*/
+
+#include "plant.h"
+
+#include <stddef.h>
+
+static other_t other_last;
+
+uint32_t other_first(const plant_table_t *table)
+{
+    return table->count ? plant_first(table) : 0;
+}
+
+uint32_t other_row(const other_t *other, const plant_table_t *table)
+{
+    other_last = *other;
+    return table->rows[other_last.row].count;
+}
+
+static void other_clear(plant_row_t *first, uint32_t count)
+{
+    for (uint32_t at = 0; at < count; at++) {
+        first[at].count = 0;
+    }
+}
+
+static void other_start(plant_row_t *row)
+{
+    row->live = true;
+}
+
+int main(void)
+{
+    plant_table_t table = plant_open(4);
+    uint32_t sum = other_first(&table) + plant_sum(&table);
+
+    if (table.rows)
+        plant_each(&table, other_clear, other_start);
+    plant_close(&table);
+    return sum > 9;
+}
+"""

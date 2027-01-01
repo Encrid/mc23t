@@ -1,0 +1,78 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+checks = ["python_style"]
+names = ["plant"]
+
+[[plants]]
+name = "2 modules that several tests import have a function with 1 name"
+changes = [["tests/plant_drawn.py", "def plant_more(count):", "def plant_made(count):"]]
+faults = [["P6", "tests/plant_drawn.py", 8], ["P6", "tests/plant_built.py", 8]]
+
+[[plants]]
+name = "a function of the tests has a capital letter"
+changes = [["tests/plant_lone.py", "def plant_made(", "def plantMade("]]
+faults = [["P5", "tests/plant_lone.py", 8]]
+
+[files]
+"tests/plant_built.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant_built gives a number to each test.
+"""
+
+
+def plant_made(count):
+    return count + 1
+'''
+"tests/plant_drawn.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant_drawn gives a different number to each test.
+"""
+
+
+def plant_more(count):
+    return count + 2
+'''
+"tests/plant_lone.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant_lone gives a number to 1 test only.
+"""
+
+
+def plant_made(count):
+    return count + 3
+'''
+"tests/plant_first.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant_first is a program of its own.
+"""
+import plant_built
+import plant_drawn
+import plant_lone
+
+
+def plant_holds():
+    return [plant_built, plant_drawn, plant_lone]
+'''
+"tests/plant_second.py" = '''
+# SPDX-FileCopyrightText: 2026 A Holder
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+"""plant_second is a program of its own.
+"""
+import plant_built
+import plant_drawn
+
+
+def plant_holds():
+    return [plant_built, plant_drawn]
+'''

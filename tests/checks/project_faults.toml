@@ -1,0 +1,382 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[row]]
+name = "a license that is not there"
+check = "license"
+files = { license = "" }
+said = "license is not there"
+
+[[row]]
+name = "a license with 1 other byte"
+check = "license"
+path = "license"
+old = "GNU"
+new = "GNu"
+said = "license is not the published text"
+
+[[row]]
+name = "a file with no legal notice"
+check = "license"
+files = { "tools/none_a.py" = "\"\"\"none_a has no notice.\n\"\"\"\n" }
+said = "tools/none_a.py:1: the file does not start with the legal notice"
+
+[[row]]
+name = "a notice of another license"
+check = "license"
+files = { "tools/none_a.py" = "# SPDX-FileCopyrightText: 2026 A Holder\n#\n# SPDX-License-Identifier: MIT\n\"\"\"none_a has another notice.\n\"\"\"\n" }
+said = "tools/none_a.py:1: the file does not start with the legal notice"
+
+[[row]]
+name = "a notice with 2 holders, 2 years and the line ends of Windows"
+check = "license"
+files = { "tools/good_a.py" = "# SPDX-FileCopyrightText: 2025-2026 A Holder\r\n# SPDX-FileCopyrightText: 2026 Another\r\n#\r\n# SPDX-License-Identifier: AGPL-3.0-only\r\n\"\"\"good_a has 2 holders.\r\n\"\"\"\r\n" }
+
+[[row]]
+name = "a file that claims all rights over the end of a line"
+check = "license"
+files = { "docs/page.md" = "# The page\n\nIt says ALL{no}  RIGHTS\nreserved.\n" }
+said = "docs/page.md:3: says that all rights are reserved"
+
+[[row]]
+name = "a file of the tests can claim it"
+check = "license"
+files = { "tests/page.md" = "All{no} rights reserved.\n" }
+
+[[row]]
+name = "a readme that does not name the agreement"
+check = "license"
+files = { "cla.md" = "# The agreement\n" }
+said = "readme.md does not name cla.md"
+
+[[row]]
+name = "a name of the agreement in no code span"
+check = "license"
+files = { "cla.md" = "# The agreement\n" }
+path = "readme.md"
+old = "Python and git."
+new = "Python and git, and cla.md."
+said = "readme.md does not name cla.md"
+
+[[row]]
+name = "a readme that names the agreement"
+check = "license"
+files = { "cla.md" = "# The agreement\n" }
+path = "readme.md"
+old = "Python and git."
+new = "Python and git, and `cla.md`."
+
+[[row]]
+name = "a file that the layout needs"
+check = "project_layout"
+files = { ".gitattributes" = "" }
+said = ".gitattributes: the layout needs this file"
+
+[[row]]
+name = "a file with no place"
+check = "project_layout"
+files = { "other/page.md" = "# The page\n" }
+said = "other/page.md: the layout does not allow this file"
+
+[[row]]
+name = "a file of data with a name that is not in snake_case"
+check = "project_layout"
+files = { "src/{name}/Bad-Name.txt" = "it\n" }
+said = "'Bad-Name.txt' is not in snake_case"
+
+[[row]]
+name = "a folder with a name that is not in snake_case"
+check = "project_layout"
+files = { "docs/Bad-Name/page.md" = "# The page\n" }
+said = "'Bad-Name' is not in snake_case"
+
+[[row]]
+name = "a public header with no document"
+check = "project_layout"
+files = { "include/a_b.h" = "it\n" }
+said = "include/a_b.h: no document docs/a_b.h.md"
+
+[[row]]
+name = "a document with no header"
+check = "project_layout"
+files = { "docs/a_b.h.md" = "# include/a_b.h\n" }
+said = "docs/a_b.h.md: no file has this document"
+
+[[row]]
+name = "a document with another first line"
+check = "project_layout"
+files = { "include/a_b.h" = "it\n", "docs/a_b.h.md" = "# a_b\n" }
+said = "docs/a_b.h.md: the first line is not # include/a_b.h"
+
+[[row]]
+name = "a document for its header"
+check = "project_layout"
+files = { "include/a_b.h" = "it\n", "docs/a_b.h.md" = "# include/a_b.h\n" }
+
+[[row]]
+name = "an agreement with no workflow"
+check = "project_layout"
+files = { "cla.md" = "# The agreement\n" }
+said = ".github/workflows/cla.yml: the layout needs this file"
+
+[[row]]
+name = "1 workflow with no others"
+check = "project_layout"
+files = { ".github/workflows/ci.yml" = "name: ci\n" }
+said = ".github/workflows/release.yml: the layout needs this file"
+
+[[row]]
+name = "a readme with another title"
+check = "simplified_english"
+path = "readme.md"
+old = "# {name}"
+new = "# other"
+said = "readme.md:1: the title is not # {name}"
+
+[[row]]
+name = "a readme with no description"
+check = "simplified_english"
+path = "readme.md"
+old = "It writes numbers, and has nothing else to do.\n\n"
+new = ""
+said = "readme.md:1: no description after the title"
+
+[[row]]
+name = "a description that is 1 character too long"
+check = "simplified_english"
+path = "readme.md"
+old = "It writes numbers, and has nothing else to do."
+new = "It writes numbers, and has nothing else to do. It writes numbers, and has nothing else to do. It writes numbers, or has."
+said = "120 characters in the description, and 119 is the most"
+
+[[row]]
+name = "a description that is as long as it can be"
+check = "simplified_english"
+path = "readme.md"
+old = "It writes numbers, and has nothing else to do."
+new = "It writes numbers, and has nothing else to do. It writes numbers, and has nothing else to do. It writes numbers or has."
+
+[[row]]
+name = "a readme with no section"
+check = "simplified_english"
+path = "readme.md"
+old = "## Install\n\nPython and git.\n\n"
+new = ""
+said = "readme.md:1: no section Install"
+
+[[row]]
+name = "a section after its place"
+check = "simplified_english"
+path = "readme.md"
+old = "## License\n"
+new = "## API\n\nIt has none.\n\n## License\n"
+said = "the section API must come before Contributing"
+
+[[row]]
+name = "a section of the project before API"
+check = "simplified_english"
+path = "readme.md"
+old = "## Contributing\n"
+new = "## More\n\nIt has none.\n\n## API\n\nIt has none.\n\n## Contributing\n"
+
+[[row]]
+name = "a section with no link"
+check = "simplified_english"
+path = "readme.md"
+old = "Ask for a change: https://example.org/{name}/issues."
+new = "Ask for a change."
+said = "the section Contributing gives no link"
+
+[[row]]
+name = "a tag that the project adds"
+check = "simplified_english"
+files = { "docs/page.md" = "# The page\n\n```none_a\nit\n```\n", ".toolchain/config/tags.toml" = "[check]\ntags = [\"none_a\"]\n" }
+
+[[row]]
+name = "8 words in 2 documents"
+check = "repeated_text"
+files = { "docs/one.md" = "# One\n\nA fact that stands here has a place of its own.\n", "docs/two.md" = "# Two\n\nNow a FACT, that stands here, has a place.\n" }
+said = "docs/one.md:3, docs/two.md:3: a fact that stands here has a place"
+
+[[row]]
+name = "7 words in 2 documents"
+check = "repeated_text"
+files = { "docs/one.md" = "# One\n\nA fact that stands here has a place of its own.\n", "docs/two.md" = "# Two\n\nNo fact that stands here has a home.\n" }
+
+[[row]]
+name = "8 words 2 times in 1 document, in 2 sentences, in a block and in a citation"
+check = "repeated_text"
+files = { "docs/one.md" = "# One\n\nA fact that stands here has a place. A fact that stands here has a place.\n\nSee `docs/a/b/c/d/e/f/g/h.md`, *A page of a fact with 8 words*.\n", "docs/two.md" = "# Two\n\nA fact that stands. Here has a place.\n\n```text\nA fact that stands here has a place.\n```\n\nSee `docs/a/b/c/d/e/f/g/h.md`, *A page of a fact with 8 words*.\n" }
+
+[[row]]
+name = "2 different quotes that share words"
+check = "repeated_text"
+files = { "docs/one.md" = "# One\n\nIt says `a fact that stands here has a place now`.\n", "docs/two.md" = "# Two\n\nThis is `a fact that stands here has a place too`.\n" }
+
+[[row]]
+name = "the same quote in 2 documents"
+check = "repeated_text"
+files = { "docs/one.md" = "# One\n\nIt says `a fact that stands here has a place now`.\n", "docs/two.md" = "# Two\n\nThis is `a fact that stands here has a place now`.\n" }
+said = "a fact that stands here has a place now"
+
+[[row]]
+name = "a list of refused names that is not there"
+check = "forbidden_text"
+files = { ".toolchain/config/words.toml" = "[check]\nrefuse = [\"{root}/none_a.txt\"]\n" }
+said = "[check] refuse: "
+
+[[row]]
+name = "a compiled file"
+check = "unread_files"
+files = { "docs/page.pyc" = "it\n" }
+said = "docs/page.pyc: a compiled or temporary file"
+
+[[row]]
+name = "a file that an editor left"
+check = "unread_files"
+files = { "src/{name}/page.txt~" = "it\n" }
+said = "src/{name}/page.txt~: a compiled or temporary file"
+
+[[row]]
+name = "a notice of the settings with no holder"
+check = "license"
+path = ".toolchain/project.toml"
+old = "<year> <holder>"
+new = "<year> A Company"
+said = "[project] notice does not say who holds the rights: write <holder>"
+
+[[row]]
+name = "a notice of the settings with no license"
+check = "license"
+path = ".toolchain/project.toml"
+old = "SPDX-License-Identifier: AGPL-3.0-only\"]"
+new = "See the license.\"]"
+said = "[project] notice does not say the license: write AGPL-3.0-only"
+
+[[row]]
+name = "a claim of all rights in the code of others"
+check = "license"
+files = { "third_party/other/page.txt" = "All{no} rights reserved.\n", "third_party/other/license" = "It is free.\n" }
+path = "readme.md"
+old = "Python and git."
+new = "Python and git, and `third_party/other/license`."
+
+[[row]]
+name = "an artifact of a project with parts that names none"
+check = "project_layout"
+files = { ".toolchain/config/parts.toml" = "[parts.one]\nname = \"one\"\nfolder = \"one\"\nthird_party = []\nuses = []\n", ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"none_a.txt\"\nkind = \"file\"\nsources = [\"readme.md\"]\n" }
+said = "none_a.txt states no part, and the project has parts"
+
+[[row]]
+name = "an artifact of a part that is not there"
+check = "project_layout"
+files = { ".toolchain/config/parts.toml" = "[parts.one]\nname = \"one\"\nfolder = \"one\"\nthird_party = []\nuses = []\n", ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"none_a.txt\"\nkind = \"file\"\nsources = [\"readme.md\"]\npart = \"two\"\n" }
+said = "none_a.txt states the part two, and [parts] does not have it"
+
+[[row]]
+name = "a part that uses a part that is not there"
+check = "project_layout"
+files = { ".toolchain/config/parts.toml" = "[parts.one]\nname = \"one\"\nfolder = \"one\"\nthird_party = []\nuses = [\"two\"]\n", ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"none_a.txt\"\nkind = \"file\"\nsources = [\"readme.md\"]\npart = \"one\"\n" }
+said = "no part two; the parts: one"
+
+[[row]]
+name = "a part with no page"
+check = "project_layout"
+files = { ".toolchain/config/parts.toml" = "[parts.one]\nname = \"one\"\nfolder = \"one\"\nthird_party = []\nuses = []\n", ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"none_a.txt\"\nkind = \"file\"\nsources = [\"readme.md\"]\npart = \"one\"\n" }
+said = "docs/usage/one.md: the layout needs this file"
+
+[[row]]
+name = "a part with its page"
+check = "project_layout"
+files = { ".toolchain/config/parts.toml" = "[parts.one]\nname = \"one\"\nfolder = \"one\"\nthird_party = []\nuses = []\n", ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"none_a.txt\"\nkind = \"file\"\nsources = [\"readme.md\"]\npart = \"one\"\n", "docs/usage/one.md" = "# one\n" }
+
+[[row]]
+name = "a test that includes the headers of the tools"
+check = "stated_names"
+files = { "tests/none_a.c" = "#include \"rows.h\"\n#include \"sweep.h\"\n" }
+
+[[row]]
+name = "a test that includes a header that nothing has"
+check = "stated_names"
+files = { "tests/none_a.c" = "#include \"rows_none.h\"\n" }
+said = "tests/none_a.c: includes rows_none.h, and no file of the project"
+
+[[row]]
+name = "a header with a wrong capital letter"
+check = "stated_names"
+files = { "tests/none_a.c" = "#include <Stdio.h>\n" }
+said = "tests/none_a.c: includes Stdio.h, and no file of the project"
+
+[[row]]
+name = "a folder of a system in the place of a header"
+check = "stated_names"
+files = { "tests/none_a.c" = "#include <sys>\n" }
+said = "tests/none_a.c: includes sys, and no file of the project"
+
+[[row]]
+name = "a header of a system, and one in a folder of it"
+check = "stated_names"
+files = { "tests/none_a.c" = "#include <stdio.h>\n#include <sys/stat.h>\n#include <windows.h>\n#include <pthread.h>\n" }
+
+[[row]]
+name = "an output with the name of a file of the tools"
+check = "build"
+files = { ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"obj\"\nkind = \"file\"\nsources = [\"readme.md\"]\n" }
+said = "the artifact obj makes obj, and the tools have an output with that name"
+
+[[row]]
+name = "an output with 2 names of the tools"
+check = "build"
+files = { ".toolchain/config/artifacts.toml" = "[[artifact]]\nname = \"license\"\nkind = \"file\"\nfolder = \"obj\"\nsources = [\"readme.md\"]\n" }
+said = "the artifact license makes license and obj, and the tools have an output with that name"
+
+[[row]]
+name = "a variable that holds itself"
+check = "build"
+files = { ".toolchain/config/more.toml" = """
+[variables]
+first_words = "a {second_words}"
+second_words = "{first_words} b"
+
+[[artifact]]
+name = "{name}_late"
+kind = "archive"
+sources = ["src/{folder}/{first_words}.c"]
+""" }
+said = "the variable {first_words} holds itself: {first_words} {second_words} {first_words}"
+
+[[row]]
+name = "2 archives of C++ that link each other"
+check = "build"
+files = { "src/{folder}/late.cpp" = "int late(int count)\n{\n\treturn count;\n}\n", ".toolchain/config/more.toml" = """
+[[artifact]]
+name = "{name}_one"
+kind = "archive.cxx"
+sources = ["src/{folder}/late.cpp"]
+archives = ["{out}/{name}_two.a"]
+
+[[artifact]]
+name = "{name}_two"
+kind = "archive.cxx"
+sources = ["src/{folder}/late.cpp"]
+archives = ["{out}/{name}_one.a"]
+""" }
+said = "the archives link each other in a circle: {name}_one {name}_two {name}_one"
+
+[[row]]
+name = "a library for the tests that starts with its program"
+check = "csharp_analyzers"
+files = { "src/none_a/Start.cs" = "using System.Runtime.CompilerServices;\n\nnamespace NoneA;\n\ninternal static class Start\n{\n\t[ModuleInitializer]\n\tinternal static void Begin()\n\t{\n\t}\n}\n", ".toolchain/config/none_a.toml" = "[[artifact]]\nname = \"none_a\"\nkind = \"library\"\ntest = true\nsources = [\"src/none_a/*.cs\"]\n" }
+
+[[row]]
+name = "a library for others that starts with its program"
+check = "csharp_analyzers"
+files = { "src/none_a/Start.cs" = "using System.Runtime.CompilerServices;\n\nnamespace NoneA;\n\ninternal static class Start\n{\n\t[ModuleInitializer]\n\tinternal static void Begin()\n\t{\n\t}\n}\n", ".toolchain/config/none_a.toml" = "[[artifact]]\nname = \"none_a\"\nkind = \"library\"\nsources = [\"src/none_a/*.cs\"]\n" }
+said = "src/none_a/Start.cs:7: CA2255"
+
+[[row]]
+name = "a library for others that links one for the tests"
+check = "stated_names"
+files = { "src/none_a/Start.cs" = "namespace NoneA;\n\npublic static class Start\n{\n}\n", "src/none_b/Next.cs" = "namespace NoneB;\n\npublic static class Next\n{\n}\n", ".toolchain/config/none_a.toml" = "[[artifact]]\nname = \"none_a\"\nkind = \"library\"\ntest = true\nsources = [\"src/none_a/*.cs\"]\n\n[[artifact]]\nname = \"none_b\"\nkind = \"library\"\nsources = [\"src/none_b/*.cs\"]\nlink = [\"{out}/none_a.dll\"]\n" }
+said = "the artifact none_b links none_a, which is only for the tests"
