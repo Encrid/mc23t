@@ -50,12 +50,17 @@ WAYS     The ways out of a block with an answer that waits: its end, an error of
          another job, Ctrl+C, and a pool that lost a process. Only the end
          keeps the answer. A command cannot choose the way, so this asks the
          class.
+PLUGIN   A header of ours includes one that the build of others makes. Another one
+         includes nothing, so it is no fault when it changes. The rule sets the
+         times itself: with digests, each time says the opposite of its digest.
 NESTED   A run asks for the lock of the lines while it holds the one of the
          facts, and the other way round. It must stop, since 2 such runs could
          wait for each other.
 """
 import contextlib
 import dataclasses
+import hashlib
+import os
 import re
 import time
 import tomllib
@@ -402,8 +407,9 @@ COPIED = 'code that is only copied is no build of others'
 BUILT = 'a kind that copies and runs a command needs its compile commands'
 DONE = 'a copy with compile commands has the trees of that build'
 OURS = 'a file that is only copied keeps our names'
+AFTER = 'a header that changed after the build of others is a fault, if it includes a file of that build'
 PAUSES, CHECKS = ('0', '3000'), ('dropped_results', 'tree_rules')
-CLAIMS = (SAME, ONCE, DROPPED, ALONE, COPIED, BUILT, DONE, OURS, *(STOPS % name for name in MOMENTS),
+CLAIMS = (SAME, ONCE, DROPPED, ALONE, COPIED, BUILT, DONE, OURS, AFTER, *(STOPS % name for name in MOMENTS),
           *(RIGHT % name for name in MOMENTS))
 FAULTS = {
     'each question for a made file copies it again': (
@@ -418,6 +424,17 @@ FAULTS = {
         'core/other_builds.py', " or 'commands' in artifact)", ')', DONE),
     'a copied file has free names': (
         'core/other_builds.py', "('commands' in row or any(map(runs_of, forms)))", 'forms', OURS),
+    'the time of a header does not count': (
+        'building/c/given_commands.py', 'return header.stat().st_mtime > path.stat().st_mtime', 'return False', AFTER),
+    'the time of a header counts beside its digest': (
+        'building/c/given_commands.py', 'if digests is None:', 'if header:', AFTER),
+    'a header with no digest is as before': (
+        'building/c/given_commands.py', 'return digests.get(os.path.normcase(header.as_posix())) != ',
+        'return os.path.normcase(header.as_posix()) in digests and digests[os.path.normcase(header.as_posix())] != ',
+        AFTER),
+    'a header that includes no made file is a fault': (
+        'building/c/given_commands.py', ' else path\n    return None\n',
+        " else path\n    return 'nothing'\n", AFTER),
     'facts of a changed file stay': (
         'syntax/c/tree_facts.py', 'looks.keep_sure(job.held, None', 'looks.keep_sure(Held(), None',
         RIGHT % 'the facts of a tree of C'),
@@ -645,6 +662,35 @@ def made_once(draw, world):
           '%s: %s in %s: %s' % (ONCE, twice, made, [one.text[-700:] for one in said]))
 
 
+def changed_after(draw, world):
+    made, reads, alone, word = (draw.word() for _ in range(4))
+    path, commands = 'src/area/one.c', 'src/area/commands.json'
+    headers = {'src/area/%s.h' % reads: '#pragma once\n\n#include "%s.h"\n' % made,
+               'src/area/%s.h' % alone: '#pragma once\n'}
+    root = world.folder('plugin', Project(draw.word(), (), (
+        ('.toolchain/config/artifacts.toml', toml_text({'artifact': [
+            {'name': draw.word(), 'kind': 'of_others', 'sources': [path, *headers], 'commands': commands}]}) + OTHERS),
+        ('build/others/%s.h' % made, WORD % 0), *headers.items(), (path, '#include "%s.h"\n' % alone + SOURCE % (
+            reads + '.h', word, word)),
+        (commands, toml_words(['zig', 'cc', '-std=c23', '-I', 'build/others', '-c', path], path)))))
+    list_of, now = root / (commands + '.sha256'), (root / commands).stat().st_mtime
+    for form, is_changed in draw.order([(form, state) for form in ('time', 'digest', 'none') for state in (0, 1)]):
+        newer = is_changed if form == 'time' else 1 - is_changed
+        digests = {one: hashlib.sha256((text + '\n' * is_changed).encode()).hexdigest()
+                   for one, text in headers.items()}
+        listed = digests if form == 'digest' or not is_changed else {}
+        put_text(list_of, ''.join('%s  ../../%s\n' % (digest, one) for one, digest in listed.items()))
+        if form == 'time':
+            list_of.unlink()
+        for one in headers:
+            os.utime(root / one, (now + (100 if newer else -100),) * 2)
+        said = world.run(root, 'code_in_trees')
+        told = re.findall(r'(?m)^(\S+):1: X2 this header changed after \S+, and the build makes (\S+): run', said.text)
+        wanted = [(one, 'build/others/%s.h' % made) for one in list(headers)[:1]] * is_changed
+        claim(told == wanted, '%s: %s, %d: %s, and not %s: %s' % (
+            AFTER, form, is_changed, told, wanted, said.text[-900:]))
+
+
 def kept_after(world):
     root = world.folder('ways')
     script = root / 'ways.py'
@@ -672,6 +718,8 @@ def holds(draw, world):
         made_again(draw.inner('made'), world)
     if world.aimed in ('', ONCE):
         made_once(draw.inner('both'), world)
+    if world.aimed in ('', AFTER):
+        changed_after(draw.inner('after'), world)
     if world.aimed in ('', ALONE):
         stopped_order(world)
     if world.aimed in ('', DROPPED):
