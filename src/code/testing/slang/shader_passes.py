@@ -17,11 +17,11 @@ import dataclasses
 import struct
 
 from building.slang.shader_counters import BUFFER, with_set
+from building.slang.shader_interface import STARTS
 from testing.slang.row_answers import Refused, number
 from testing.slang.shader_inputs import FORMATS, NUMBER, is_pushed, input_bytes
 from testing.slang.shader_layouts import (COMBINED, INPUT, OUTPUT, SAMPLER_KIND, STORAGE_BUFFER, UNIFORM_BUFFER)
 
-STAGES = {'Vertex': 1, 'Fragment': 16, 'GLCompute': 32}
 COMPUTE, GRAPHICS, GENERAL, CLEAR = 1, 0, 1, 1
 TRIANGLES, EVERY_COLOR, KEEP = 3, 15, 0
 ATTRIBUTES = {('I', 1): 98, ('i', 1): 99, ('f', 1): 100, ('I', 2): 101, ('i', 2): 102, ('f', 2): 103, ('I', 3): 104,
@@ -54,13 +54,13 @@ class Pass:
         for shader, entry, stage in self.stages:
             for one in shader.takes(entry):
                 if one.name == BUFFER:
-                    counted.append((shader, one, STAGES[stage]))
+                    counted.append((shader, one, STARTS[stage]))
                     continue
                 old, flags = found.get('pushed' if is_pushed(one) else one.place, (one, 0))
                 if old.name != one.name:
                     raise Refused('%s and %s are at the same binding %d of the set %d' % (old.name, one.name,
                                                                                          one.place[1], one.place[0]))
-                found['pushed' if is_pushed(one) else one.place] = (one, flags | STAGES[stage])
+                found['pushed' if is_pushed(one) else one.place] = (one, flags | STARTS[stage])
         free = 1 + max([one.place[0] for one, _ in found.values()], default=0)
         for shader, one, flag in counted:
             at = self.counted.setdefault(shader.path, (shader, (free + len(self.counted), one.place[1])))[1]
@@ -96,7 +96,7 @@ class Pass:
                 rows.append(self.driver.made('SpecialEntry', number=place, offset=len(data), size=len(one)))
                 data += one
             special = self.driver.made('Special', count=len(rows), entries=rows, size=len(data), data=data)
-            found.append(self.driver.made('PipelineShaderStageCreateInfo', stage=STAGES[stage], module=module,
+            found.append(self.driver.made('PipelineShaderStageCreateInfo', stage=STARTS[stage], module=module,
                                           name=entry.encode(), special=special))
         return found
 

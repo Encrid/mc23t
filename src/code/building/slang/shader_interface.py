@@ -14,6 +14,8 @@ gets.
 
 STAGES       The names of the execution models. A model that is not here stops
              the run with its number.
+STARTS       The stages that the tools can start, with the bit of Vulkan. The
+             build refuses each other one, since no case could run it.
 OPCODES      The instructions that it reads.
 Sources: the grammar in https://github.com/KhronosGroup/SPIRV-Headers.
 """
@@ -27,6 +29,7 @@ LOCAL_SIZE, BINDING, DESCRIPTOR_SET = 17, 33, 34
 STAGES = {0: 'Vertex', 1: 'TessellationControl', 2: 'TessellationEvaluation', 3: 'Geometry', 4: 'Fragment',
           5: 'GLCompute', 5313: 'RayGenerationKHR', 5314: 'IntersectionKHR', 5315: 'AnyHitKHR',
           5316: 'ClosestHitKHR', 5317: 'MissKHR', 5318: 'CallableKHR', 5364: 'TaskEXT', 5365: 'MeshEXT'}
+STARTS = {'Vertex': 1, 'Fragment': 16, 'GLCompute': 32}
 
 
 def instructions(code):
@@ -46,20 +49,23 @@ def text_of(words):
     return struct.pack('<%dI' % len(words), *words).split(b'\0')[0].decode('utf-8')
 
 
+def entries_in(code):
+    for words in [words for opcode, words in instructions(code) if opcode == OPCODES['entry']]:
+        if words[0] not in STAGES:
+            sys.exit('shader_interface.py: the execution model %d has no name here' % words[0])
+        yield words[1], text_of(words[2:]), STAGES[words[0]]
+
+
 def interface_of(code):
-    names, entries, sizes, places = {}, [], {}, {}
+    names, sizes, places = {}, {}, {}
     for opcode, words in instructions(code):
         if opcode == OPCODES['name']:
             names[words[0]] = text_of(words[1:])
-        elif opcode == OPCODES['entry']:
-            if words[0] not in STAGES:
-                sys.exit('shader_interface.py: the execution model %d has no name here' % words[0])
-            entries.append((words[1], text_of(words[2:]), STAGES[words[0]]))
         elif opcode == OPCODES['mode'] and words[1] == LOCAL_SIZE:
             sizes[words[0]] = ' %d %d %d' % words[2:]
         elif opcode == OPCODES['decorate'] and words[1] in (BINDING, DESCRIPTOR_SET):
             places.setdefault(words[0], {})[words[1]] = words[2]
-    found = ['entry %s %s%s' % (name, stage, sizes.get(one, '')) for one, name, stage in entries]
+    found = ['entry %s %s%s' % (name, stage, sizes.get(one, '')) for one, name, stage in entries_in(code)]
     return found + ['set %d binding %d %s' % (held.get(DESCRIPTOR_SET, 0), held.get(BINDING, 0), names.get(one, '?'))
                     for one, held in sorted(places.items(), key=lambda pair: sorted(pair[1].items(), reverse=True))]
 
