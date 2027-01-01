@@ -69,6 +69,14 @@ KINDS = (
      'the matrix needs no key exclude'),
     ('a test that takes no share', r'(?m)^( +run: .* test .*) --share .*$', r'\1',
      'do not take the share of their job'),
+    ('a start on a push to each branch', r'(?m)^(name: toolchain\n[\s\S]*?\n  push:\n) +branches: \[main\]\n', r'\1',
+     'only a pull request and a push to main can start the tests'),
+    ('a start by hand', r'(?m)^(name: toolchain\n\non:\n)', r'\1  workflow_dispatch:\n',
+     'only a pull request and a push to main can start the tests'),
+    ('no start for a pull request', r'(?m)^(name: toolchain\n\non:\n)  pull_request:\n', r'\1',
+     'only a pull request and a push to main can start the tests'),
+    ('a check with a hidden error', r'(?m)^( +run: python project\.py check --commits .*)$', r'\1 || true',
+     'and 1 run with "github.base_ref && matrix.share =='),
     ('a check in each share', r'(?m)^ +if: github\.base_ref && matrix\.share == matrix\.of\n', '',
      'and 1 run with "github.base_ref && matrix.share =='),
     ('a check in the first share', r'(?m)^( +if: github\.base_ref && matrix\.share == )matrix\.of$', r'\g<1>1',
@@ -228,6 +236,16 @@ FAULTS = {
         OWN, 'if seen[start] != [wanted]]',
         "if seen[start] not in ([wanted], ['github.base_ref && matrix.share == 1'])]",
         FOUND % 'a check in the first share'),
+    'the tests can start on a push to each branch': (
+        OWN, '* (found != EVENTS)', '* (found not in (EVENTS, EVENTS[:2]))',
+        FOUND % 'a start on a push to each branch'),
+    'the tests can start by hand': (
+        OWN, '* (found != EVENTS)', '* any(one not in found for one in EVENTS)', FOUND % 'a start by hand'),
+    'the tests need no start for a pull request': (
+        OWN, '* (found != EVENTS)', '* any(one not in EVENTS for one in found)', FOUND % 'no start for a pull request'),
+    'a command can hide an error': (
+        OWN, "if step.get('run', '') == start]", "if step.get('run', '').startswith(start)]",
+        FOUND % 'a check with a hidden error'),
     'an `if` can skip the tests of a share': (
         OWN, 'if seen[start] != [wanted]]', "if seen[start] not in ([wanted], ['matrix.share == 0'])]",
         FOUND % 'a test that never runs'),

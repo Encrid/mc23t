@@ -18,11 +18,14 @@ share_faults  The runs of 1 target divide its cases, and each target has a
               of the tests can name a different one. Then some cases never run,
               and all jobs are still green. Only the rows make jobs, since
               another key of the matrix can take a row away.
-step_faults   A step that its `if` skips is good for GitHub. The check runs in
-              the last share alone. The good form of the tests and the planted
-              faults run in each one. A push to main has no base, so it only
-              fills the caches. A pull request reads those of its base, and
-              never those of another pull request.
+start_faults  Another event has no base, so a run of it skips each test and is
+              still green. Its result then counts for the pull request too.
+step_faults   A step that its `if` skips is good for GitHub, and so is one with
+              a command that hides an error. The check runs in the last share
+              alone. The good form of the tests and the planted faults run
+              in each one. A push to main has no base, so it only fills the
+              caches. A pull request reads those of its base, and never those
+              of another pull request.
 last_faults   A ruleset asks for the last job alone, so the matrix can change
               with no change of the ruleset. That job waits for each other
               one, and only `success` is good. GitHub takes a skipped job as
@@ -70,9 +73,10 @@ READ = re.compile(r'\.github/(?:[^/]+/)*[^/]+\.ya?ml')
 TOOLCHAIN = '.github/workflows/toolchain.yml'
 LAST = {TOOLCHAIN: 'toolchain', '.github/workflows/ci.yml': 'check'}
 RESULT, TESTS = re.compile(r'\$\{\{ needs\.([\w-]+)\.result \}\}'), 'python project.py test --toolchain'
-STEPS = {'python project.py check': 'github.base_ref && matrix.share == matrix.of',
-         TESTS + ' --share': 'github.base_ref', TESTS + ' --break': 'github.base_ref'}
 SHARE = '--share ${{ matrix.share }}/${{ matrix.of }}'
+STEPS = {'python project.py check --commits "$BASE..$HEAD"': 'github.base_ref && matrix.share == matrix.of',
+         '%s %s' % (TESTS, SHARE): 'github.base_ref', '%s --break --masks all %s' % (TESTS, SHARE): 'github.base_ref'}
+EVENTS = [['pull_request', ''], ['push', ''], ['push', 'branches', '[main]']]
 STEP = re.compile(r'(?m)^ +- (?=\w+: )|^  (?=[\w-]+:)')
 ROW = re.compile(r'^( *)- target: (\S+)[ \t]*\n((?:\1 .*\n|[ \t]*\n)*)', re.M)
 VALUE = re.compile(r'^ +(\w+): *(.*?) *$', re.M)
@@ -122,9 +126,15 @@ def share_faults(path, text):
         for number, _, value in values if value.startswith(TESTS) and not value.endswith(' ' + SHARE)]
 
 
+def start_faults(path, text):
+    found = sorted([*keys[1:], value] for _, keys, value in yaml_values(text) if keys[0] == 'on' and keys[1:])
+    return ['%s: only a pull request and a push to main can start the tests, and not "%s"' % (
+        path, ', '.join(' '.join(one).strip() for one in found))] * (found != EVENTS)
+
+
 def step_faults(path, text):
     steps = [{keys[-1]: value for _, keys, value in yaml_values(one)} for one in STEP.split(text)[1:]]
-    seen = {start: [step.get('if', '') for step in steps if step.get('run', '').startswith(start)] for start in STEPS}
+    seen = {start: [step.get('if', '') for step in steps if step.get('run', '') == start] for start in STEPS}
     return ['%s: the runs of "%s" have the `if` %s, and 1 run with "%s" is right' % (path, start, seen[start], wanted)
             for start, wanted in STEPS.items() if seen[start] != [wanted]]
 
@@ -292,7 +302,8 @@ def main():
     unread += [fault for path in texts for fault in ending_faults(path)]
     texts = {path: text for path, text in texts.items() if WORKFLOW.fullmatch(path)}
     own = texts.get(TOOLCHAIN, '')
-    found = unread + target_faults(TOOLCHAIN, own) + share_faults(TOOLCHAIN, own) + step_faults(TOOLCHAIN, own)
+    found = unread + target_faults(TOOLCHAIN, own) + share_faults(TOOLCHAIN, own)
+    found += start_faults(TOOLCHAIN, own) + step_faults(TOOLCHAIN, own)
     for path, last in LAST.items():
         found += last_faults(path, texts.get(path, ''), last)
     stated = PROMISED.search((root / 'project.py').read_text(encoding='utf-8'))
