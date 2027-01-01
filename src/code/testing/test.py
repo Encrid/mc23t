@@ -12,7 +12,9 @@ measured       Writes each report of --branches and --leaks, also when the
 need_groups    A run with no case tests nothing, so it is not green.
 made_only      Removes each output that this run does not need. Else a case
                could pass with a program that it does not name.
-grouped        The groups of a run that names some, or of its share.
+grouped        The groups of a run that names some, or of its share. A gate
+               names groups for each machine, so one with no case here is good.
+               A share is for this machine alone, so it must test something.
 built_of       Builds only what the chosen cases use. --build builds all.
 """
 import copy
@@ -36,7 +38,7 @@ from testing import affected_tests
 from testing.case_files import made_false
 from testing.case_seeds import seeds_added, seeds_told, swept
 from testing.cases import (GIVEN, LEFT, cases_of, cases_shared, chosen_groups, counted_modules, groups_here, groups_of,
-                           left_told, need_masks, needed_only, run_of, unbuilt)
+                           groups_shared, left_told, need_masks, needed_only, run_of, unbuilt)
 from testing.claims import states_crash
 from testing.failing_places import changes_calls, parts_changed, unknown_places
 from testing.other_targets import read_elsewhere
@@ -224,8 +226,8 @@ def grouped(args):
     config, values = prepared(args, not args.built)
     if args.share is None:
         return groups_here(config, values, args.group, args.broken)
-    args.shared = cases_shared(config, values, args.share, args.broken)
-    return sorted({group for group, _ in args.shared})
+    args.shared = cases_shared(config, values, args.share)
+    return groups_shared(config, values, args.shared, args.broken)
 
 
 def main():
@@ -236,6 +238,8 @@ def main():
         args.group = grouped(args)
         if not args.group:
             left_told()
+            if args.share:
+                die('the share %s has no case for this machine, so nothing was tested: take fewer shares' % args.share)
             return print('none of these groups has a case for this machine, so nothing was tested')
     if (args.branches or args.leaks) and not args.built:
         return measured(args)

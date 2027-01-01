@@ -17,7 +17,8 @@ COMMANDS  Each command that works on a project that is fetched.
 NEEDS     1 drawn case states that it needs LLVM, and each share has 1 case.
           On Linux, `fetch --share` asks for LLVM for that share alone,
           and without it the run of that share stops. Windows has no
-          sanitizers, so no share asks there, and each run is good.
+          sanitizers, so no share asks there. The share of that case has
+          nothing to test on Windows, and its run is a fault for that reason.
 SOURCE    An archive that nobody fetched. A build must stop and tell its name.
           Its store has a folder of its own for archives, so a build that
           fetches can also write there. The guard of the rules must stop the
@@ -118,8 +119,9 @@ def shares_with_llvm(draw, world):
     claim(len(asks) == (sys.platform != 'win32'), '%s: %s ask' % (NEEDS, asks))
     runs = {share: asked_by(world, root, 'no_llvm', 'test', '--share', share)[0] for share in shares}
     stopped = [share for share, said in runs.items() if said.status and 'needs LLVM' in said.text]
+    empty = [share for share, said in runs.items() if said.status and 'has no case for this machine' in said.text]
     good = [share for share, said in runs.items() if not said.status]
-    claim(stopped == asks and len(stopped) + len(good) == 3, '%s: %s, and %s asks: %s' % (
+    claim(stopped == asks and len(stopped + empty) == 1 and len(good) == 2, '%s: %s, and %s asks: %s' % (
         STOPPED, stopped, asks, [said.text[-700:] for said in runs.values()]))
 
 
