@@ -36,7 +36,7 @@ NEEDED, AHEAD = 'a case builds only what it needs', 'a run after test --build bu
 CLAIMS = SECOND, OWN, NEEDED, GOOD, AHEAD
 FAULTS = {
     'a file is written again with the same text': (
-        'building/build_graph.py', "    if not graph.is_file() or graph.read_text(encoding='utf-8') != text:",
+        'core/zig_graph.py', "    if not graph.is_file() or graph.read_text(encoding='utf-8') != text:",
         '    if True:', SECOND),
     'a change of 1 program makes each one': (
         'building/build_graph.py', '    if always_of(artifact, kind):', '    if True:', OWN),

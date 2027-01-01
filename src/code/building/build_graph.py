@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Enkrid
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-"""build_graph writes the graph of the steps of a build, and runs it with zig
+"""build_graph makes the graph of the steps of a build, and runs it with zig
 build. zig runs a step only when its inputs changed, and runs the steps that
 do not wait for each other at the same time.
 
@@ -23,8 +23,6 @@ FEW             zig reads a file again if it is as new as its own record, and
                 then runs the step again. A list of the objects is written just
                 before its step, so only an artifact with more objects has one.
 graphed         Holds the folder of the outputs until the process ends.
-                Writes the graph only if its text changed, since zig reads the
-                time of a file too.
 staged          Moves the outputs into {out} after the last step. A host that
                 loads a module again sees all of them within milliseconds. An
                 output that is a source goes there at once, for its compile.
@@ -36,7 +34,6 @@ TAKEN, PACKED   The names that the tools themselves use beside the outputs, and
                 in the deliverable. A program has no ending on some targets,
                 so it could take the place of such a file or folder.
 """
-import json
 import os
 import sys
 import time
@@ -50,10 +47,10 @@ from building.step_inputs import (INPUT, MARKS, arg, copy_file, files_beside, ma
 from core.folders import SOURCE
 from core.languages import language_module, language_named, title_of
 from core.locks import folder_held
-from core.own_writes import put_whole, text_written
+from core.own_writes import put_whole
 from core.report import die
-from core.tool_commands import compiler_env, run
 from core.variables import NAME, expand, expanded, flat_items
+from core.zig_graph import run_graph
 from syntax.python.imports import reached_modules
 
 FEW = 100
@@ -169,17 +166,6 @@ def artifact_step(plan, index, makers, values, placed, memo):
     place = output.relative_to(out).as_posix()
     step['install'] = place if placed is None or output in placed else STAGE + '/' + place
     return steps + [step], (artifact, mine)
-
-
-def run_graph(values, steps, out):
-    graph = out / 'obj' / 'graph.json'
-    graph.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps({'steps': steps}, sort_keys=True)
-    if not graph.is_file() or graph.read_text(encoding='utf-8') != text:
-        text_written(graph, text)
-    run([values['zig'], 'build', '-j%d' % values['jobs'], '--build-file',
-         (SOURCE / 'building' / 'graph.zig').as_posix(), '--prefix', out.as_posix(),
-         '-Dgraph=' + graph.as_posix()], values['root'], compiler_env())
 
 
 def besides_of(artifact, mine):
