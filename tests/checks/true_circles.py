@@ -38,6 +38,7 @@ TABLES   The names in the tables of the reader. drawn_asks gives each one a call
          and the class with all methods must hear from each one.
 orders   drawn_orders puts a new function into the place of an old one. In which
          order the lines run says if that is a circle.
+givers   drawn_givers lets Python call a function of ours with a function.
 MIXED    mixed_programs gives right programs of each form, and no one runs them. The
          reader answers for each one. If it ends by an error, that is a fault.
 crowd    1 program of each seed has so many tables and values at 1 place that the
@@ -56,6 +57,7 @@ from checks.drawn_asks import Asks
 from checks.drawn_calls import Program
 from checks.drawn_classes import GONE, Kin
 from checks.drawn_gaps import NEW, Gaps, function_lines, method_lines, node_lines, operator_lines
+from checks.drawn_givers import drawn_givers
 from checks.drawn_orders import drawn_orders
 from projects.claims import Broken, claim
 from projects.put_files import put_text
@@ -182,6 +184,12 @@ FAULTS = {
         HELD, '\n                    and isinstance(one.target, ast.Name)]', ']', "has no attribute 'id'", RIGHT),
     'a line has each function that a later line puts there': (
         FLOW, 'in values and all(map(self.is_later, every))}', 'in values and not every}', WRONG),
+    'nobody counts an argument that only Python gives': (
+        POSSIBLE, 'for name in names) else NOTHING)', 'for name in ()) else NOTHING)', LOST),
+    'an argument that our function never calls is counted': (
+        POSSIBLE, 'self.got(self.wants, (key, name)) - {HELD} for name in names', 'name for name in names', SHOWN),
+    'what functools.partial calls stands at no line': (
+        HELD, 'self.bound_to(one, rest), node, rest)', 'self.bound_to(one, rest), rest, rest)', LOST),
     'a table that a function makes is new in each run': (
         FLOW, ' and not self.got(self.outside, site)', '', LOST),
     '2 parts of 1 line have no order': (FLOW, 'return made in reads or ', 'return ', WRONG),
@@ -424,7 +432,8 @@ def drawn(draw, aimed, tables):
     twins = Program(draw.inner('twins'), 'twins', circle=False, twins=True)
     asks = drawn_asks(draw, aimed, tables) if aimed in ('', FIRST, HEARD) else []
     orders = drawn_orders(draw) if aimed in ('', NAMED, LOST, WRONG) else []
-    every = [*programs, *orders, *kinds, *asks, *kept]
+    givers = drawn_givers(draw) if aimed in ('', LOST, WRONG, SHOWN) else []
+    every = [*programs, *orders, *givers, *kinds, *asks, *kept]
     every += [twins, Program(draw.inner('crowd'), 'crowd', circle=False, crowd=True)]
     twice = [name for name, count in collections.Counter(one.name for one in every).items() if count > 1]
     if twice:

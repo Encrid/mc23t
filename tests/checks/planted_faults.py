@@ -346,7 +346,7 @@ FAULTS = {
         'if False for',
         ROW % ('a function of Python makes a lambda that calls what it gets', 'python_counts')),
     'Python: a module of Python keeps a function, and nobody counts it': (
-        'syntax/python/value_members.py', '                self.run_by(target, values, None)\n', '',
+        'syntax/python/value_members.py', '                self.goes_out(target, values)\n', '',
         COUNTED % 'python_counts'),
     'Python: the function that gets a function calls that of each call': (
         'syntax/python/value_flow.py', 'scope if scope and scope.key == self.reader else None)', 'None)',

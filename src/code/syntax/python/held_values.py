@@ -24,6 +24,7 @@ lent        An inner function that uses an argument of the outer one. What the
             outer one gives back can then call the argument.
 part_of     functools.partial gives the same function. Its first arguments have
             their values then. Nothing can call None, so it does not count.
+            `rest` is the call without the function, and `node` is the line.
 classes_in  A base as `Row[int]` is the class `Row`. It stands in no
             order if no line shows it, and is counted.
 shaped      A pattern with fields reads each one, so a property runs. A pattern
@@ -415,8 +416,8 @@ class Values(Possible):
                 node.func, args[:first], []))}
         return {name for name in given if name not in named}
 
-    def handed(self, value, given, node, is_run=True):
-        found, loose = set(), self.given_by_stars(value, given, node)
+    def handed(self, value, given, node, rest=None):
+        found, loose = set(), self.given_by_stars(value, given, rest or node)
         for name, values in given.items():
             self.give((value[1], name), values)
             wanted = self.got(self.wants, (value[1], name))
@@ -424,7 +425,7 @@ class Values(Possible):
                 if names == ANY:
                     self.can_ask(node, values)
                 if names in (RUN_IT, CAN_RUN):
-                    self.run_by(node, values, True if names == RUN_IT and is_run else None)
+                    self.run_by(node, values, True if names == RUN_IT and not rest else None)
                 if names == HELD:
                     self.run_by(node, self.deep(values) - values, None)
                 found |= self.methods(values, *names) if names not in (ANY, CAN_RUN, HELD) else NOTHING
@@ -488,19 +489,20 @@ class Values(Possible):
                     self.given_to(node), None)):
                 self.note(self.blind, self.at, {node})
 
-    def started(self, owner, node):
+    def started(self, owner, node, rest=None):
         self.asks_python((OBJECT, owner), ('__new__', '__init__'))
         keys = self.functions_of((OBJECT, owner), '__init__')
         for key in keys:
-            self.handed((FUNCTION, key, 1), self.bound_to((FUNCTION, key, 1), node), node)
+            self.handed((FUNCTION, key, 1), self.bound_to((FUNCTION, key, 1), rest or node), node, rest)
         for above in self.python_with((OBJECT, owner), '__init__') - {'object'} if not keys else ():
-            self.taken_by(node, above + '.__init__', True)
+            self.taken_by(node, above + '.__init__', True, rest)
         for order in self.orders[owner] if not keys else ():
             rows = [(one.target.id, above) for above in reversed(order) if above in self.nodes
                     for one in self.nodes[above].body if isinstance(one, ast.AnnAssign)
                     and isinstance(one.target, ast.Name)]
             names = dict(rows)
-            for name, one in [*zip(names, node.args), *((one.arg, one.value) for one in node.keywords if one.arg)]:
+            for name, one in [*zip(names, (rest or node).args), *(
+                    (one.arg, one.value) for one in node.keywords if one.arg)]:
                 if name in names and not isinstance(one, ast.Starred):
                     typed = self.got(self.places, (names[name], name)) - {UNKNOWN}
                     values = self.seen(self.read(one), None)
@@ -526,7 +528,7 @@ class Values(Possible):
         if name in SAME:
             return first
         if name == 'functools.partial' and node.args and all(one[0] in (FUNCTION, OURS) for one in first - {NONE}):
-            return self.part_of(first - {NONE}, ast.Call(node.args[0], node.args[1:], node.keywords))
+            return self.part_of(first - {NONE}, node, ast.Call(node.args[0], node.args[1:], node.keywords))
         if name in FIRSTS:
             return self.looped_over(first) | (given if len(node.args) > 1 else NOTHING)
         if name == 'dataclasses.field':
@@ -556,14 +558,14 @@ class Values(Possible):
                 one.value for one in node.keywords if one.arg == word)))
         return {(MADE, name, node)}
 
-    def part_of(self, values, node):
+    def part_of(self, values, node, rest):
         found = set()
         for one in values:
             if one[0] == OURS:
-                self.started(one[1], node)
+                self.started(one[1], node, rest)
             else:
-                self.handed(one, self.bound_to(one, node), node, False)
-            found.add((*one[:2], one[2] + len(node.args)) if one[0] == FUNCTION else one)
+                self.handed(one, self.bound_to(one, rest), node, rest)
+            found.add((*one[:2], one[2] + len(rest.args)) if one[0] == FUNCTION else one)
         return found
 
     def rows_of(self, node, kind, parts):
@@ -607,7 +609,7 @@ class Values(Possible):
                 self.field_put(one, text.value, values)
             else:
                 self.add(self.loose, text.value, values)
-                self.run_by(node, values, None)
+                self.goes_out(node, values)
         return {NONE}
 
     def fields_made(self, node, scope):

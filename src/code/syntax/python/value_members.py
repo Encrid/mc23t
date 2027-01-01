@@ -476,7 +476,7 @@ class Members(Flow):
                     self.field_put(one, target.attr, values)
             else:
                 self.add(self.loose, target.attr, values)
-                self.run_by(target, values, None)
+                self.goes_out(target, values)
 
     def filled_with(self, values, given):
         for one in self.seen(values, None):
