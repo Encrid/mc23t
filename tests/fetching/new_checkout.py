@@ -31,6 +31,8 @@ LENGTHS   Lists of 2 files, with a name of each of these lengths for each one. W
           any wrong step from a file to the next one, the reader refuses some. The
           rule draws them, since zig writes whole paths for a project. So a source
           with a short path would need a folder at the root of the disk.
+STORES    The store of WARM has zig and a cache of its own. With the fault of that
+          claim, a fetch writes lists there, and not into the shared cache.
 tools     Each checkout has a store of its own. A fault writes wrong lists, and all
           other rules use the cache of the shared store.
 STAYS     A list with no right to write, one that goes away, a file in the place
@@ -88,6 +90,9 @@ FAULTS = {
     'a list that nobody can open stops fetch': (
         OWN, 'except OSError:\n        return None', 'except KeyError:\n        return None',
         'PermissionError: ', STAYS),
+    'a file in the place of the lists stops fetch': (
+        OWN, 'except OSError:\n        return [folder]', 'except KeyError:\n        return [folder]',
+        'NotADirectoryError: ', STAYS),
     'a list outside of our folders gets a new time': (OWN, ' if is_own(path) else None', '', STAYS),
     'nobody says how many lists stay': (FETCH, '% left * bool(left)', '% left * 0', TOLD),
     'a list can end with any byte': (OWN, ' and not data[at]', '', FORM),
@@ -107,7 +112,7 @@ LENGTHS = range(1, 9)
 OLDER = (b'\1' + bytes(7)) * 2
 AFTER, NEW, LEAST = -5 * 10 ** 9, 19 * 10 ** 8, 2 * 10 ** 9
 PLAIN = 'libc', 'musl', 'src', 'stdlib', 'atof.c'
-LEAVES = '1 lists of zig stay as they are'
+LEAVES, STORES = re.compile('(?m)^1 lists of zig stay as they are'), {'no_cache': ('zig-cache',)}
 SAYS = re.compile(r'(?m)^zig keeps the objects of (\d+) sources$')
 RENEWS = '''import os
 import sys
@@ -167,7 +172,7 @@ NUMBERS = (1 << 63) + 1, 1 << 64
 
 class Sources:
     def __init__(self, draw, world, name, words):
-        self.tools = Tools(world.place / ('store_' + name), world.tools.home)
+        self.tools = Tools(world.place / ('store_' + name), world.tools.home, world.tools.told, world.tools.begun)
         self.world, self.root = world, world.folder(name, draw_project(draw, languages=('c',)))
         self.cache = self.root / 'build' / 'zig-cache'
         shutil.rmtree(self.cache, ignore_errors=True)
@@ -358,7 +363,7 @@ def changed_meanwhile(sources):
 def fetched_lists(sources, name):
     sources.compiled()
     sources.checkout(sources.words)
-    tools = sources.world.tools
+    tools = sources.world.tools.with_store(*STORES)
     if name != WARM:
         pins, shared = tools_table(), tools.store / 'archives'
         named = pins['pins']['zig']['archives'][this_target(pins['targets'])]['digest'][:64]
@@ -372,7 +377,7 @@ def fetched_lists(sources, name):
         claim(not said.status and counts == [len(PARTS)] * (name == UNPACKS), '%s: %d: %s' % (
             name, said.status, said.text[-900:]))
     if name in (TOLD, UNPACKS) and sources.world.aimed != UNPACKS:
-        claim(LEAVES in said.text, '%s: %s' % (TOLD, said.text[-900:]))
+        claim(LEAVES.search(said.text), '%s: %s' % (TOLD, said.text[-900:]))
 
 
 def holds(draw, world):
