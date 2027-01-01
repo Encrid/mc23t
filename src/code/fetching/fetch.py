@@ -37,7 +37,8 @@ from core.shares import llvm_needed, cases_of_share
 from core.variables import expand, given_variable, located, target_of, this_target, variables
 from fetching.c_runtime import runtimes_made
 from fetching.patches import patched
-from fetching.pins import fetch_pin
+from fetching.pins import fetch_pin, pin_found
+from fetching.same_sources import lists_renewed
 from fetching.unpack import STAMP, fetched, put_in_place
 from syntax.c.possible_names import headers_read
 
@@ -126,10 +127,13 @@ def main():
     home = this_target(config['targets']) or die('fetch runs on a machine of a target')
     args.llvm = args.llvm or args.share is not None and llvm_needed(
         config, home, cases_of_share(args.root, config, args.share))
-    target = target_of(config, args)
+    target, unpacks = target_of(config, args), not pin_found(config, 'zig')
     found = {name: fetch_pin(config, name, home).as_posix() for name in pins_needed(config, args)}
     print('\n'.join(found.values()))
     zig = found['zig']
+    if unpacks:
+        print('zig keeps the objects of %d sources' % lists_renewed(
+            args.root, zig, config['pins']['zig']['version']))
     if args.toolchain or any('headers' in LANGUAGES[one] for one in languages_in(args.root)):
         print('the headers of zig are read' if headers_read(zig, config['targets']) else 'zig has no headers of C')
     for one in config['targets'] if args.llvm else []:
