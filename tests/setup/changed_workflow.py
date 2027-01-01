@@ -116,6 +116,10 @@ KINDS = (
      'HEAD: ${{ github.event.pull_request.head.sha }}'),
     ('the jobs of 1 gate alone', r'(gate --jobs --into "\$INTO")\)', r'\1 --gate debug)',
      'and 1 run with env INTO: ${{ github.base_ref }} is right'),
+    ('a run with a line too many', r'(?m)^( +)(rows=\$\(.* gate --jobs --into "\$INTO"\))$', r'\1set -e\n\1\2',
+     'the runs with exactly the text "rows=$('),
+    ('a run whose lines are joined', r'(?m)^( +run: )\|(\n +rows=\$\(.* gate --jobs --into "\$INTO"\))$', r'\1>\2',
+     'the runs with exactly the text "rows=$('),
     ('a release with no test', r'(?m)^ +- name: (?:Check|Test)\n +run: python project\.py (?:check|test)\n', '',
      'have no place, and 1 run with no other key is right'),
     ('a release that hides a red test', r'(?m)^( +run: python project\.py (?:check|test))$', r'\1 || true',
@@ -334,7 +338,7 @@ FAULTS = {
         FOUND % 'a range with no commit'),
     'the jobs can be those of 1 gate': (OWN, "{JOBS % '': INTO, ", '{', FOUND % 'the jobs of 1 gate alone'),
     'a text of 2 lines is not read': (
-        OWN, 'text_below(lines, number) if BLOCK.fullmatch(value) else value', 'value',
+        OWN, "text_below(lines, number) if value.startswith('|') else value", 'value',
         'the workflows of the tools are no fault'),
     'a release needs no test': (
         OWN, "{'python project.py check': {}, 'python project.py test': {},", '{',
@@ -343,6 +347,13 @@ FAULTS = {
         OWN, '    for _, step in steps_of(text):\n        if step', '    for _, step in steps_of(text):\n'
         "        step['run'] = step.get('run', '').removesuffix(' || true')\n        if step",
         FOUND % 'a release that hides a red test'),
+    'a run can have more lines': (
+        OWN, '    for _, step in steps_of(text):\n        if step', '    for _, step in steps_of(text):\n'
+        "        step['run'] = step.get('run', '').removeprefix('set -e\\n')\n        if step",
+        FOUND % 'a run with a line too many'),
+    'GitHub can join the lines of a run': (
+        OWN, "if value.startswith('|') else value", 'if BLOCK.fullmatch(value) else value',
+        FOUND % 'a run whose lines are joined'),
     'a job can run in the shell of Windows': (
         OWN, 'and keys[1] not in shells]', 'and False]', FOUND % 'a job for Windows with no shell'),
     '2 jobs can have the name of the last one': (
