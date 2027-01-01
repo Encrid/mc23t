@@ -4,8 +4,9 @@
 """other_targets runs a case that only reads built files for each target, since
 this machine builds for all of them.
 
-chosen_cases   The groups and the names that the command chose. A target can
-               lack a group that another one has, and that is no fault.
+chosen_cases   The groups and the names that the command chose, or the cases of
+               its share. A target can lack a group that another one has, and
+               that is no fault.
 read_there     Builds only the files that these cases name.
 """
 import copy
@@ -18,6 +19,8 @@ from testing.test_runner import test
 
 
 def chosen_cases(config, args, group, cases):
+    if args.shared is not None:
+        return [case for case in cases if (group, case['at']) in args.shared]
     if args.group and group not in args.group or args.part and not any(
             in_part(group, config['parts'][part]['folder']) for part in args.part):
         return []

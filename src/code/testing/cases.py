@@ -28,7 +28,8 @@ cases_shared    A share is for a machine that fetch made ready for it. So a
                 case that needs LLVM stops the run there, if LLVM is not there.
                 To leave it out would prove nothing, and the run would be good.
                 Each false variant has the place of its case, so it is in the
-                same share.
+                same share. A case for another system stays in the share, since
+                it can read the files of that target.
 left_told       The last lines of a run name each case that did not run. At the
                 start nobody would read them, and such a case proves nothing.
                 Only the look for this machine names them. A look with `reads`
@@ -126,12 +127,16 @@ def groups_here(config, values, names, broken):
     return [name for name in names if name in here]
 
 
-def cases_shared(config, values, share, broken):
+def groups_shared(config, values, shared, broken):
+    return sorted(group for group, cases in groups_of(config, values, broken)
+                  if any((group, case['at']) in shared for case in cases))
+
+
+def cases_shared(config, values, share):
     cases = cases_of_share(Path(values['root']), config, share)
     if llvm_needed(config, values['home'], cases) and not pin_found(config, 'llvm'):
         die('the share %s has a case that needs LLVM, and it is not there: run fetch with --share %s' % (share, share))
-    mine = {(group, at) for group, at, _ in cases}
-    return {(group, case['at']) for group, here in groups_of(config, values, broken) for case in here} & mine
+    return {(group, at) for group, at, _ in cases}
 
 
 def had(config, values, need):

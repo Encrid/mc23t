@@ -112,7 +112,8 @@ def holds(draw, world):
         said = world.run(root, 'test', '--workers', str(workers))
         found = results(said, wanted)
         kept = left_files(root, pairs)
-        claim(kept == {case['name'] for case in pairs}, '%s: after the run, the files hold %s' % (OWN, sorted(kept)))
+        claim(kept == {case['name'] for case in pairs}, '%s: after the run, the files hold %s: %s' % (
+            OWN, sorted(kept), said.text[-900:]))
         wrong = {name: found.get(name) for name, good in wanted.items() if found.get(name) != good}
         claim(not wrong, *('%s: not %s with %d workers: %s\n%s' % (
             own.get(name, CLAIMS[-1]), name, workers, how, said.text[-3000:]) for name, how in wrong.items()))
