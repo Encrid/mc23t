@@ -11,6 +11,8 @@ gives the final code to the same validator, which reads it for Vulkan 1.4.
 
 validator_in  The function has no header in the archive. A library with no such
               function stops the build.
+need_started  No case can run an entry of another stage, and a package ships no
+              shader without a run. So the person learns it here.
 main          A shader of 2 sources would be 2 files of SPIR-V.
 """
 import ctypes
@@ -18,8 +20,8 @@ import os
 import sys
 from pathlib import Path
 
+from building.slang.shader_interface import STARTS, entries_in
 from core.own_writes import data_written
-
 
 NAME = 'glslang_validateSPIRV'
 WORD = 4
@@ -34,6 +36,13 @@ def validator_in(path):
     return found
 
 
+def need_started(name, code):
+    for _, entry, stage in entries_in(code):
+        if stage not in STARTS:
+            sys.exit('shader_output.py: the entry %s of %s is for the stage %s, and the tools can start only %s' % (
+                entry, name, stage, ', '.join(STARTS)))
+
+
 def main():
     validator, output, *objects = sys.argv[1:]
     if len(objects) != 1:
@@ -42,5 +51,6 @@ def main():
     code = Path(objects[0]).read_bytes()
     if not code or len(code) % WORD or not validator_in(validator)(code, len(code) // WORD):
         sys.exit('shader_output.py: the SPIR-V of %s is not valid for Vulkan 1.4' % Path(output).name)
+    need_started(Path(output).name, code)
     data_written(output, code)
 

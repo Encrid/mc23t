@@ -104,6 +104,8 @@ The command has 1 pass or more, and they run one after the other. 2 passes that 
 | `compute <file> <entry> <x>x<y>x<z>` | Runs so many groups. |
 | `draw <file> <vertex> <file> <fragment> <count> <width>x<height>` | Draws so many vertices, as a list of triangles, into a picture of this size. |
 
+Only these 3 stages have a start: compute, vertex and fragment. So the build refuses a shader with an entry of another stage.
+
 `--with "<inputs>"` gives the inputs of all rows, and `in` of a row adds its own. A `;` stands between 2 inputs. The name is the one of the code.
 
 | Input | How to write it |
