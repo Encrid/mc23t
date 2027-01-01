@@ -6,5 +6,6 @@
 name = "after fetch --tests, no command needs the network"
 run = ["{python}", "tests/projects/rule.py", "fetching/no_network", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
+cost = [59, 187]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "fetching/no_network", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

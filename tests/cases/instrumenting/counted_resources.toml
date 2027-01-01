@@ -6,6 +6,7 @@
 name = "a run tells of each thing that the code keeps or gives back 2 times, and of no other"
 run = ["{python}", "tests/projects/rule.py", "instrumenting/counted_resources", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
+cost = [15, 631]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]

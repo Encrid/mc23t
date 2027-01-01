@@ -55,6 +55,7 @@ If no group names a file of the code, the run stops.
 | `reads` | `"each target"`: the case only reads built files, so it runs 1 time for each target: *The files of each target*. |
 | `needs` | `llvm` or `sanitize`, for a case that needs the pinned LLVM or its sanitizers. |
 | `slots` | `"all"` if the case needs the whole of a thing with slots: *Runs at the same time*. |
+| `cost` | Only for a project that runs its tests with `--share`: *The cost of a case*. |
 | `apart` | `true` if the program runs each row in a process and a folder of its own. |
 
 A case that this machine cannot run is named in the output, and not counted as good.
@@ -292,6 +293,19 @@ The pattern does not reach this memory:
 The slots hold for the whole machine on Linux, and for all runs of 1 user on Windows.
 
 A case can run a command of my_toolchain, for example `test` in a small project. That command does not take again what the outer case holds. It refuses a use that the outer case does not hold, since 2 such runs could wait for each other. Then name a file of the outer group in that use too.
+
+## The cost of a case
+
+`test --share` divides the cases by their cost, so each machine gets about the same work:
+
+```toml
+cost = [12, 340]
+```
+
+- The first number is for the good form, and the second one for all its false variants. Both are seconds.
+- All costs come from 1 kind of machine. The line `its cases took` of a run gives them: the first number with no `--break`, and the second one with it. The cases of 1 file divide the time.
+- If 1 case of a project states a cost, each case must state one. A run with `--share` stops if a case has none.
+- At its end, such a run names the groups whose time is far from their cost. This is no fault. Write the new numbers then.
 
 ## The files of each target
 

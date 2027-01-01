@@ -6,5 +6,6 @@
 name = "no path of a setting, a case, a patch or a record leads to a file of a person"
 run = ["{python}", "tests/projects/rule.py", "core/persons_files", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
+cost = [30, 76]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "core/persons_files", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

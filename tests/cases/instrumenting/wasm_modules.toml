@@ -6,5 +6,6 @@
 name = "the branches, the leaks and the refused calls of a module reach the report through its host"
 run = ["{python}", "tests/projects/rule.py", "instrumenting/wasm_modules", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
+cost = [15, 152]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "instrumenting/wasm_modules", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

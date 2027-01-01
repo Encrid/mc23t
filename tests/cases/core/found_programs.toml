@@ -6,5 +6,6 @@
 name = "the end of a group finds each program of it, and touches no other one"
 run = ["{python}", "tests/projects/rule.py", "core/found_programs", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
+cost = [2, 4]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "core/found_programs", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

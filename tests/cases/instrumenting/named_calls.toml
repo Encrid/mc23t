@@ -6,6 +6,7 @@
 name = "each kind of a call can fail at its place, and no other call fails with it"
 run = ["{python}", "tests/projects/rule.py", "instrumenting/named_calls", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
+cost = [46, 239]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]

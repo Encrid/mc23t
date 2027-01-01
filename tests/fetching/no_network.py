@@ -14,8 +14,8 @@ also from a folder that has no code.
 EXTRA     The tools that no project gets with `fetch --tests`. 1 store lacks both,
           so each command runs 1 time.
 COMMANDS  Each command that works on a project that is fetched.
-NEEDS     1 drawn group of cases states that it needs LLVM, and each share has 1
-          group. On Linux, `fetch --share` asks for LLVM for that share alone,
+NEEDS     1 drawn case states that it needs LLVM, and each share has 1 case.
+          On Linux, `fetch --share` asks for LLVM for that share alone,
           and without it the run of that share stops. Windows has no
           sanitizers, so no share asks there, and each run is good.
 SOURCE    An archive that nobody fetched. A build must stop and tell its name.
@@ -30,7 +30,7 @@ from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.proxy import Proxy
 from projects.put_files import put_text
-from projects.small_projects import draw_project
+from projects.small_projects import draw_project, files_of
 from projects.toml_text import toml_text
 from projects.tools import SHARED
 
@@ -43,6 +43,7 @@ PATHS = 'fetch says if Windows has no long paths'
 CLAIMS = (*([PATHS] if sys.platform == 'win32' else []), ASKS, LATER, EACH, STOPS, OURS, NEEDS, STOPPED,
           'a build names the source that is not fetched',
           'fetch --tests asks the network only for what is not there')
+MAIN = 'tests/cases/main.toml'
 FAULTS = {
     'fetch --tests gets no tool of the tests': (
         'fetching/fetch.py', "row.get('tests', []) * args.tests", '[]', LATER),
@@ -100,16 +101,18 @@ def group_of(draw, needs):
     word = draw.word()
     return toml_text({'case': [{
         'name': draw.word(), 'run': ['{python}', '-c', "print('%s')" % word], 'claims': {'line': [word]},
-        'process': 'command', 'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'},
+        'process': 'command', 'cost': [1, 1], 'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'},
         **({'needs': [needs]} if needs else {})}]})
 
 
 def shares_with_llvm(draw, world):
     names = [draw.word() for _ in range(2)]
     needing = draw.pick(names)
-    root = world.folder('shares', draw_project(draw, languages=('python',)).changed(more=tuple(
+    project = draw_project(draw, languages=('python',))
+    own = files_of(project)[MAIN].replace('[[case]]\n', '[[case]]\ncost = [1, 1]\n')
+    root = world.folder('shares', project.changed(more=((MAIN, own), *(
         ('tests/cases/%s.toml' % name, group_of(draw, draw.pick(('llvm', 'sanitize')) if name == needing else ''))
-        for name in names)))
+        for name in names))))
     shares = ['%d/3' % at for at in (1, 2, 3)]
     asks = [share for share in shares if asked_by(world, root, 'no_llvm', 'fetch', '--share', share)[1]]
     claim(len(asks) == (sys.platform != 'win32'), '%s: %s ask' % (NEEDS, asks))

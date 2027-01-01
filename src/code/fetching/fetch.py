@@ -33,7 +33,7 @@ from core.machine import SYSTEM
 from core.own_writes import need_own, own_path
 from core.report import die
 from core.settings import config_of
-from core.shares import llvm_needed, shared_groups
+from core.shares import llvm_needed, cases_of_share
 from core.variables import expand, given_variable, located, target_of, this_target, variables
 from fetching.c_runtime import runtimes_made
 from fetching.patches import patched
@@ -125,7 +125,7 @@ def main():
     config = config_of(args.root, args.toolchain)
     home = this_target(config['targets']) or die('fetch runs on a machine of a target')
     args.llvm = args.llvm or args.share is not None and llvm_needed(
-        config, home, shared_groups(args.root, config, args.share))
+        config, home, cases_of_share(args.root, config, args.share))
     target = target_of(config, args)
     found = {name: fetch_pin(config, name, home).as_posix() for name in pins_needed(config, args)}
     print('\n'.join(found.values()))

@@ -6,6 +6,7 @@
 name = "a file that changes while a run reads it leaves no answer under the key of another text"
 run = ["{python}", "tests/projects/rule.py", "checks/changed_files", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
+cost = [56, 370]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]

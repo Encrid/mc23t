@@ -6,5 +6,6 @@
 name = "the questions about a block of memory end, with each end that they reach"
 run = ["{python}", "tests/projects/rule.py", "checks/block_answers", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
+cost = [2, 27]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "checks/block_answers", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }
