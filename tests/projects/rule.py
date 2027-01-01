@@ -55,7 +55,8 @@ IN_PARTS Optional. The things that a part of the good form can divide. The rule
 STORES   Optional. More stores, and which of the SHARED folders each one lacks.
          They exist before the guard, since Windows lets no program with a guard
          make a link to a folder outside. A rule that names zig-cache there makes
-         its own cache in that store.
+         its own cache in that store. A rule whose tool writes into the cache of
+         zig has a store of its own. Else a fault leaves wrong lists for all.
 cache_copied
          zig compiles its own programs 1 time for each cache, and that takes
          minutes. So the store of the rules starts with a copy of the cache. A
