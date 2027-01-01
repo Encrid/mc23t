@@ -91,6 +91,9 @@ shown    The text of a tool gets 4 spaces, so an error of a tool with a fault do
          in its false variant. For the same reason, a word such as `runtime
          error:` or `can't open file` gets a space after its first letter.
 STOPPED  A rule with an error of its own proves nothing, so it ends with 2.
+shared_out
+         On Linux, the guard starts this program again with the same variables. So
+         the processors are divided after it, and only 1 time.
 WIDTH    So many seeds run at the same time. They share the processors, and use no
          more than MOST of them. Each one can link a program, and that takes 0.9 GB
          on Windows. So the memory of a rule is the same on each machine, and
@@ -127,7 +130,7 @@ from projects.guard import guarded
 from projects.own_errors import wrong_end
 from projects.put_files import put_copy, put_folder, put_text
 from projects.small_projects import draw_project, files_of, write
-from projects.tools import SHARED, Tools, stopped, store_named
+from projects.tools import FOR_ALL, SHARED, Tools, stopped, store_named
 from testing.claims import REFUSED, UNSTARTED
 
 WIDTH, MOST, LEAST = 4, 4, 5 << 30
@@ -388,6 +391,12 @@ def emptied(case):
         stopped('%s has %.1f GB free, and a rule needs %d' % (case.as_posix(), free / (1 << 30), LEAST >> 30))
 
 
+def shared_out(seeds):
+    whole = min(MOST, os.cpu_count() or 1)
+    FOR_ALL.update(PYTHON_CPU_COUNT=str(whole))
+    os.environ['PYTHON_CPU_COUNT'] = str(max(1, whole // max(1, min(WIDTH, seeds))))
+
+
 def main():
     name, seeds, build, case, *fault = sys.argv[1:]
     rule = importlib.import_module(name.replace('/', '.'))
@@ -403,9 +412,9 @@ def main():
         return 2
     case, store = Path(case).resolve(), Path(build) / 'rule_store'
     numbers = Path(seeds).read_text(encoding='utf-8').split()
-    os.environ['PYTHON_CPU_COUNT'] = str(max(1, min(MOST, os.cpu_count() or 1) // max(1, min(WIDTH, len(numbers)))))
     emptied(case)
     guarded(case, stores_of(rule, store))
+    shared_out(len(numbers))
     if fault == [SINGLE]:
         end = each_claim(name, rule, case, store, numbers)
     elif PARTED in fault:

@@ -49,6 +49,10 @@ end      Reads a command to its end, so each answer has a status. After `most`
          before the time of the case is over.
 begun    The programs that a seed started. A claim can break while one of them still
          runs, so all_over ends each of them after the seed.
+FOR_ALL  A seed gets a part of the processors, since each compiler that links takes
+         much memory. A check links nothing. The seeds wait for the same slots to
+         read code, so with a part they would leave processors free. So a check
+         gets all processors of the rule.
 start    Starts a command and gives the process. The rule can stop it, start it
          in another place, or give it more variables of the environment.
 fresh_variables
@@ -79,6 +83,7 @@ from projects.put_files import put_copy, put_folder, put_text
 
 HERE = Path(__file__).resolve().parents[2]
 CODE = Path('src') / 'code'
+FOR_ALL, CHECKS = {}, {path.stem for path in (HERE / CODE / 'checks').rglob('*.py')}
 REMOVED = ('GIT_EDITOR', 'MTC_')
 SINCE, SPAN = 10 ** 9, 6 * 10 ** 8
 LIMIT, PATIENCE = 300, 10
@@ -212,7 +217,8 @@ class Tools:
     def begin(self, root, *words, hook=(), errors=subprocess.STDOUT, place=None, more=None, given=subprocess.DEVNULL,
               kind=subprocess.Popen):
         argv = [sys.executable, *hook, str(self.home / CODE / 'commands.py'), *words]
-        running = kind(argv, cwd=place or root, env={**self.env(root), **(more or {})}, stdin=given,
+        whole = FOR_ALL if words[:1] and words[0] in CHECKS else {}
+        running = kind(argv, cwd=place or root, env={**self.env(root), **whole, **(more or {})}, stdin=given,
                        stdout=subprocess.PIPE, stderr=errors)
         running.since = time.time(), root
         self.begun.append(running)
