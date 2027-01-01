@@ -422,6 +422,9 @@ A condition inside of a macro cannot be measured, so write it outside of the mac
 In C#, a run fails if a lambda with no result becomes a tree. No probe can stand there, so the run names its line.
 In C++, a run stops at a part that it cannot measure, and names its line. Examples are `if consteval` and a loop over a class.
 
+A file with a condition is a fault if no compiler reads it. The report does not name such a file if it has no condition: `compiler_flags` does.
+A build makes only the files of its own target. If only a file for a different target includes a header, the header is a fault here. Then make that file for each target.
+
 A call is counted, and can fail, only in a source. A header that calls such a function is a fault, because each file that includes it has the call.
 In C++, `new` and `delete` are faults too: no run can count them.
 

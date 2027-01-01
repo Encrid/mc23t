@@ -15,6 +15,8 @@
 // input   The path of an input that is no argument of the program.
 // made    The output of an earlier step, which this step waits for.
 // folder  The folder of the output of an earlier step.
+// placed  The output of an earlier step, which must be in its place before
+//         this step begins. It is no argument of the program.
 // list    A file that names the output of each of these steps. A command with
 //         each of them as an argument can be too long for Windows.
 // output  The output of this step, in the cache of zig.
@@ -29,6 +31,7 @@ pub fn build(b: *std.Build) void {
     const text = std.Io.Dir.cwd().readFileAlloc(b.graph.io, path, b.allocator, .unlimited) catch @panic("the graph is not there");
     const graph = std.json.parseFromSliceLeaky(std.json.Value, b.allocator, text, .{}) catch @panic("the graph is not JSON");
     var made = std.StringHashMap(std.Build.LazyPath).init(b.allocator);
+    var placed = std.StringHashMap(*std.Build.Step).init(b.allocator);
     for (graph.object.get("steps").?.array.items) |step| {
         const name = step.object.get("name").?.string;
         const run = b.addSystemCommand(&.{step.object.get("program").?.string});
@@ -52,6 +55,8 @@ pub fn build(b: *std.Build) void {
             } else if (std.mem.eql(u8, kind, "folder")) {
                 run.addPrefixedDirectoryArg(prefix, made.get(value).?.dirname());
                 run.addFileInput(made.get(value).?);
+            } else if (std.mem.eql(u8, kind, "placed")) {
+                run.step.dependOn(placed.get(value).?);
             } else if (std.mem.eql(u8, kind, "list")) {
                 const paths = b.addOptions();
                 var names = std.mem.tokenizeScalar(u8, value, ' ');
@@ -69,7 +74,9 @@ pub fn build(b: *std.Build) void {
             }
         }
         if (step.object.get("install")) |install| {
-            b.getInstallStep().dependOn(&b.addInstallFile(made.get(name).?, install.string).step);
+            const step_of = &b.addInstallFile(made.get(name).?, install.string).step;
+            placed.put(name, step_of) catch @panic("out of memory");
+            b.getInstallStep().dependOn(step_of);
         }
     }
 }

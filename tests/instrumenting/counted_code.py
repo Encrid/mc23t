@@ -20,8 +20,10 @@ LABELS   A label of a switch, and the way past all of them, is counted apart
          true, and 1 that the build decides, if its language has those.
 held     These cases expect an error, and get another one: while the program
          runs, the file of the results is not there, or it is too short.
-beside   A program of C or of C++ that runs only while a program of C# writes
-         its results. So no other case hides that its results are lost.
+beside   A program of C or of C++ that runs only between the start and the end
+         of a program of C#: TOGETHER. So no other case hides that its results
+         are lost. The file of the results is open there all the time, as if one
+         more program wrote it.
 aimed    A planted fault skips the run of the shipped code, which it does not
          change. A claim about 1 language needs only its programs, and no planted
          fault is in a tool of Slang. The faults of LINE and QUIET are all in C#.
@@ -90,15 +92,14 @@ FAULTS = {
     'the places of 2 languages are the same': (
         'instrumenting/changed_copies.py', 'change = dataclasses.replace(change, first=parts(probes, change.first)[1])',
         'pass', SUM),
-    'a program of C# has the results alone, and the others stop': (
+    'a program of C# needs the results alone, and stops if another one has them': (
         'instrumenting/runtime/csharp/Outcomes.cs', 'LockedFile.OpenShared( _path );',
-        'File.OpenHandle( _path, FileMode.Open, FileAccess.Write, FileShare.None );\n'
-        '\t\tSystem.Threading.Thread.Sleep( 10000 );', SAME % ''),
+        'File.OpenHandle( _path, FileMode.Open, FileAccess.Write, FileShare.None );', SAME % ''),
     'a program of C# writes back what it read, and the results of others are lost': (
         'instrumenting/runtime/csharp/Outcomes.cs', WATCHED, WATCHED +
         '\t\tbyte[] all = new byte[new FileInfo( _path ).Length];\n\t\tusing ( FileStream old = new( _path, '
         'FileMode.Open, FileAccess.Read, FileShare.ReadWrite ) )\n\t\t{\n\t\t\told.ReadExactly( all );\n\t\t}\n'
-        '\t\tAppDomain.CurrentDomain.ProcessExit += ( _, _ ) =>\n\t\t{\n\t\t\tSystem.Threading.Thread.Sleep( 3000 );\n'
+        '\t\tAppDomain.CurrentDomain.ProcessExit += ( _, _ ) =>\n\t\t{\n'
         '\t\t\tusing SafeFileHandle file = LockedFile.OpenShared( _path );\n\t\t\tRandomAccess.Write( file, all, 0 );\n'
         '\t\t};\n', LOSES),
     'a case that expects an error takes the stop of its program for its own': (
@@ -179,7 +180,7 @@ FAULTS = {
     'a place that ??= writes is no branch': (
         'syntax/csharp/change/Copy.cs', '\t\t\t\t&& one.Left == node', '\t\t\t\t&& false', LINE),
     'each file of code is measured': (
-        'instrumenting/copied_trees.py', "if path.partition('/')[0] in TOPS", 'if True', OUTSIDE)}
+        'instrumenting/copied_trees.py', "TOPS = 'src', 'include'", "TOPS = 'src', 'include', 'tools'", OUTSIDE)}
 SIDE = re.compile(r'^(src/\S+?):(\d+):\d+: (no case .+|the code reads .+)$', re.M)
 DECIDED = re.compile(r'^(src/\S+?):(\d+):\d+: the build decides', re.M)
 
@@ -193,7 +194,8 @@ def beside(name, ending, other):
     says = SAYS['function']['true'], SAYS['condition']['true'], SAYS['condition']['false']
     return Program(
         name, {path: BESIDE % name}, ARTIFACT.format(name=name, kind='program', sources='"%s"' % path, more=''),
-        '[[case]]\nname = "%s with others"\nrun = ["{python}", "-c", \'\'\'%s\'\'\', %s, "{out}/%s{exe}", "1"]\n'
+        '[[case]]\nname = "%s with others"\n'
+        'run = ["{python}", "-c", \'\'\'%s\'\'\', "{out}/hits.bin", %s, "{out}/%s{exe}", "1"]\n'
         'process = "command"\nkind = "whole"\ncatches = "2 programs that write the results at the same time"\n'
         'claims = { status = 0, line = ["%s"] }\nfalse = { run = ["{python}", "-c", "print()"], breaks = "line" }\n\n'
         % (name, TOGETHER, run_of(other), name, name),

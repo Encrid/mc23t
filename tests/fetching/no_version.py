@@ -20,9 +20,9 @@ from projects.small_projects import draw_project
 TOLD = 'a command says that the pin has no archive for this PC'
 CLAIMS = TOLD, 'a command builds nothing without its pin', 'the pin has an archive for this PC'
 FAULTS = {
-    'an archive of another machine takes its place': (
+    'nobody looks if the pin has an archive for this PC': (
         'fetching/pins.py', "    if home and home not in pin.get('archives', {home: None}):", '    if False:',
-        TOLD)}
+        "KeyError: '", TOLD)}
 NEEDS = {'c': ('zig',), 'cxx': ('zig',), 'csharp': ('zig', 'dotnet'), 'slang': ('zig', 'slangc')}
 STORES = {'no_' + pin: ('archives', pin) for pins in NEEDS.values() for pin in pins}
 HOME = '%s-%s' % ('aarch64' if platform.machine().lower() in ('arm64', 'aarch64') else 'x86_64',

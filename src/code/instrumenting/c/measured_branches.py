@@ -20,9 +20,10 @@ from building.c.syntax_tree_steps import EVERY, each
 from core.file_classes import CODE, taken
 from core.languages import language_named
 from core.report import die
-from instrumenting.c import code_rewriter, fault_switches, refused_calls, unmeasured_files
+from instrumenting import unmeasured_files
+from instrumenting.c import code_rewriter, fault_switches, refused_calls
 from instrumenting.c.branch_writer import written
-from instrumenting.copied_trees import new_tree
+from instrumenting.copied_trees import copied_ones, new_tree
 
 TABLES = ('edits', 'around', 'skips', 'decided', 'constant')
 
@@ -56,7 +57,8 @@ def owned_once(edits, root, forms):
 
 def headers_probed(config, values, found, cut_files, forms):
     root = Path(values['root'])
-    missing = unmeasured_files.conditioned(root, forms).difference(*found.values())
+    files = copied_ones(root, forms.language)
+    missing = unmeasured_files.conditioned(root, files, forms.condition).difference(*found.values())
     headers = {path for path in missing if path.endswith(forms.headers)}
     if headers:
         gathered(found, [probing for probing, _ in each(

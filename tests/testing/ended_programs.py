@@ -5,17 +5,23 @@
 that a case started still runs.
 
 The program of a case starts more programs, some of them through one another.
-Each one writes into a file of its own again and again, so a file that grows
-shows a program that runs. Then the case ends in a drawn way. After the end of
-the tool, no file can grow. The tool also ends soon, since a program that holds
-the output of the case must not keep it waiting. A case that is good but leaves
-programs fails, and the output names each of them.
+Each one holds a lock on a file of its own. The system gives the lock back at
+the end of the program, so it shows which one still runs. Then the case ends in
+a drawn way. After the end of the tool, no lock is held. The tool also ends
+soon, since a program that holds the output of the case must not keep it
+waiting. A case that is good but leaves programs fails, and the output names
+each of them.
 
 ENDS     How the case ends: it is good but leaves programs of 1 kind, the tool
          gets a stop in the middle, it hangs until the time limit, or it fails.
          `helper` hangs in the helper. `clean` is good and leaves none. The
-         programs of `soon` end 2 seconds after the case, so it is good. Each
-         seed has 1 end of each row, so it meets each planted fault.
+         programs of `soon` end by themselves after the tool has seen that they
+         are left (second_look), so it is good. Each seed has 1 end of each row,
+         so it meets each planted fault.
+living   After the end of the tool, the rule asks each program to answer. Each one
+         then ends its lock or answers, and the rule waits for that. A program
+         that answers was not ended, so it breaks the claim at once. On Windows,
+         the end of the tool has given the order to end the others before.
 SHORT    The ends that have the time limit LIMIT. The others have a long one.
 lent     On a slow machine the limit could come before the programs of the case
          are there. The tools give a case its time again while a file says that
@@ -39,21 +45,31 @@ DEEP     The ends whose programs start more programs.
 after    The 1 worker of `stop` has a second case. The stop ends the program of the
          first one, and that says nothing about the case. So it is not red, and
          the second one never starts.
-SLOW     The last step of the tool takes 2 seconds, as on a machine with much
-         work. So a case that goes on after the stop has the time to do so.
+LATER    The last step of the tool after a stop waits until no worker has a case.
+         So a case that goes on after the stop has judged it then, or started
+         the next one. If the stop left a program, the worker waits for that
+         one, so the tool ends at once.
+WAITED   The tools wait for the end of the first program of a case, and then for
+         the rest of its group. If they take the end of the first one alone, a
+         program that holds the output keeps them. So this stand-in looks if the
+         group is closed then. If it is not, it says so and ends the tool.
+LIMITED  If the limit of a case is over and its first program still runs, then
+         nothing ends that one. This stand-in says so and ends the tool.
 MARKS    A person stops the run with SIGINT, so the main thread gives the mark
          for the end. This program sends SIGTERM to itself at that moment:
-         inside the lock if the mark has one, and else at its end. Only Linux
-         has such a signal.
+         inside the lock if the mark has one, and else at its end. A thread
+         that waits for its own lock never ends, so the stand-in says so and ends
+         the tool. Only Linux has such a signal.
 ELSE     The main thread waits for the case. Then another thread gets the signal,
          as Linux does it after a halt of the tool. Python calls no function of
-         the tools in that thread. SENT has the status after each signal. Only
-         Linux has them.
+         the tools in that thread. If the tools take the signal and do not wake
+         the main thread, the stand-in says so and ends the tool. SENT has the
+         status after each signal. Only Linux has them.
 over     At its end the rule writes a file for all programs, so those of a fault
          end too. Else the case of this rule would leave programs. The file is
          outside of the folder of the seed, since the next seed removes that
          one. A program that starts late still finds the file. Then the rule
-         waits until none of them writes.
+         waits until none of them holds its lock.
 SOON     The most seconds from the start of the last program to the end of the tool.
 ALONE    Each program ends itself after so many seconds, also if the rule fails.
 """
@@ -61,14 +77,15 @@ import concurrent.futures
 import json
 import os
 import signal
-import subprocess
 import sys
 import time
 
+from core.machine import SYSTEM
 from projects.claims import claim
 from projects.put_files import put_text
 from projects.small_projects import SETTINGS as STATED
 from projects.small_projects import Project
+from projects.states import need_met, need_unseen, second_look, with_stand_ins
 from projects.toml_text import toml_text
 
 ENDS, KINDS = (('good',), ('soon',), ('stop',), ('hang', 'helper'), ('fail', 'clean')), ('held', 'free', 'alone')
@@ -117,23 +134,93 @@ FAULTS_OF = {'Linux': {
     'a case starts after a stop': (
         'core/systems/posix.py', "            need_nothing(over(), 'the mark for the end of the run')\n", '',
         UNJUDGED)}}
-SLOW = '''import os, runpy, sys, time
-ends, sys.argv = os._exit, sys.argv[1:]
+RUNS = '''def runs(one):
+    if sys.platform == 'win32':
+        return one.poll() is None
+    try:
+        return Path('/proc/%d/stat' % one.pid).read_text().rpartition(')')[2].split()[0] not in 'ZX'
+    except OSError:
+        return False
+
+
+'''
+FRAMES = '''def frames_of(frame):
+    while frame:
+        yield frame
+        frame = frame.f_back
+
+
+def main_frames():
+    return list(frames_of(sys._current_frames()[threading.main_thread().ident]))
+
+
+'''
+LATER = RUNS + FRAMES + '''from core import process_groups, process_tree
+from core.machine import SYSTEM
+ends, end_group, stops = os._exit, SYSTEM.end_group, []
+
+
+def stopped_group(group, pid, *given):
+    stops.extend([1] if pid == process_tree.EVERY else [])
+    if len(stops) == 1 and not works():
+        seen('no worker is in `ran` when the stop comes, so nothing shows its end')
+    return end_group(group, pid, *given)
+
+
+def works():
+    return any(one.f_code.co_name == 'ran' for top in sys._current_frames().values() for one in frames_of(top))
 
 
 def later(code):
-    time.sleep(2)
+    while works() and not any(map(runs, list(process_groups.RUNNING))):
+        time.sleep(0.01)
     ends(code)
 
 
-os._exit = later
-sys.path.insert(0, os.path.dirname(sys.argv[0]))
-runpy.run_path(sys.argv[0], run_name='__main__')
+os._exit, SYSTEM.end_group = later, stopped_group
 '''
-MARKS = '''import os, runpy, signal, sys, threading
+WAITED = '''from testing import test_process
+fed = test_process.fed
 
 
-def seen(frame, event, _):
+def watched(running, text, ending):
+    fed(running, text, ending)
+    met('the end of a program')
+    if running['proc'].group.pid:
+        seen('the tools took the end of the first program, and did not wait for its group')
+
+
+test_process.fed = watched
+'''
+LIMITED = RUNS + '''import inspect
+from core import time_limits
+limited = time_limits.limited
+
+
+def watched(seconds, stop):
+    def act():
+        answer = stop()
+        met('the end of a limit')
+        if answer is not time_limits.AGAIN and runs(inspect.getclosurevars(stop).nonlocals['proc']):
+            seen('the limit of the case is over, and its first program still runs')
+        return answer
+    return limited(seconds, act)
+
+
+time_limits.limited = watched
+'''
+MARKS = FRAMES + '''import signal
+
+
+def waits_for_itself():
+    while True:
+        held = [id(one.f_locals['self']) for one in main_frames() if one.f_code is threading.Event.set.__code__]
+        if len(held) > len({*held}):
+            seen('the main thread waits for a lock that it holds itself')
+        time.sleep(0.01)
+
+
+def profiled(frame, event, _):
     before = frame.f_back
     names = event, frame.f_code.co_name, before and before.f_code.co_name
     if names[:2] == ('call', 'group_results'):
@@ -141,26 +228,37 @@ def seen(frame, event, _):
     if names == ('return', 'set', 'end_all') or names == ('call', 'notify_all', 'set') and (
             before.f_back.f_code.co_name == 'end_all'):
         sys.setprofile(None)
+        threading.Thread(target=waits_for_itself, daemon=True).start()
         os.kill(os.getpid(), signal.SIGTERM)
 
 
-sys.argv = sys.argv[1:]
-sys.path.insert(0, os.path.dirname(sys.argv[0]))
 signal.signal(signal.SIGINT, signal.default_int_handler)
-sys.setprofile(seen)
-runpy.run_path(sys.argv[0], run_name='__main__')
+sys.setprofile(profiled)
 '''
-ELSE = '''import os, runpy, signal, sys, threading, time
+ELSE = FRAMES + '''import signal
+from core.machine import SYSTEM
+woken, signals, kills = [], [], signal.pthread_kill
 
 
-def names_of(frame):
-    while frame:
-        yield frame.f_code.co_name
-        frame = frame.f_back
+def told(thread, number):
+    if thread == threading.main_thread().ident:
+        woken.append(1)
+        met('the wake of the main thread')
+    return kills(thread, number)
+
+
+class Clock:
+    def __getattr__(self, name):
+        return getattr(time, name)
+
+    def sleep(self, seconds):
+        if signals and not woken and threading.current_thread() != threading.main_thread():
+            seen('the tools took the signal and did not wake the main thread')
+        time.sleep(seconds)
 
 
 def waits():
-    names = list(names_of(sys._current_frames()[threading.main_thread().ident]))
+    names = [one.f_code.co_name for one in main_frames()]
     with open('/proc/self/stat') as file:
         state = file.read().rpartition(')')[2].split()[0]
     return names[0] == 'wait' and 'group_results' in names and state == 'S'
@@ -169,35 +267,40 @@ def waits():
 def sent(number):
     while not waits():
         time.sleep(0.01)
-    signal.pthread_kill(threading.get_ident(), number)
-    time.sleep(%d)
+    signals.append(number)
+    kills(threading.get_ident(), number)
+    threading.Event().wait()
 
 
-threading.Thread(target=sent, args=(int(sys.argv[1]),), daemon=True).start()
-sys.argv = sys.argv[2:]
-sys.path.insert(0, os.path.dirname(sys.argv[0]))
+signal.pthread_kill, SYSTEM.time = told, Clock()
 signal.signal(signal.SIGINT, signal.default_int_handler)
-runpy.run_path(sys.argv[0], run_name='__main__')
-''' % ALONE
+threading.Thread(target=sent, args=(%d,), daemon=True).start()
+'''
+STANDS = {'good': (WAITED, UNNAMED, 'the end of a program'), 'stop': ('' if WINDOWS else LATER, UNJUDGED, ''),
+          **dict.fromkeys(('hang', 'helper'), (LIMITED, LATE, 'the end of a limit'))}
 SENT = {'SIGTERM': 128 + 15, 'SIGHUP': 128 + 1, 'SIGINT': -2}
 AFTER = "import pathlib, sys; pathlib.Path(sys.argv[1]).write_text('')"
-BEAT = '''import subprocess, sys, time
+HOLDS = '''import subprocess, sys, time
 from pathlib import Path
-place, kind, depth = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
-overs = [place.parent.with_suffix('.over'), Path(sys.argv[4])]
+place, kind, depth, over = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]), Path(sys.argv[4])
+file = place.open('wb')
+if sys.platform == 'win32':
+    import msvcrt
+    msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+else:
+    import fcntl
+    fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+place.with_suffix('.up').touch()
 left = {'stdin': subprocess.DEVNULL, 'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL}
 own = {'creationflags': 0x208} if sys.platform == 'win32' else {'start_new_session': True}
 if depth:
     subprocess.Popen([sys.executable, __file__, str(place) + 'x', kind, str(depth - 1), sys.argv[4]],
                      **({} if kind == 'held' else left), **(own if kind == 'alone' else {}))
 end = time.monotonic() + %d
-while time.monotonic() < end:
-    with place.open('a') as file:
-        file.write('.')
-    if any(over.exists() for over in overs):
-        time.sleep(2)
-        break
-    time.sleep(0.05)
+while time.monotonic() < end and not over.exists():
+    if over.with_suffix('.asked').exists():
+        place.with_suffix('.lives').touch()
+    time.sleep(0.02)
 ''' % ALONE
 START = '''import os, subprocess, sys, time
 from pathlib import Path
@@ -206,10 +309,10 @@ folder = Path(folder) / str(os.getpid())
 folder.mkdir()
 for number, row in enumerate(rows):
     kind, depth = row.split(':')
-    beat = str(Path(__file__).with_name('beat.py'))
-    subprocess.Popen([sys.executable, beat, '%%s/%%d' %% (folder, number), kind, depth, over])
+    holds = str(Path(__file__).with_name('holds.py'))
+    subprocess.Popen([sys.executable, holds, '%%s/%%d' %% (folder, number), kind, depth, over])
 want = sum(1 + int(row.split(':')[1]) for row in rows)
-while len(list(folder.iterdir())) < want:
+while len(list(folder.glob('*.up'))) < want:
     time.sleep(0.02)
 print('ready', flush=True)
 late = time.monotonic() + %d
@@ -217,8 +320,6 @@ while end in ('hang', 'stop', 'helper') and time.monotonic() < late:
     if Path(over).exists():
         break
     time.sleep(0.05)
-if end == 'soon':
-    folder.with_suffix('.over').write_text('')
 sys.exit(3 if end == 'fail' else 0)
 ''' % ALONE
 LEAVES = '''import subprocess, sys
@@ -292,12 +393,31 @@ def project_of(draw, end, folder, over, rows):
     return Project(draw.word(), (), (
         ('.toolchain/project.toml', STATED.format(name='ended', layers='"src"').replace(
             'timeout = 60', 'timeout = %d%s' % (LIMIT if end in SHORT else 60, '\nworkers = 1' * (end == 'stop')))),
-        ('tests/data/beat.py', BEAT), ('tests/data/start.py', START), ('tests/cases/main.toml', toml_text({
+        ('tests/data/holds.py', HOLDS), ('tests/data/start.py', START), ('tests/cases/main.toml', toml_text({
             'case': [case] + [after] * (end == 'stop')}))))
 
 
-def sizes(folder):
-    return {path.relative_to(folder).as_posix(): path.stat().st_size for path in folder.glob('*/*')}
+def started(folder):
+    return sorted(path.with_suffix('') for path in folder.glob('*/*.up'))
+
+
+def has_ended(path):
+    handle = os.open(path, os.O_RDWR)
+    try:
+        return SYSTEM.take_lock(handle)
+    finally:
+        os.close(handle)
+
+
+def living(folder, over):
+    put_text(over.with_suffix('.asked'), '')
+    left, found, end = started(folder), [], time.monotonic() + SOON
+    while left and not found:
+        claim(time.monotonic() < end, '%s: %s: no end and no answer in %d s' % (LEFT, left, SOON))
+        time.sleep(0.02)
+        left = [path for path in left if not has_ended(path)]
+        found = [path.relative_to(folder).as_posix() for path in left if path.with_suffix('.lives').is_file()]
+    return found
 
 
 def copies_of(root):
@@ -312,7 +432,7 @@ def lent(root):
 
 def all_started(running, root, folder, count):
     end = time.monotonic() + ALONE
-    while len(sizes(folder)) < count and running.poll() is None:
+    while len(started(folder)) < count and running.poll() is None:
         if time.monotonic() > end:
             return False
         lent(root)
@@ -323,11 +443,15 @@ def all_started(running, root, folder, count):
     return True
 
 
-def stopped_in_time(tools, root, folder, end, count):
-    running = tools.begin(root, 'test', hook=('-c', SLOW))
+def stopped_in_time(tools, root, folder, end, count, over):
+    stand, what, name = {**STANDS, 'soon': (second_look(over), LATE, '')}.get(end, ('', LATE, ''))
+    running = tools.begin(root, 'test', hook=with_stand_ins(stand))
     if not all_started(running, root, folder, count) or end == 'stop':
         running.terminate()
     said = tools.end(running, SOON, LATE)
+    need_unseen(what, said)
+    if name:
+        need_met(what, said, name)
     return said.status, said.text
 
 
@@ -336,42 +460,37 @@ def ended(draw, world, at):
     kinds = {'clean': [], 'good': [KINDS[int(draw.seed) % 3]]}.get(end, draw.order(KINDS))
     deep = {'held': draw.below(3), 'free': draw.below(3), 'alone': 1 + draw.below(2)} if end in DEEP else {}
     rows = ['%s:%d' % (kind, deep.get(kind, 0)) for kind in kinds]
-    folder = world.place / ('beats%d' % at)
+    folder = world.place / ('programs%d' % at)
     folder.mkdir(parents=True)
-    over = world.place.parent / ('over_%d_%d' % (at, time.time_ns()))
+    over = world.place.parent / ('over_%s_%d_%d' % (world.place.name, at, time.time_ns()))
     root = world.folder('project%d' % at, project_of(draw, end, folder, over, rows))
     count = sum(1 + int(row[-1]) for row in rows)
     try:
-        return end, judged(world, root, folder, end, count, rows)
+        return end, judged(world, root, folder, end, count, rows, over)
     finally:
         put_text(over, '')
         silent(folder)
 
 
 def silent(folder):
-    before, end = None, time.monotonic() + SOON
-    while before != sizes(folder) and time.monotonic() < end:
-        before = sizes(folder)
-        time.sleep(0.5)
+    end = time.monotonic() + SOON
+    while not all(map(has_ended, started(folder))) and time.monotonic() < end:
+        time.sleep(0.02)
 
 
-def judged(world, root, folder, end, count, rows):
-    status, said = stopped_in_time(world.tools, root, folder, end, count * COPIES)
-    claim(len(sizes(folder)) == count * COPIES, '%s: %d programs: %s' % (STARTED, count * COPIES, said[-2000:]))
+def judged(world, root, folder, end, count, rows, over):
+    status, said = stopped_in_time(world.tools, root, folder, end, count * COPIES, over)
+    claim(len(started(folder)) == count * COPIES, '%s: %d programs: %s' % (STARTED, count * COPIES, said[-2000:]))
     named = [line.split(NAMED)[1].split(', ') for line in said.splitlines() if NAMED in line]
     claim(end != 'good' or named and len(named[0]) >= count,
           '%s: %d of %s: %s' % (UNNAMED, count, rows, said[-2000:]))
     claim((status == 0) == (end in ('clean', 'soon')), '%s: %d %s' % (
         STATUS % end, status, said[-2000:]))
-    time.sleep(0.5)
-    before = sizes(folder)
-    time.sleep(0.5)
-    after = sizes(folder)
     marks = [path.name for path in (root / 'build').rglob('*.failed')]
     claim(end != 'stop' or not marks and not (folder / 'after').exists(), '%s: %s: %s' % (
         UNJUDGED, marks, said[-2000:]))
-    claim(before == after, '%s: after the end %s of %s, %s' % (LEFT, end, rows, sorted(
-        name for name in after if after[name] != before[name])))
+    left = living(folder, over)
+    claim(not left, '%s: after the end %s of %s, these answer: %s' % (LEFT, end, rows, left))
     return rows
 
 
@@ -380,9 +499,10 @@ def stopped_twice(draw, world):
     folder.mkdir(parents=True)
     root = world.folder('marks', project_of(draw, 'stop', folder, over, []))
     try:
-        said = world.tools.end(world.tools.begin(root, 'test', hook=('-c', MARKS)), SOON, TWICE)
+        said = world.tools.end(world.tools.begin(root, 'test', hook=with_stand_ins(MARKS)), SOON, TWICE)
     finally:
         put_text(over, '')
+    need_unseen(TWICE, said)
     claim(said.status == 128 + 15, '%s: it ended with %d: %s' % (TWICE, said.status, said.text[-2000:]))
 
 
@@ -393,19 +513,19 @@ def stopped_elsewhere(draw, world):
         root = world.folder('else_' + name, project_of(draw, 'stop', folder, over, []))
         try:
             said = world.tools.end(world.tools.begin(
-                root, 'test', hook=('-c', ELSE, str(int(getattr(signal, name))))), SOON, OTHER)
+                root, 'test', hook=with_stand_ins(ELSE % getattr(signal, name))), SOON, OTHER)
         finally:
             put_text(over, '')
+        need_unseen('%s: %s' % (OTHER, name), said)
+        need_met('%s: %s' % (OTHER, name), said, 'the wake of the main thread')
         claim(said.status == SENT[name], '%s: %s: it ended with %d: %s' % (OTHER, name, said.status, said.text[-2000:]))
 
 
 def hidden(world):
     (world.place / 'build').mkdir(parents=True)
     for way, moment in [(way, moment) for way in READERS for moment in range(1, 1 + MOMENTS)]:
-        done = subprocess.run(
-            [sys.executable, '-c', STAND, str(world.tools.home / 'src' / 'code'), LEAVES, str(moment), way],
-            capture_output=True, encoding='utf-8', timeout=ALONE, env=world.tools.env(world.place), cwd=world.place)
-        claim(done.returncode == 0, '%s: %s: %s' % (HIDDEN, way, done.stderr[-900:]))
+        done = world.tools.stand(STAND, world.tools.home / 'src' / 'code', LEAVES, moment, way,
+                                 timeout=ALONE, env=world.tools.env(world.place), cwd=world.place)
         came, late, left = json.loads(done.stdout)
         claim(came and (late, bool(left)) == (moment == 1, moment > 1), '%s: %s, look %d: came %s, late %s, left %s' % (
             HIDDEN, way, moment, came, late, left))

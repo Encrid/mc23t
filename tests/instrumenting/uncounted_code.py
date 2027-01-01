@@ -29,7 +29,7 @@ UNREAD = '(unread or not modules or one == FAIL)'
 HEADED = "('a wrapper stands only in a source, and these headers"
 FAULTS = {
     'a file with no probe is not told': (
-        'instrumenting/c/unmeasured_files.py', "{path: [{'kind': ELSEWHERE if path in other else UNPROBED,",
+        'instrumenting/unmeasured_files.py', "{path: [{'kind': ELSEWHERE if path in other else UNPROBED,",
         "{path: [] and [{'kind': ELSEWHERE if path in other else UNPROBED,",
         UNNAMED + ' "this file has a condition and no probe"'),
     'a run that reads nothing is green': (
@@ -50,9 +50,9 @@ FAULTS = {
         "            self.skip(begin, 'case')\n            for one, depth in falling:\n"
         "                self.unsaid(one, depth)",
         UNNAMED + ' "this case is in a macro, and is not measured"'),
-    'a label that a macro writes gets a probe behind the macro': (
+    'nobody looks if a macro writes the label': (
         'instrumenting/c/branch_probes.py', "is_macro(begin) or 'macro' in (at, shown)", "'macro' in (at, shown)",
-        UNNAMED + ' "this case is in a macro, and is not measured"'),
+        'ValueError: subsection not found', UNNAMED + ' "this case is in a macro, and is not measured"'),
     'a source that names no call hides the header that does': (
         'syntax/c/possible_names.py', 'for path in files if path != source)', 'for path in files if False)',
         UNNAMED + ' "malloc"'),

@@ -8,30 +8,35 @@ not good, and no other case has the fault.
 an empty environment and a session of its own. The other one ends later, so it
 is the last one that runs.
 
-WAYS     In `leaves`, the program goes on. In `soon`, it ends by itself before
-         the tools lose their patience, and `none` starts no such program. The
-         run is good then.
+WAYS     In `leaves`, the program goes on. In `soon`, it ends by itself after
+         the tools have seen it, and `none` starts no such program. The run is
+         good then.
 TIED     On Windows, no program can leave the group of its case. So the first
          case has the fault there.
-AFTER    The first program lives so many seconds, if it ends by itself.
+second_look
+         In `soon`, the program waits for a file, and this stand-in makes it. So
+         tools that give no time always end the program themselves.
+ALONE    The program ends itself after so many seconds, also if the rule fails.
 """
 import sys
 
 from projects.claims import claim
 from projects.small_projects import SETTINGS as STATED
 from projects.small_projects import Project
+from projects.states import second_look, with_stand_ins
 from projects.toml_text import toml_text
 
 WINDOWS = sys.platform == 'win32'
 RED, BLAMED = 'a run that leaves a program is not good', 'the case that left nothing has no fault'
 TOLD, GOOD = 'the output has the command of the program', 'a run that leaves nothing is good'
 CLAIMS = RED, BLAMED, GOOD, *(() if WINDOWS else (TOLD,))
-TIED, AFTER = ': leaves programs that still run: ', 3
+TIED, ALONE = ': leaves programs that still run: ', 40
 FAULTS = {}
 FAULTS_OF = {'Windows': {
     'a case that leaves programs is good': ('testing/claims.py', 'if mine[ALIVE]:', 'if False:', RED),
     'all cases are 1 group': (
-        'core/systems/windows.py', 'CreateJobObjectW(None, None)', "CreateJobObjectW(None, 'all')", BLAMED),
+        'core/systems/windows.py', 'CreateJobObjectW(None, None)',
+        "CreateJobObjectW(None, 'all%d' % os.getpid())", BLAMED),
     'a program has no time to end': ('core/process_groups.py', 'SOON = 10', 'SOON = 0', GOOD)}, 'Linux': {
     'a program with no case is good': (
         'testing/test_runner.py', '    if NOBODYS:\n', '    if False:\n', RED),
@@ -40,16 +45,20 @@ FAULTS_OF = {'Windows': {
     'the output only counts the programs': (
         'testing/test_runner.py', "LONE % command + '\\n'", "''", TOLD),
     'a program has no time to end': ('testing/test_runner.py', 'lone_ended()', 'lone_ended(0)', GOOD)}}
+LIVES = '''import os, sys, time
+end = time.monotonic() + %d
+while time.monotonic() < end and not os.path.exists(sys.argv[1]):
+    time.sleep(0.02)
+''' % ALONE
 START = '''import subprocess, sys, time
-way, seconds, word = sys.argv[1], float(sys.argv[2]), sys.argv[3]
+way, seconds, *words = sys.argv[1], float(sys.argv[2]), *sys.argv[3:]
 own = {'creationflags': 0x208} if sys.platform == 'win32' else {'start_new_session': True, 'env': {}}
 if way != 'none':
     subprocess.Popen(
-        [sys.executable, '-c', 'import sys, time; time.sleep(float(sys.argv[1]))',
-         str(%d if way == 'soon' else 40), word],
+        [sys.executable, '-c', %r, *words],
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **own)
 time.sleep(seconds)
-''' % AFTER
+''' % LIVES
 
 
 def case_of(name, *words):
@@ -59,12 +68,13 @@ def case_of(name, *words):
 
 
 def judged(world, way, names, word):
-    first, last = names
-    cases = [case_of(first, way, '0.2', word), case_of(last, 'none', '1.5', word)]
+    (first, last), seen = names, world.place / ('seen_' + way)
+    cases = [case_of(first, way, '0.2', seen.as_posix(), word), case_of(last, 'none', '1.5')]
     root = world.folder('project_' + way, Project(word, (), (
         ('.toolchain/project.toml', STATED.format(name='lone', layers='"src"')), ('tests/data/start.py', START),
         ('tests/cases/main.toml', toml_text({'case': cases})))))
-    said = world.tools.end(world.tools.begin(root, 'test'), 60)
+    hook = with_stand_ins(second_look(seen, lone=not WINDOWS)) if way == 'soon' else ()
+    said = world.tools.end(world.tools.begin(root, 'test', hook=hook), 60)
     text = '%s: %s' % (way, said.text[-1500:])
     if way != 'leaves':
         claim(said.status == 0, '%s: %s' % (GOOD, text))

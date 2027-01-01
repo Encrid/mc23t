@@ -66,4 +66,5 @@ A project names its targets in `[project] targets`, and CI runs each gate on a m
 `--sanitize` runs only on Linux.
 
 A program in C# runs with `System.Globalization.Invariant`, so it sorts and formats a text in the same way on each machine.
+A command takes each variable of .NET out of the environment. So a setting of a person, for example `DOTNET_gcServer`, changes no program.
 On Linux, C# needs `libstdc++.so.6` and `libgcc_s.so.1` of the system. A command says which one is not there.

@@ -28,8 +28,10 @@ unstarted A system with no memory starts no thread, and then Python waits. LATE 
           real time passes: the limit of that thread is over at once, if it has
           the seconds of the settings. So a slow start of another thread is no
           fault here.
-unfed     SHUT closes the input of a program before the tool writes it. That error
-          is of no kind that the tool expects, and the run must end with it.
+unfed     SHUT gives a program an input that stops its writer with the words
+          UNFED. No tool says them, so they come only from that thread. The run
+          must end with them. An error that leaves its thread ends the run with
+          STAYED, since nobody else gets it and the run would wait for ever.
 STORES    fetch keeps the drawn archives in a store of the rules.
 MAKE      A script of a drawn project. It counts its runs beside the output, so
           the rule sees a step that runs again.
@@ -341,9 +343,27 @@ def changed(thread):
 
 Limit.__init__ = noted
 '''
-SHUT = '''def changed(thread):
-    thread._args[0]['proc'].stdin.close()
-'''
+STAYED, UNFED = 9, 'the rule stops the writer of this input'
+SHUT = '''class Input:
+    def __init__(self, given):
+        self.close = given.close
+
+    def write(self, data):
+        sys.exit(%r)
+
+
+def changed(thread):
+    program = thread._args[0]['proc']
+    program.stdin = Input(program.stdin)
+
+
+def stayed(given):
+    print('the error stays in its thread: %%r' %% given.exc_value, flush=True)
+    os._exit(%d)
+
+
+threading.excepthook = stayed
+''' % (UNFED, STAYED)
 THREADS = {'fed': 'the input of a command', '_worker': 'a worker'}
 
 
@@ -360,10 +380,8 @@ def unstarted(draw, world):
 
 def unfed(draw, world):
     root = world.folder('unfed', draw_project(draw, languages=('python',)))
-    said = world.tools.end(world.tools.begin(root, 'test', hook=('-c', HOOK % ('fed', SHUT))),
-                           LIMIT // 5 if world.aimed == FED else LIMIT, FED)
-    claim(said.status == 1 and 'write to closed file' in said.text, '%s: %d: %s' % (
-        FED, said.status, said.text[-1500:]))
+    said = world.tools.end(world.tools.begin(root, 'test', hook=('-c', HOOK % ('fed', SHUT))), late=FED)
+    claim(said.status == 1 and UNFED in said.text, '%s: %d: %s' % (FED, said.status, said.text[-1500:]))
 
 
 PARTS = {words: (WORDS, UNKNOWN), cleaned: (KEPT, GONE), kind: (STEPS, ALWAYS), variable: (SET,), places: (PLACES,),

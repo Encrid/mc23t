@@ -9,34 +9,42 @@ say=<text>      Writes a line.
 read            Reads a line, and writes it.
 show=<file>     Writes the text of a file, or that there is none.
 hear=<text>     Writes the text, waits for a signal, and writes its name. A
-                hang-up ends the program.
-quiet=<text>    Does the same, but waits only 1 second.
-cut=<text>      Writes the text, and then more until the output is closed. Then
-                it ends with 3.
-timed=<text>    Writes the text, reads a line, and tells if that took 1 second.
+                hang-up ends the program. If TOLD says that the steps are over
+                and that none of them sent a signal, no signal comes any more.
+                What TOLD says of an older program with this number goes first.
+quiet=<text>    Writes the text, and then no signal may come. TOLD says when the
+                steps are over and that one of them sent a signal. Only then
+                does the program listen for QUIET seconds more. If TOLD never
+                says so, the program does not say that it heard nothing.
+cut=<text>      Writes the text, reads a line, and then writes more. It ends with
+                3 if the output is closed then.
 raw=<bytes>     Writes these bytes. They stand as hexadecimal numbers.
 mute=<text>     Writes a line, and does not flush it.
 long=<count>    Writes so many lines of 1000 letters.
 first=<file>    Makes the file, and tells if it was there.
-nap=<seconds>   Waits.
 turn            Writes how many times the process did this act.
 make=<file>=<text>
                 Writes a file.
 add=<file>      Writes more text at the end of a file.
-meet=<file>     Waits until the file is there.
+meet=<file>     Waits until the file is there, or says that it never came.
 there=<files>   Writes how many of these files are there. A | divides them.
 hold=<file>     Keeps the file open until the program ends.
 bind=<port>     Takes the port until the program ends.
 during=<place>  Works until go.txt is beside the place, and then a little more.
                 It leaves the times of its start and its end in the place.
-own=<file>|<seconds>|<place>
+                They come from the monotonic clock, since nobody sets it. A
+                machine has only 1 of it, so the rule can compare the times
+                of different programs.
+own=<file>|<place>
                 Makes the file, and tells if it was there. It keeps the file
-                until 2 programs of the place did so, or until the seconds are
-                over. So a slow start of the second one changes nothing.
+                until 2 programs of the place did so, or until waits.txt is
+                beside the place. That file says that the second one waits for
+                the end of this one.
 seeds=<file>    Writes a digest for each seed of the file.
-beside=<count> <seconds> <place>
-                Waits until so many programs worked in the place at the same time.
-                So a fault that lets them run together needs no luck.
+beside=<count> <place>
+                Waits until so many programs work in the place at the same time,
+                or until waits.txt is in the place. That file says that the next
+                one waits for the end of this one.
 end=<status>    Ends with this status. An act after it never runs.
 crash           Ends as a program with a wrong pointer does.
 """
@@ -49,9 +57,9 @@ import sys
 import time
 from pathlib import Path
 
-PATIENCE = 10
-LONGEST, WORK = 50, 0.3
+LONGEST, WORK, QUIET = 50, 0.3, 1
 SPLIT, HELD, TURNS, SIGNALS = ' | ', [], [], ('interrupt', 'termination', 'hang-up')
+TOLD, SENT, OVER = 'build/told', '.sent', '.over'
 
 
 def said(text):
@@ -63,7 +71,7 @@ def sent(data):
         os._exit(4)
 
 
-def put(name, text, way='w'):
+def text_put(name, text, way='w'):
     with open(name, way, encoding='utf-8') as file:
         print(text, end='', file=file)
 
@@ -87,11 +95,37 @@ def listening(came):
         raise ctypes.WinError()
 
 
-def heard(text, seconds=PATIENCE):
+def steps_over():
+    return Path(TOLD, str(os.getpid())).with_suffix(OVER).is_file()
+
+
+def signal_sent():
+    return Path(TOLD, str(os.getpid())).with_suffix(SENT).is_file()
+
+
+def listened(text):
     came = []
     listening(came)
+    for old in (SENT, OVER):
+        Path(TOLD, str(os.getpid())).with_suffix(old).unlink(missing_ok=True)
     said(text)
-    end = time.monotonic() + seconds
+    return came
+
+
+def heard(text):
+    came, end = listened(text), time.monotonic() + LONGEST
+    while not came and not (steps_over() and not signal_sent()) and time.monotonic() < end:
+        time.sleep(0.01)
+    return 'heard ' + ' '.join(came or ['nothing'])
+
+
+def nothing_heard(text):
+    came, end = listened(text), time.monotonic() + LONGEST
+    while not came and not steps_over() and time.monotonic() < end:
+        time.sleep(0.01)
+    if not came and not (steps_over() and signal_sent()):
+        return 'nobody says that a signal was sent'
+    end = time.monotonic() + QUIET
     while not came and time.monotonic() < end:
         time.sleep(0.01)
     return 'heard ' + ' '.join(came or ['nothing'])
@@ -99,43 +133,35 @@ def heard(text, seconds=PATIENCE):
 
 def cut(text):
     said(text)
-    end = time.monotonic() + PATIENCE
+    read = sys.stdin.readline()
     try:
-        while time.monotonic() < end:
-            sent(b'more\n')
-            time.sleep(0.01)
+        sent(('more %s\n' % read.strip()).encode())
     except OSError:
         os._exit(3)
     return 'nobody closed the output'
 
 
-def timed(text):
-    said(text)
-    start, line = time.monotonic(), sys.stdin.readline()
-    return 'no line' if not line else 'late' if time.monotonic() - start > 1 else 'soon'
-
-
 def during(place):
-    start, name = time.time(), os.urandom(8).hex()
+    start, name = time.monotonic(), os.urandom(8).hex()
     Path(place, name + '.start').touch()
-    while not Path(place).with_name('go.txt').is_file() and time.time() < start + LONGEST:
+    while not Path(place).with_name('go.txt').is_file() and time.monotonic() < start + LONGEST:
         time.sleep(0.02)
     time.sleep(WORK)
-    put(Path(place, name + '.end'), '%f %f' % (start, time.time()))
+    text_put(Path(place, name + '.end'), '%f %f' % (start, time.monotonic()))
     return 'done'
 
 
-def beside(given):
-    count, seconds, place = given.split(' ', 2)
-    start, folder, both = time.time(), Path(place), Path(place, 'met.txt')
+def met_others(given):
+    count, place = given.split(' ', 1)
+    start, folder, ends = time.monotonic(), Path(place), [Path(place, name) for name in ('met.txt', 'waits.txt')]
     mine = folder / (os.urandom(8).hex() + '.start')
     mine.touch()
-    while time.time() < start + int(seconds) and not both.is_file():
+    while time.monotonic() < start + LONGEST and not any(one.is_file() for one in ends):
         if len(list(folder.glob('*.start'))) >= int(count) + len(list(folder.glob('*.end'))):
-            both.touch()
+            ends[0].touch()
         time.sleep(0.02)
     time.sleep(WORK)
-    put(mine.with_suffix('.end'), '%f %f' % (start, time.time()))
+    text_put(mine.with_suffix('.end'), '%f %f' % (start, time.monotonic()))
     return 'done'
 
 
@@ -148,10 +174,10 @@ def made(name):
 
 
 def owned(given):
-    name, seconds, place = given.split('|')
-    mine, end = made(name), time.monotonic() + int(seconds)
+    name, place = given.split('|')
+    mine, end, waits = made(name), time.monotonic() + LONGEST, Path(place).with_name('waits.txt')
     Path(place, os.urandom(8).hex()).touch()
-    while time.monotonic() < end and len(list(Path(place).iterdir())) < 2:
+    while time.monotonic() < end and len(list(Path(place).iterdir())) < 2 and not waits.is_file():
         time.sleep(0.02)
     if mine:
         Path(name).unlink()
@@ -164,10 +190,10 @@ def digests(name):
 
 
 def met(name):
-    end = time.monotonic() + PATIENCE
+    end = time.monotonic() + LONGEST
     while time.monotonic() < end and not Path(name).is_file():
         time.sleep(0.01)
-    return 'met'
+    return 'met' if Path(name).is_file() else 'nobody came'
 
 
 def bound(port):
@@ -181,11 +207,11 @@ def bound(port):
 
 ANSWERS = {
     'say': str, 'read': lambda _: 'read ' + sys.stdin.readline().rstrip('\n'), 'hear': heard,
-    'quiet': lambda text: heard(text, 1), 'cut': cut, 'timed': timed,
+    'quiet': nothing_heard, 'cut': cut,
     'show': lambda name: 'shown ' + Path(name).read_text(encoding='utf-8') if Path(name).is_file() else 'no file',
     'first': lambda name: 'first' if made(name) else 'later', 'long': lambda text: '\n'.join(['x' * 1000] * int(text)),
     'there': lambda names: 'there %d' % sum(Path(name).is_file() for name in names.split('|')),
-    'meet': met, 'bind': bound, 'during': during, 'beside': beside, 'own': owned, 'seeds': digests}
+    'meet': met, 'bind': bound, 'during': during, 'beside': met_others, 'own': owned, 'seeds': digests}
 
 
 def acted(act):
@@ -194,8 +220,6 @@ def acted(act):
         said(ANSWERS[word](rest))
     elif word == 'mute':
         print(rest)
-    elif word == 'nap':
-        time.sleep(int(rest))
     elif word == 'raw':
         sent(bytes.fromhex(rest) + b'\n')
     elif word == 'turn':
@@ -203,9 +227,9 @@ def acted(act):
         said('turn %d' % len(TURNS))
     elif word == 'make':
         name, _, text = rest.partition('=')
-        put(name, text)
+        text_put(name, text)
     elif word == 'add':
-        put(rest, 'more', 'a')
+        text_put(rest, 'more', 'a')
     elif word == 'hold':
         HELD.append(open(rest, encoding='utf-8'))
     elif word == 'end':

@@ -293,6 +293,7 @@ title = "C#"
 endings = [".cs"]
 comment = "tabbed"
 fetch = ["dotnet", "csharp_guidelines"]
+hides = ["DOTNET_", "COMPLUS_", "CORECLR_", "COREHOST_"]
 lacks = []
 settings = ["references", "usings", "rules"]
 

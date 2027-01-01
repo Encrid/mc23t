@@ -46,9 +46,9 @@ FAULTS = {
         'testing/test.py',
         "    if failing_of(args, config, values, chosen_groups(config, groups, args) if groups else groups, True):",
         '    if False:', AHEAD),
-    'a source with no top has no stamp': (
+    'each source must have a top': (
         'fetching/fetch.py', "([expand(source['top'], values)] if 'top' in source else [])",
-        "[expand(source['top'], values)]", GOOD)}
+        "[expand(source['top'], values)]", "KeyError: 'top'", GOOD)}
 MEMORY = '''#include <stdlib.h>
 
 int main(void)

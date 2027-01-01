@@ -220,7 +220,7 @@ def holds(draw, world):
     place.mkdir(parents=True)
     with open(place / 'calls.json', 'w', encoding='utf-8') as out:
         json.dump(rows, out)
-    done = ended(world, place, ['-c', SCRIPT, str(code)])
+    done = world.tools.stand(SCRIPT, code, cwd=place)
     claim(done.returncode == 0, '%s: %d: %s' % (NOTHING, done.returncode, done.stderr[-900:]))
     found, silent, methods, valued = json.loads(done.stdout.splitlines()[-1])
     listed = {*silent, *methods}

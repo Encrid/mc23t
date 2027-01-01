@@ -8,24 +8,35 @@ The rule starts a program that starts drawn ones, and ends its group. A stand-in
 takes the place of the call that ends programs, since the real one is late or
 refuses only on a full machine.
 
-WAYS     `real` is the call of the system. `late` ends the programs after a
-         moment. `refused` gives an error, and `never` does nothing. `unstarted`
-         refuses the start: only Windows starts a program in 2 steps.
-         `between` starts a large program when the tools have the list of the
+WAYS     `real` is the call of the system. `late` ends the programs when the
+         tools wait for that, and not before. `refused` gives an error, and
+         `never` does nothing. `unstarted` refuses the start: only Windows starts a program in 2 steps.
+         `between` starts a program when the tools have the list of the
          programs. On Linux, its parent then ends before the tools read about
          it.
 ALONE    With another child in the group, the tools would look again.
 KINDS    A child stays in the session of its parent, or has one of its own.
-MOMENT   So long the stand-in waits. It is far more than the end of a program
-         needs, and less than SHORT.
+late_start
+         What the start of `between` says: the number of its program, or the
+         error. Windows must refuse it, since nobody waits for the end of a
+         program that no list has. An end can be fast, so the rule asks for the
+         start and not for the end. On Linux it starts, and must end.
+FULL     The error if a job has as many programs as its limit allows. Each other
+         error says nothing about the limit.
+end_at_wait
+         The stand-in of `late`. It keeps the order to end the programs, and
+         gives it to the system when the tools ask the system to let them wait.
+         A look with no time is no such call. So tools that do not wait leave
+         each program, on each machine.
 SHORT    The rule cannot wait for the whole limit of the tools, so `refused`
          and `never` have this one. The last end of a stand is a real one, so
-         it has the whole limit again.
+         it has the whole limit again. It only cleans up, so it comes after the
+         answer.
 MOST     A stand-in that has no end after so many seconds hangs. It shows no
          claim about time, so it is far more than a slow machine needs. A child
          rests longer than that: one that ends by itself looks like an ended one.
 STAND    The rule asks the system for each program itself. The tools could give
-         a wrong answer.
+         a wrong answer. If the tools stop, it gives their reason and ends well.
 """
 import json
 import os
@@ -35,7 +46,7 @@ import sys
 from projects.claims import Broken, claim
 
 WINDOWS = sys.platform == 'win32'
-MOMENT, SHORT, MOST = 0.7, 2, 90
+SHORT, MOST, FULL = 2, 90, 1816
 GONE, NAMED = 'a group that is ended has no program', 'the run names the programs that the system does not end'
 WHY, STARTS = 'the run says why they still run', 'a program that the system does not start stops the run'
 CLAIMS = (GONE, NAMED, WHY, *((STARTS,) if WINDOWS else ()))
@@ -69,12 +80,12 @@ for line in sys.stdin:
     try:
         subprocess.Popen(
             [sys.executable, '-c', texts['large']], stdin=subprocess.DEVNULL, stdout=sys.stdout, **options['own'])
-    except OSError:
-        print(0, flush=True)
+    except OSError as error:
+        print('refused', getattr(error, 'winerror', error), flush=True)
     if sys.platform != 'win32':
         break
 '''
-BASE = '''import ctypes, json, os, select, subprocess, sys, threading, time
+BASE = '''import contextlib, ctypes, json, os, select, subprocess, sys, threading, time
 from pathlib import Path
 
 sys.path.insert(0, sys.argv[1])
@@ -99,27 +110,51 @@ def runs(pid):
     return bool(handle) and k.WaitForSingleObject(handle, 0) != 0
 
 
-'''
-STAND = BASE + '''moment, short = float(sys.argv[4]), int(sys.argv[5])
-
-
 class Calls:
-    def __init__(self, real, name, act):
+    def __init__(self, real, **acts):
         self.real = real
-        setattr(self, name, act)
+        self.__dict__.update(acts)
 
     def __getattr__(self, name):
         return getattr(self.real, name)
 
 
-asked = []
+kept = []
+
+
+def keeps(real):
+    def act(*given):
+        kept.append((real, given))
+        return 1
+    return act
+
+
+def waits(real):
+    def act(*given):
+        while given[-1] and kept:
+            end, words = kept.pop()
+            with contextlib.suppress(ProcessLookupError):
+                end(*words)
+        return real(*given)
+    return act
+
+
+def end_at_wait():
+    if windows:
+        k = SYSTEM._job_calls
+        SYSTEM._job_calls = lambda: Calls(
+            k(), TerminateJobObject=keeps(k().TerminateJobObject),
+            WaitForSingleObject=waits(k().WaitForSingleObject))
+    else:
+        os.killpg, SYSTEM.time = keeps(os.killpg), Calls(time, sleep=waits(time.sleep))
+
+
+'''
+STAND = BASE + '''short, late = int(sys.argv[4]), []
 
 
 def stand_in(real):
     def act(*given):
-        if way == 'late' and given not in asked:
-            asked.append(given)
-            threading.Timer(moment, lambda: real(*given)).start()
         if way == 'refused' and windows:
             ctypes.set_last_error(5)
         elif way == 'refused':
@@ -134,7 +169,9 @@ def and_then(real):
         if len(pids) == count:
             started.stdin.write(b'1\\n')
             started.stdin.flush()
-            pids.append(int(started.stdout.readline()))
+            answer = started.stdout.readline().decode().strip()
+            late.append([bool(done), answer])
+            pids.append(int(answer) if answer.isdigit() else 0)
             if not windows:
                 os.waitid(os.P_PID, started.pid, os.WEXITED | os.WNOWAIT)
         return done
@@ -144,24 +181,30 @@ def and_then(real):
 calls, flags = SYSTEM._job_calls if windows else None, SYSTEM._flag_calls if windows else None
 kill = '' if windows else os.killpg
 if way == 'unstarted':
-    SYSTEM._flag_calls = lambda: Calls(flags(), 'NtResumeProcess', lambda handle: 0xC0000022)
-started = process_groups.Program(
-    [sys.executable, '-c', child, given], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-    stderr=subprocess.DEVNULL)
+    SYSTEM._flag_calls = lambda: Calls(flags(), NtResumeProcess=lambda handle: 0xC0000022)
+try:
+    started = process_groups.Program(
+        [sys.executable, '-c', child, given], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL)
+except SystemExit as error:
+    print(json.dumps(str(error)), flush=True)
+    os._exit(0)
 if way == 'unstarted':
     started.kill()
-    sys.exit('no error stops the start')
+    print(json.dumps('no error stops the start'), flush=True)
+    os._exit(0)
 pids = [started.pid] + [int(started.stdout.readline()) for _ in kinds]
 count = len(pids)
 if way == 'between' and windows:
-    asks = 'QueryInformationJobObject'
-    SYSTEM._job_calls = lambda: Calls(calls(), asks, and_then(getattr(calls(), asks)))
+    SYSTEM._job_calls = lambda: Calls(
+        calls(), QueryInformationJobObject=and_then(calls().QueryInformationJobObject))
 elif way == 'between':
     process_tree.children_of = and_then(process_tree.children_of)
-elif way in ('late', 'refused', 'never') and windows:
-    ends = 'TerminateJobObject'
-    SYSTEM._job_calls = lambda: Calls(calls(), ends, stand_in(getattr(calls(), ends)))
-elif way in ('late', 'refused', 'never'):
+elif way == 'late':
+    end_at_wait()
+elif way in ('refused', 'never') and windows:
+    SYSTEM._job_calls = lambda: Calls(calls(), TerminateJobObject=stand_in(calls().TerminateJobObject))
+elif way in ('refused', 'never'):
     os.killpg = stand_in(kill)
 whole = process_groups.LAST
 if way in ('refused', 'never'):
@@ -172,33 +215,41 @@ try:
 except SystemExit as error:
     said = str(error)
 took, left = time.monotonic() - begun, [pid for pid in pids if runs(pid)]
-SYSTEM._job_calls, os.killpg, process_groups.LAST = calls, kill, whole
-started.kill()
-print(json.dumps([said, took, len(left), len(pids)]))
+print(json.dumps([said, took, len(left), len(pids), late]), flush=True)
+SYSTEM._job_calls, os.killpg, process_groups.LAST, SYSTEM.time = calls, kill, whole, time
+with contextlib.suppress(SystemExit):
+    started.kill()
 '''
 
 
 def ended(world, way, kinds):
     try:
-        return subprocess.run(
-            [sys.executable, '-c', STAND, str(world.tools.home / 'src' / 'code'), CHILD,
-             json.dumps([kinds, way, TEXTS, KINDS]), str(MOMENT), str(SHORT)],
-            capture_output=True, encoding='utf-8', timeout=MOST,
-            env={**os.environ, 'MC23T_MACHINE': str(world.place)})
+        return json.loads(world.tools.stand(
+            STAND, world.tools.home / 'src' / 'code', CHILD, json.dumps([kinds, way, TEXTS, KINDS]), SHORT,
+            timeout=MOST, env={**os.environ, 'MC23T_MACHINE': str(world.place)}).stdout)
     except subprocess.TimeoutExpired:
         raise Broken('%s: %s: no end after %d s' % (WAYS[way], way, MOST)) from None
 
 
-def judged(way, done):
-    text = done.stderr[-900:]
+def late_start(late):
+    claim(len(late) == 1 and late[0][0], '%s: between: the tools made no look: %s' % (GONE, late))
+    [[_, answer]] = late
+    claim(answer, '%s: between: the start after the look gives no answer' % GONE)
+    claim(answer == 'refused %d' % FULL if WINDOWS else answer.isdigit(),
+          '%s: between: the start after the look says: %s' % (GONE, answer))
+
+
+def judged(way, answer):
     if way == 'unstarted':
-        return claim(done.returncode == 1 and 'NtResumeProcess gives 0xc0000022' in text, '%s: %s' % (STARTS, text))
-    claim(done.returncode == 0, '%s: %s: %s' % (WAYS[way], way, text))
-    said, took, left, count = json.loads(done.stdout)
+        return claim('NtResumeProcess gives 0xc0000022' in answer, '%s: %s' % (STARTS, answer))
+    claim(isinstance(answer, list), '%s: %s: the tools do not start the program: %s' % (WAYS[way], way, answer))
+    said, took, left, count, late = answer
+    if way == 'between':
+        late_start(late)
     if way not in ('refused', 'never'):
         return claim(
-            not left and not said and (way != 'late' or took > MOMENT / 2),
-            '%s: %s: %d of %d still run after %.2f s: %s' % (GONE, way, left, count, took, said))
+            not left and not said, '%s: %s: %d of %d still run when the tools go on: %s' % (
+                GONE, way, left, count, said))
     claim(said.count('python') >= count, '%s: %s, %d programs: %s' % (NAMED, way, count, said))
     refused = 'error 5' if WINDOWS else 'Operation not permitted'
     why = '%d seconds were not enough' % SHORT if way == 'never' else refused

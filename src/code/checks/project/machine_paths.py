@@ -10,7 +10,8 @@ DRIVE  2 names must follow a backslash. Else an escape such as `:\n` would look
 ROOTS  A part of an address of the web is no path, so the character before it
        decides.
 SHARE  A string of code writes 2 backslashes for 1, and a string in a string
-       writes 4.
+       writes 4. A dot before the backslashes makes it no share: the name of a
+       pipe of Windows and a relative path have one.
 """
 import re
 
@@ -24,7 +25,7 @@ DRIVE = r'(?:' + FLAGS + r'(?<![A-Za-z0-9_%]))[A-Za-z]:(?:/(?=' + NAME + r')|(?:
 ROOTS = r'(?<![A-Za-z0-9_.~#\]:}])/(?:home|Users|root|var/folders|mnt/[a-z])/(?=' + NAME + ')'
 BASH = r'(?<![A-Za-z0-9_.~#\]:/-])/[a-z]/(?:Users|Windows|Program Files|Work|Projects)/'
 HOST = r'wsl\$|wsl\.localhost|[A-Za-z][A-Za-z0-9-]+(?:\\{2}|\\)(?=' + NAME + '{2})'
-SHARE = r'(?<![\\A-Za-z0-9])(?:\\{4}|\\{2})(?:' + HOST + ')'
+SHARE = r'(?<![\\A-Za-z0-9.])(?:\\{4}|\\{2})(?:' + HOST + ')'
 MACHINE = re.compile('|'.join((DRIVE, ROOTS, BASH, SHARE)))
 
 

@@ -183,12 +183,15 @@ FAULTS = {
         FOUND % ('a test reads the environment int main(int count, char **words, char **envp', 'headers')),
     'a check stops with an error of Python after it told its faults': (
         'core/report.py', "        print('faults: %d' % len(faults))", '        raise ValueError(faults)',
-        ENDS % 'headers'),
+        'ValueError: [', ENDS % 'headers'),
     'a check stops in its own words after it told its faults': (
         'core/report.py', "        print('faults: %d' % len(faults))", "        die('it cannot go on')",
         ENDS % 'headers'),
     'a check tells its faults with the words of no check': (
         'checks/project/environment_variables.py', "'%s:%d: a test reads", "'%s:%d: the test reads", SOLE % 'headers'),
+    'a dot before the backslashes of a share does not count': (
+        'checks/project/machine_paths.py', "SHARE = r'(?<![\\\\A-Za-z0-9.])", "SHARE = r'(?<![\\\\A-Za-z0-9])",
+        GOOD % 'documents'),
     'calls: what a call gives to a parameter is lost': (
         'syntax/c/called_names.py', '            if given:', '            if False:',
         FOUND % ("C4 'plant_run' calls itself through plant_twice", 'calls')),

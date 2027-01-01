@@ -18,7 +18,7 @@ lone_use    A lock for a whole step of a check. A run that asks for a second
 one_of      Takes 1 of count slots, for example of the compilers that make a
             syntax tree.
 some_of     Takes most of the count slots. The gate stops the later runs, so a
-            run that needs all of them gets them.
+            run that needs all of them gets them. It says 1 time why it waits.
 at_gate     Only 1 run at a time waits for a thing, and the others wait at its
             gate. The first of them holds the turn. So no thread of a run that
             gives a thing back can pass the one that waits.
@@ -243,7 +243,7 @@ def free_one(name, count):
 
 @contextlib.contextmanager
 def some_of(name, count, group, most):
-    start, taken = time.monotonic(), []
+    start, taken, told = time.monotonic(), [], False
     try:
         with at_gate(name, machine_folder()):
             while len(taken) < most:
@@ -251,8 +251,9 @@ def some_of(name, count, group, most):
                 if found:
                     taken.append(found)
                     continue
-                if time.monotonic() - start < WAIT:
+                if not told:
                     print('%s: waits for a use %s, which other runs hold' % (group, name), flush=True)
+                    told = True
                 paused()
         if time.monotonic() - start > WAIT:
             add_wait(time.monotonic() - start)

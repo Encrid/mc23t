@@ -63,6 +63,7 @@ from pathlib import Path
 
 from projects.claims import claim
 from projects.put_files import put_data, put_text
+from projects.rule import OF_SYSTEM
 from projects.small_projects import Project, draw_project
 from projects.toml_text import toml_text
 
@@ -253,7 +254,7 @@ FAULTS = {
     'a compiler of a person gives a file of the store': (
         'building/c/predefined_macros.py', 'if zig.is_relative_to(store_folder())', 'if zig', BESIDE),
     'a store that nobody can write stops the check': (
-        'building/c/predefined_macros.py', 'with contextlib.suppress(OSError):', 'if True:', LOCKED),
+        'building/c/predefined_macros.py', 'with contextlib.suppress(OSError):', 'if True:', OF_SYSTEM, LOCKED),
     'an old environment gives the macros': (
         'building/c/predefined_macros.py', '[asked, words, ', '[asked, ', RENEWED),
     'an old compiler gives the macros': (

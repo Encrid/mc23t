@@ -17,6 +17,7 @@ from pathlib import Path
 
 from core.arguments import read_options
 from core.folders import keep_inside, start_root
+from core.languages import hide_variables
 from core.process_groups import own_group
 from core.settings import need_project
 from core.tool_commands import COMMANDS
@@ -31,6 +32,7 @@ def main(root):
     if stated:
         need_project(stated.resolve())
     keep_inside((stated or root).resolve(), tool != 'clean')
+    hide_variables()
     status = run_tool(tool, first + given)
     more = ('git_hooks',) if command == 'fetch' and not status else ()
     if command == 'check' and '--only' not in given:

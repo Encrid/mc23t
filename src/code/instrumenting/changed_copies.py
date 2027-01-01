@@ -44,14 +44,14 @@ class Change:
     places: set = dataclasses.field(default_factory=set)
 
 
-def places_settled(values, run, written):
+def places_settled(config, values, run, written):
     before = parts(written['probes'])[0]
     for language in LANGUAGES:
         module = language_module(language, 'changed_copy')
         if module and hasattr(module, 'places_built'):
-            module.places_built(values, run, written)
+            module.places_built(config, values, run, written)
             after = parts(written['probes'])[0]
-            moved = [path for path in before if before[path][0] != after[path][0] and language_named(path) != language]
+            moved = [path for path in before if language_named(path) != language and before[path][0] != after[path][0]]
             if moved:
                 die('the places of %s are written before the build, so it stands above [languages.%s] in toolchain.toml'
                     % (moved[0], language))

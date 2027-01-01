@@ -24,6 +24,14 @@ STARTS   3 threads start COUNT short programs each. So groups end while other
          a tool in lists of its threads. Before them, 1 group is at its start,
          and a program with no environment stands for the one that it starts.
          Another group ends then, so that moment comes in each run.
+read_late
+         A thread of the tool ends after the tools have the list of its threads,
+         and before they read about it. Linux has no file of that thread then.
+         A stand-in for the list makes this moment 1 time, and waits until Linux
+         does not name the thread any more. The tools must look again. If that
+         read stops a thread, the other parts of this stand do not start.
+ENDS     On Windows, the tools get end_at_wait of whole_ends. So tools that do
+         not wait for the end of the programs leave each of them.
 READ     The tools must not even read about a stranger. Else 1 that hangs at its
          end, or many short ones, would hold up each end.
 """
@@ -52,7 +60,7 @@ FAULTS = {}
 FAULTS_OF = {'Windows': {
     'an end does not wait': (WINDOW, 'most = 0 if error else', 'most = 0 if True else', GONE),
     'all groups are 1 group': (
-        WINDOW, 'CreateJobObjectW(None, None)', "CreateJobObjectW(None, 'all')", APART)}, 'Linux': {
+        WINDOW, 'CreateJobObjectW(None, None)', "CreateJobObjectW(None, 'all%d' % os.getpid())", APART)}, 'Linux': {
     'a program counts only for the last group that it is in': (
         TREE, ".read_bytes().split(b'\\0')",
         ".read_bytes().replace(b'\\0MTC_GROUP_', b'\\0\\0MTC_GROUP_').split(b'\\0\\0')[-1].split(b'\\0')", GONE),
@@ -132,10 +140,22 @@ alone = subprocess.Popen([sys.executable, '-c', 'import sys; sys.stdin.read()'],
 read, known = [], [] if windows else below(os.getpid())
 row_of = getattr(process_tree, 'row_of', None)
 process_tree.row_of = lambda pid: read.append(pid) or row_of(pid)
+if windows:
+    end_at_wait()
 time.sleep(0.03)
-first.kill()
+stays = []
+
+
+def ended_by_tools(group):
+    try:
+        group.kill()
+    except SystemExit as error:
+        stays.append(str(error))
+
+
+ended_by_tools(first)
 alive = [pid for pid in theirs if runs(pid)]
-other.kill()
+ended_by_tools(other)
 commands = process_groups.lone_ended(0)
 alive += [alone.pid] if runs(alone.pid) else []
 alone.kill()
@@ -144,13 +164,14 @@ hops = way == 'hopping' and not select.select([first.stdout], [], [], 1)[0]
 left = [pid for pid in [*mine, *theirs] if runs(pid)]
 ended = [] if windows else [pid for pid in below(os.getpid())[1:] if pid not in (first.pid, other.pid)]
 strange = [pid for pid in read if pid not in known] if way == 'strangers' else []
-print(json.dumps([len(left) + hops, len(alive), len(strange), len(ended), commands]), flush=True)
+print(json.dumps([len(left) + hops, len(alive), len(strange), len(ended), commands, stays]), flush=True)
 os._exit(0)
 '''
 
 
-STARTS = '''import json, subprocess, sys, threading
+STARTS = '''import json, os, subprocess, sys, threading, time
 sys.path.insert(0, sys.argv[1])
+from core import process_tree
 from core.process_groups import Group, Program
 statuses, wrong, errors, over = json.loads(sys.argv[2]), [], [], threading.Event()
 threading.excepthook = lambda given: errors.append(repr(given.exc_value))
@@ -172,6 +193,38 @@ def at_start():
     wrong.extend([([0, 7], given)] if given != [0, 7] else [])
 
 
+class Lists:
+    def __init__(self):
+        self.came = False
+
+    def __getattr__(self, name):
+        return getattr(os, name)
+
+    def listdir(self, folder):
+        if self.came or str(folder) != '/proc/%d/task' % os.getpid():
+            return os.listdir(folder)
+        self.came, go = True, threading.Event()
+        short = threading.Thread(target=go.wait)
+        short.start()
+        names = os.listdir(folder)
+        go.set()
+        short.join()
+        while str(short.native_id) in os.listdir(folder):
+            time.sleep(0.001)
+        return names
+
+
+def read_late():
+    process_tree.os = lists = Lists()
+    try:
+        given = Program(['/bin/sh', '-c', 'exit 7']).wait()
+        wrong.extend([(7, given)] if given != 7 else [])
+    except Exception as error:
+        errors.append('a thread ended between the list and the read: %r' % error)
+    process_tree.os = os
+    errors.extend([] if lists.came else ['the tools made no list of their threads'])
+
+
 def ends():
     while not over.is_set():
         one = threading.Thread(target=int)
@@ -179,6 +232,10 @@ def ends():
         one.join()
 
 
+read_late()
+if errors:
+    print(json.dumps([wrong, errors]), flush=True)
+    os._exit(0)
 threads, short = [threading.Thread(target=works) for _ in range(3)], threading.Thread(target=ends)
 at_start()
 for one in (short, *threads):
@@ -193,29 +250,25 @@ print(json.dumps([wrong[:5], errors[:2]]))
 
 def many_starts(draw, world):
     statuses = [draw.below(100) for _ in range(COUNT)]
-    done = subprocess.run([sys.executable, '-c', STARTS, str(world.tools.home / 'src' / 'code'), json.dumps(statuses)],
-                          capture_output=True, encoding='utf-8', timeout=PATIENCE)
-    wrong, errors = json.loads(done.stdout or '[[], ["no answer"]]')
+    done = world.tools.stand(STARTS, world.tools.home / 'src' / 'code', json.dumps(statuses), timeout=PATIENCE)
+    wrong, errors = json.loads(done.stdout)
     claim(not errors, '%s: %s: %s' % (WHOLE, errors, done.stderr[-900:]))
     claim(not wrong, '%s: the status and what the tools gave: %s' % (BEGUN, wrong))
     return statuses
 
 
 def answered(world, way, kinds):
-    words = [str(world.tools.home / 'src' / 'code'), CHILD, json.dumps([kinds, way, TEXTS, OPTIONS])]
     load = subprocess.Popen([sys.executable, '-c', LOAD]) if way == 'strangers' else None
     try:
-        done = subprocess.run(
-            [sys.executable, '-c', STAND, *words], capture_output=True, encoding='utf-8', timeout=MOST,
-            env={**os.environ, 'MC23T_MACHINE': str(world.place)})
+        return json.loads(world.tools.stand(
+            STAND, world.tools.home / 'src' / 'code', CHILD, json.dumps([kinds, way, TEXTS, OPTIONS]), timeout=MOST,
+            env={**os.environ, 'MC23T_MACHINE': str(world.place)}).stdout)
     except subprocess.TimeoutExpired:
         raise Broken('%s: %s: no end after %d s' % (GONE, way, MOST)) from None
     finally:
         if load:
             load.kill()
             need_ended(load)
-    claim(done.returncode == 0, '%s: %s: %s' % (GONE, way, done.stderr[-900:]))
-    return json.loads(done.stdout)
 
 
 def holds(draw, world):
@@ -224,12 +277,12 @@ def holds(draw, world):
     for way, kinds in WAYS.items():
         kinds = [draw.pick(kinds) for _ in range(1 + draw.below(2))]
         found.append((way, kinds))
-        left, alive, strange, ended, commands = answered(world, way, kinds)
+        left, alive, strange, ended, commands, stays = answered(world, way, kinds)
         claim(alive == 3, '%s: %s, %s: %d of 3 still run' % (APART, way, kinds, alive))
         lone = kinds.count('clean')
         claim(len(commands) == lone and all('time.sleep' in one for one in commands), '%s: %s, %s: %s' % (
             LONE, way, kinds, commands))
-        claim(not left, '%s: %s, %s: %d still run' % (GONE, way, kinds, left))
+        claim(not left and not stays, '%s: %s, %s: %d still run: %s' % (GONE, way, kinds, left, stays))
         claim(not strange, '%s: %s, %s: %d were read' % (STRANGE, way, kinds, strange))
         claim(not ended, '%s: %s, %s: %d wait' % (ASKED, way, kinds, ended))
     return repr((found, None if WINDOWS else many_starts(draw.inner('starts'), world)))

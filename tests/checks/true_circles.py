@@ -342,8 +342,9 @@ def started(place, words, what, turn=1):
         raise Broken('%s: %s did not end in %d s' % (SLOW, what, MOST)) from None
 
 
-def answered(place, words, what, turn=1):
+def answered(tools, place, words, what, turn=1):
     done = started(place, words, what, turn)
+    tools.need_stand(done.returncode, done.stdout + done.stderr, (0, ENDLESS_ONE))
     if done.returncode == ENDLESS_ONE:
         raise Broken('%s: %s' % (SLOW, done.stdout.strip()))
     if done.returncode:
@@ -423,7 +424,7 @@ def faults_of(programs, truth, read, second):
 def holds(draw, world):
     place, home = world.place / 'programs', str(world.tools.home / 'src' / 'code')
     place.mkdir(parents=True)
-    tables, functions = answered(place, [TABLES, home], 'the list of the tables') if world.aimed in (
+    tables, functions = answered(world.tools, place, [TABLES, home], 'the list of the tables') if world.aimed in (
         '', FIRST, HEARD, EVERY) else ([], [])
     programs, rows = drawn(draw, world.aimed, tables), {one.partition('.')[2] for one in tables}
     gaps = Gaps(draw.inner('gaps'), [one for one in functions if one not in {*rows, 'collections.namedtuple'}])
@@ -438,9 +439,9 @@ def holds(draw, world):
     print('%d of %d drawn calls did not end, and tell nothing: %s' % (len(endless), asked, endless))
     claim(len(endless) <= SHARE * asked, '%s: %s' % (ENDS, endless))
     asked = world.aimed in ('', EVERY)
-    read = [answered(place, [*words, *([] if asked else ['gaps'])], 'the reader')]
+    read = [answered(world.tools, place, [*words, *([] if asked else ['gaps'])], 'the reader')]
     if world.aimed in ('', SAME):
-        read.append({**read[0], **answered(place, [*words, 'asks1', 'gaps'], 'the reader', 2)})
+        read.append({**read[0], **answered(world.tools, place, [*words, 'asks1', 'gaps'], 'the reader', 2)})
     wrong = [*faults_of(programs, truth, read[0], read[-1])]
     _, told, sure, guesses, *_ = read[0]['gaps'] if asked else [()] * 4
     wrong += ['%s: %s' % (EVERY, one) for one in (gaps.missed(sure + guesses, told) if asked else ())]

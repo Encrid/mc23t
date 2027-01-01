@@ -13,6 +13,9 @@ Tools    The tools of this repository, or a copy of them. A copy also has this
 changed  Changes 1 text of a copy. The tools of the repository never change.
          Python takes a compiled file for the source with the same size and the
          same second. 2 faults can have both, so the time comes from the text.
+         A file that nobody can read stops each run, and then each claim is red
+         for that reason. So such a change stops the rule. READERS reads the
+         files that no compiler reads.
 shared_copy
          A copy with no change, for all rules whose tools are the same. The good
          form runs on it, as a fault runs on a copy. Else a claim could be red
@@ -25,6 +28,12 @@ by_itself
          A check that stops with an error can have told some faults before, and
          its status is 1 too. So the status 1 needs the count of the faults,
          which a check prints last. An error of Python is never an end.
+stand    Runs a stand: a text in which a rule calls the functions of a tool. A stand
+         that stops proves nothing, as a rule that stops. If the error is one of
+         a tool, rule.py judges it. `ends` has the numbers with which the stand
+         may end, and a rule gives it only if the stand is made to end so.
+need_stand
+         The same judgement for a stand that the rule reads while it runs.
 need_program
          Runs a program that is no tool, for example git. If it fails, the rule
          stops with its error.
@@ -46,20 +55,24 @@ fresh_variables
 SHARED   The folders of the store that no command here changes. A link leads to
          them. The cache of zig is not one: a fault must not reach the real one.
 """
+import ast
 import dataclasses
 import hashlib
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import time
+import tomllib
 from pathlib import Path
 
 from core.files import only_newest, own_name
 from core.own_writes import cleared, put_whole
 from fetching.unpack import one_run
 from projects.claims import ENDED, Broken
+from projects.own_errors import own_errors
 from projects.put_files import put_copy, put_folder, put_text
 
 HERE = Path(__file__).resolve().parents[2]
@@ -70,6 +83,7 @@ LIMIT, PATIENCE = 300, 10
 FILES = 'project.py', 'license', '.gitattributes', '.gitignore'
 FOLDERS = CODE, '.github', '.toolchain', 'tools', 'tests/projects'
 COPY, COPIES = 'copy_', 4
+READERS = {'.py': ast.parse, '.toml': tomllib.loads, '.json': json.loads}
 SHARED = ('archives', 'csharp_guidelines', 'dotnet', 'lavapipe', 'llvm', 'slangc', 'wasmtime', 'zig')
 COUNTED = re.compile(r'^faults: [1-9][0-9]*$', re.M)
 
@@ -94,6 +108,13 @@ def clock(at):
 def stopped(why):
     print(why, flush=True)
     sys.exit(2)
+
+
+def need_readable(file, text):
+    try:
+        return text if READERS.get(file.suffix, str)(text) is not None else ''
+    except (SyntaxError, ValueError) as error:
+        stopped('nobody can read %s after the change: %s' % (file, error))
 
 
 def need_program(*words):
@@ -161,7 +182,7 @@ class Tools:
         text = file.read_text(encoding='utf-8')
         if self.home == HERE or self.home.name.startswith(COPY) or text.count(old) != 1:
             stopped('the change finds its text %d times in %s: %s' % (text.count(old), file, old))
-        put_text(file, text.replace(old, new))
+        put_text(file, need_readable(file, text.replace(old, new)))
         seconds = SINCE + int(hashlib.sha256(file.read_bytes()).hexdigest(), 16) % SPAN
         os.utime(file, (seconds, seconds))
 
@@ -173,6 +194,17 @@ class Tools:
         return {**os.environ, 'MTC_ROOT': str(root), 'MTC_STORE': str(self.store),
                 'PYTHONPYCACHEPREFIX': str(self.store / 'python'), 'PYTHONUTF8': '1', 'PYTHONUNBUFFERED': '',
                 'MC23T_LOCKS': str(self.store), 'MC23T_MACHINE': str(self.store)}
+
+    def need_stand(self, status, text, ends=(0,)):
+        self.told.append('== a stand ended with %s\n%s' % (status, text))
+        if status not in ends and not own_errors(text):
+            raise RuntimeError('the stand itself stopped with %s: %s' % (status, text[-3000:]))
+
+    def stand(self, script, *words, ends=(0,), **how):
+        done = subprocess.run([sys.executable, '-c', script, *map(str, words)], **{
+            'capture_output': True, 'encoding': 'utf-8', 'errors': 'replace', 'stdin': subprocess.DEVNULL, **how})
+        self.need_stand(done.returncode, done.stdout + done.stderr, ends)
+        return done
 
     def begin(self, root, *words, hook=(), errors=subprocess.STDOUT, place=None, more=None, given=subprocess.DEVNULL,
               kind=subprocess.Popen):

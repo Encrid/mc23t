@@ -23,7 +23,9 @@ gone_back The source gets another archive, and fetch stops at each file that it
           loses the new archive first, so fetch also stops in its download.
 machines  The tool has an archive for each target. The folder gets the tool and
           the stamp of another one, as in a store that 2 machines share.
-          Then the folder is away for PAUSE seconds, with its lock held.
+          Then the folder is away, with its lock held, until a build asks for
+          the lock (ASKS). A build that does not ask ends at once, and says that
+          the tool is not fetched.
 stopped   fetch starts in empty folders and stops in the middle of a write, for
           each kind of file that it writes. The next fetch must give all files.
 """
@@ -33,16 +35,16 @@ import os
 import re
 import shutil
 import tarfile
-import time
 import tomllib
 import zipfile
 
 from core.settings import tools_table
 from core.variables import this_target
-from fetching.unpack import one_run
+from fetching.unpack import lock_of, one_run
 from projects.claims import claim
 from projects.put_files import put_data, put_text
 from projects.small_projects import HERE, draw_project
+from projects.states import until, with_stand_ins
 
 LACKS, SURPLUS = 'the folder has each file that keep names', 'a file that keep no longer names is gone'
 PATCHED, AGAIN = 'the patch is in the folder that top names', 'a fetch with no change writes no file'
@@ -134,8 +136,19 @@ ARCHIVES = '''
 [pins.csharp_guidelines.archives]
 %s
 '''
-PAUSE = 6
 KEEPS = ('ab', 'abc', 'ac', 'ad', None)
+ASKS = '''from fetching import unpack
+take = unpack.lock_file
+
+
+def lock_file(lock):
+    if Path(lock.name).parts[-2:] == %r:
+        Path(%r).touch()
+    take(lock)
+
+
+unpack.lock_file = lock_file
+'''
 
 
 def packed(files, form='zip'):
@@ -241,14 +254,16 @@ def machines(draw, world, tools, root, settings, pin):
     said = tools.run(root, 'fetch')
     claim(tool.read_bytes() == here.encode(), '%s: it is that of %s: %s' % (MACHINE, other, said.text[-900:]))
     if world.aimed in ('', MOMENT):
-        away = folder.with_name('away')
+        away, waits = folder.with_name('away'), world.place / 'waits.txt'
         with one_run(folder):
             os.rename(folder, away)
-            running = tools.begin(root, 'build')
-            time.sleep(PAUSE)
+            running = tools.begin(root, 'build', hook=with_stand_ins(
+                ASKS % (lock_of(folder).parts[-2:], waits.as_posix())))
+            until(MOMENT, waits.is_file, running)
             os.rename(away, folder)
         said = tools.end(running)
-        claim('is not fetched' not in said.text, '%s: %s' % (MOMENT, said.text[-900:]))
+        claim(waits.is_file() and 'is not fetched' not in said.text, '%s: it waited: %s: %s' % (
+            MOMENT, waits.is_file(), said.text[-900:]))
 
 
 def holds(draw, world):

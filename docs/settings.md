@@ -216,6 +216,11 @@ Give each file that a step makes and a source reads in `inputs`, and include it 
 A path of such a file in `defines` tells the build nothing, so a clean build can fail.
 A compiler takes the first file of a name that it finds. So a made file cannot have the name of a file beside the source or in `include`.
 
+A made file can also be a source, as `{out}/sample/types.c`. Name the output of its maker in `inputs`: the made file itself, or the output beside which the maker writes it. The compile then waits for it. Without that, the file must be there before the build, from a command of yours.
+
+The maker in `inputs` must write that source, and the tools cannot see if it does. An old file can hide this after a change of the maker, and a build after `clean` shows it.
+A check does not read a made source of C#. So a written file that uses a type of it is red there, with the error CS0103.
+
 ### Modules
 
 `[module]` holds the keys that the test modules share. Each `[[modules]]` is 1 of them, with its `name` and what differs.
@@ -280,7 +285,7 @@ A repository can hold parts that build, test and release apart: `[parts.<part>]`
 
 | Key | Value |
 | --- | --- |
-| `staged` | Optional. `true` moves all changed outputs into place at the end. A program that loads them again then never sees a mix of 2 builds. |
+| `staged` | Optional. `true` moves all changed outputs into place at the end. A program that loads them again then never sees a mix of 2 builds. A made source goes into place at once, since its compile reads it there. |
 | `job_memory` | Optional. The bytes of memory for 1 job. A machine with less free memory runs fewer jobs. |
 
 ## [test]

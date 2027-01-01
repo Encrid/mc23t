@@ -24,8 +24,10 @@ settled  The rule tells each wrong row, since a fault can break more than 1.
 Hub      The answers. It refuses a write with the version of an older list.
 aimed    A planted fault runs only the rows of its claim, and 1 row with a
          signature, so that the list has its branch.
-stopped  The list changes before each write, or GitHub answers with an error.
-         Then the run is red and says why, and nobody passes.
+stopped  The list changes before each write. Then the run is red and says why, and
+         nobody passes.
+broken   GitHub answers with an error to a request whose answer can be empty. An
+         author who signed must not get the answer of one who did not.
 refused  GitHub answers 404 to 1 kind of request, as it does for a token with
          too few rights. The run is red, since that request made nothing.
 """
@@ -90,13 +92,13 @@ class Hub(http.server.ThreadingHTTPServer):
         super().__init__(('127.0.0.1', 0), Answers)
         self.signed, self.races, self.branch = signed, races, bool(signed)
         self.pulls, self.comments, self.states = {}, {}, {}
-        self.wrong, self.broken, self.refused = [], False, None
+        self.wrong, self.broken, self.refused = [], None, None
 
     def version(self):
         return hashlib.sha256(json.dumps(self.signed).encode()).hexdigest()
 
     def read(self, path, asked):
-        if self.broken:
+        if self.broken and path.startswith(self.broken):
             return 500, {'message': 'broken'}
         if path == RECORD:
             return (200, {'content': base64.b64encode(json.dumps(self.signed).encode()).decode(),
@@ -228,25 +230,31 @@ def stopped(draw, world, root):
     row = next(row for row in ROWS if row[1] == 'author' and row[3])
     with served(Hub([], [signature(draw.word(), 9000 + at, 'none') for at in range(MANY)])) as hub:
         pulls_of(draw, hub, [(draw.word().replace('_', '-'), 100)])
-        event, wrong = event_of(draw, hub, row, hub.pulls[1]), []
-        for why, words in ((BUSY, 'run the workflow cla again'), (BROKEN, 'answered 500')):
-            hub.broken = why == BROKEN
-            said = asked_hub(world, root, hub, event)
-            if not said.status or words not in said.text or hub.states:
-                wrong.append('%s: it ends with %d and gives %s: %s' % (why, said.status, hub.states, said.text))
-    claim(not wrong, *wrong)
+        said = asked_hub(world, root, hub, event_of(draw, hub, row, hub.pulls[1]))
+        claim(said.status and 'run the workflow cla again' in said.text and not hub.states,
+              '%s: it ends with %d and gives %s: %s' % (BUSY, said.status, hub.states, said.text))
+
+
+def broken(draw, world, root):
+    digest, person = hashlib.sha256((root / 'cla.md').read_bytes()).hexdigest(), (draw.word().replace('_', '-'), 100)
+    for path, signed, row in ((RECORD, [signature(*person, digest)], ('signed', None, None)),
+                              ('/git/ref/', [], ('nothing', 'author', '%s'))):
+        with served(Hub(signed, [])) as hub:
+            pulls_of(draw, hub, [person])
+            hub.broken = path
+            said = asked_hub(world, root, hub, event_of(draw, hub, row, hub.pulls[1]))
+            claim(said.status and 'answered 500' in said.text and not hub.states, (
+                '%s: %s: it ends with %d and gives %s: %s' % (BROKEN, path, said.status, hub.states, said.text)))
 
 
 def refused(draw, world, root):
-    wrong = []
     for method, path, words in REQUESTS:
         with served(Hub([], [])) as hub:
             pulls_of(draw, hub, [(draw.word().replace('_', '-'), 100)])
             hub.refused = method, path
             said = asked_hub(world, root, hub, event_of(draw, hub, ('nothing', 'author', words), hub.pulls[1]))
-            if not said.status or 'answered 404' not in said.text:
-                wrong.append('%s: %s %s ends with %d: %s' % (LOST, method, path, said.status, said.text))
-    claim(not wrong, *wrong)
+            claim(said.status and 'answered 404' in said.text, '%s: %s %s ends with %d: %s' % (
+                LOST, method, path, said.status, said.text))
 
 
 def judged(draw, world, root, rows, old, races):
@@ -292,8 +300,10 @@ def holds(draw, world):
         people.append(judged(draw, world, root, first, False, 0))
     if world.aimed not in (BRANCH, BUSY, BROKEN, LOST):
         people.append(judged(draw, world, root, rows, True, 2))
-    if world.aimed in ('', BUSY, BROKEN):
+    if world.aimed in ('', BUSY):
         stopped(draw.inner('stopped'), world, root)
+    if world.aimed in ('', BROKEN):
+        broken(draw.inner('broken'), world, root)
     if world.aimed in ('', LOST):
         refused(draw.inner('refused'), world, root)
     return repr(people)

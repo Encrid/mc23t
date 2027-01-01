@@ -14,10 +14,15 @@ unstated         A module that is not there must be in lacks, and one that is
                  reads the headers of others has taken_headers.
 OF_A_KEY         The key of the row that says that a module is there.
 language_module  None: the language lacks it.
+hide_variables   A program must do the same for each person. So no program of a
+                 run gets a variable that starts like a word in `hides`. Then
+                 only the files of the tools state how it runs. Windows gives
+                 each name in capital letters.
 language_named   The end of the name decides. None: no language has it.
 """
 import functools
 import importlib
+import os
 
 from core.folders import SOURCE
 from core.report import die
@@ -50,6 +55,12 @@ def language_module(language, module):
     if module in row['lacks'] or OF_A_KEY.get(module, 'lacks') not in row:
         return None
     return importlib.import_module('%s.%s.%s' % (MODULES[module], language, module))
+
+
+def hide_variables():
+    starts = tuple(start for row in LANGUAGES.values() for start in row.get('hides', []))
+    for name in [name for name in os.environ if name.upper().startswith(starts)]:
+        del os.environ[name]
 
 
 def language_named(path):

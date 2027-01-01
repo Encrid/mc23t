@@ -78,7 +78,7 @@ def begun(world, cores, count):
         stderr=subprocess.STDOUT, encoding='utf-8')
     line = run.stdout.readline()
     if not line.startswith('['):
-        raise RuntimeError(line + run.stdout.read())
+        ended(world, run, line)
     return run, json.loads(line)
 
 
@@ -100,7 +100,7 @@ def spread(draw, world):
     try:
         for at, count in enumerate(counts):
             if at > 2 and draw.happens(3):
-                ended(runs.pop(draw.below(len(runs))))
+                given_back(world, runs.pop(draw.below(len(runs)))[0])
             taken = {one for _, numbers in runs for one in numbers}
             run, numbers = begun(world, cores, count)
             runs.append((run, numbers))
@@ -113,19 +113,24 @@ def spread(draw, world):
         runs.append(begun(world, cores, 3))
         claim(len(set(runs[-1][1])) == 3, '%s: it takes %s' % (FULL, runs[-1][1]))
     finally:
-        for one in runs:
-            ended(one)
+        for one, _ in runs:
+            given_back(world, one)
     return cores, counts
 
 
-def ended(one):
-    print(file=one[0].stdin, flush=True)
-    need_ended(one[0])
+def ended(world, run, line=''):
+    text = line + run.stdout.read()
+    need_ended(run)
+    world.tools.need_stand(run.returncode, text)
+
+
+def given_back(world, run):
+    print(file=run.stdin, flush=True)
+    ended(world, run)
 
 
 def real(world):
-    run = [sys.executable, '-c', REAL, str(world.tools.home / 'src' / 'code')]
-    known = json.loads(subprocess.run(run, capture_output=True, encoding='utf-8', check=True).stdout)
+    known = json.loads(world.tools.stand(REAL, world.tools.home / 'src' / 'code').stdout)
     said = subprocess.run(ASKS, capture_output=True, encoding='utf-8', check=True).stdout.split()
     count = int(said[0]) if WINDOWS else len({line for line in said if line[:1].isdigit()})
     claim(len(known) == count, '%s: %s, and the system has %d' % (KNOWN, known, count))

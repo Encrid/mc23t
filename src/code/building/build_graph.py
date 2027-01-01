@@ -26,7 +26,8 @@ graphed         Holds the folder of the outputs until the process ends.
                 Writes the graph only if its text changed, since zig reads the
                 time of a file too.
 staged          Moves the outputs into {out} after the last step. A host that
-                loads a module again sees all of them within milliseconds.
+                loads a module again sees all of them within milliseconds. An
+                output that is a source goes there at once, for its compile.
 name_free       A language with its own tools can have libraries. An output
                 with the name of one of them would never be loaded.
 clashed         2 artifacts must not make the same file. 2 parts can, because
@@ -41,6 +42,7 @@ import sys
 import time
 from pathlib import Path
 
+from building.made_sources import ask_again, keep, made_of, wait_for, wanted_by, word_of
 from building.project_parts import artifacts
 from building.sanitizers import sanitized
 from building.step_inputs import (INPUT, MARKS, arg, copy_file, files_beside, makers_of, marked, links_of,
@@ -136,14 +138,15 @@ def always_of(artifact, kind):
     return kind.get('always', False)
 
 
-def artifact_step(plan, index, makers, values, staging, memo):
+def artifact_step(plan, index, makers, values, placed, memo):
     artifact, kind, mine, spec = plan
     root, out = Path(values['root']).resolve(), Path(values['out']).resolve()
     links = links_of(mine, makers)
     inputs = makers_of(artifact, mine, makers, index)
     steps, objects = compile_steps(artifact['kind'], kind, mine, inputs, index, values, root, memo)
-    args = [arg('file', COMMANDS.as_posix()), arg('text', 'build'), arg('text', '--one'),
-            arg('file', spec.resolve().as_posix())]
+    waits = wait_for(steps, mine, made_of(values, artifact, mine), inputs)
+    args = [*waits, arg('file', COMMANDS.as_posix()), arg('text', 'build'), arg('text', '--one'),
+            arg('file', spec.resolve().as_posix()), *word_of(mine)]
     args += [arg('input', module) for module in own_modules()]
     args += objects
     args += [arg('made', makers[path]) if path in makers else arg('file', path.as_posix())
@@ -162,8 +165,9 @@ def artifact_step(plan, index, makers, values, staging, memo):
     step = {'name': 'a%d' % index, 'program': Path(sys.executable).as_posix(), 'cwd': root.as_posix(), 'args': args}
     if always_of(artifact, kind):
         step['always'] = True
-    place = Path(mine['output']).resolve().relative_to(out).as_posix()
-    step['install'] = STAGE + '/' + place if staging else place
+    output = Path(mine['output']).resolve()
+    place = output.relative_to(out).as_posix()
+    step['install'] = place if placed is None or output in placed else STAGE + '/' + place
     return steps + [step], (artifact, mine)
 
 
@@ -204,14 +208,18 @@ def build_now(config, values, chosen, tree=None):
     staging = config['build'].get('staged', False)
     plans = [(artifact,) + specified(config, values, artifact, tree) for artifact in chosen]
     makers = {Path(mine['output']).resolve(): 'a%d' % index for index, (_, _, mine, _) in enumerate(plans)}
-    steps, done, memo = [], [], {}
+    steps, done, memo, sources = [], [], {}, wanted_by(plans, makers, values)
+    for index, (_, _, mine, _) in enumerate(plans):
+        ask_again(mine, sources.beside.get('a%d' % index, ()))
     for index, plan in enumerate(plans):
-        more, one_done = artifact_step(plan, index, makers, values, staging, memo)
+        more, one_done = artifact_step(plan, index, makers, values, sources.placed if staging else None, memo)
         steps += more
         done.append(one_done)
     run_graph(values, steps, out)
+    for index, (_, mine) in enumerate(done):
+        keep(mine, sources.beside.get('a%d' % index, ()))
     if staging:
-        staged(out, done)
+        staged(out, [one for one in done if Path(one[1]['output']).resolve() not in sources.placed])
     return done
 
 

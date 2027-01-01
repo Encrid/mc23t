@@ -82,7 +82,7 @@ def measured(args):
     config, values, written, outputs, groups = measured_tree(args, phases)
     need_groups(config, groups)
     if args.branches:
-        changed_copies.places_settled(values, 'branches', written)
+        changed_copies.places_settled(config, values, 'branches', written)
         hits = Path(values['out']) / 'hits.bin'
         data_written(hits, bytes(branch_places.parts(written['probes'])[1]))
         os.environ['MTC_BRANCHES'] = str(hits)

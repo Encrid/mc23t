@@ -43,7 +43,8 @@ FAULTS = {
     'a rule with no parts can have the word': (OWN, 'if not things and not whole:', 'if False:', WHOLE),
     'only a fault with 2 parts counts': (OWN, 'if times != 1 and parts:', 'if times > 1:', LACKS),
     'only a fault with no part counts': (OWN, 'if times != 1 and parts:', 'if not times and parts:', TWICE),
-    'a part past the last one starts again': (DIVIDES, 'if at <= count else []', 'or list(things)[:1]', EMPTY),
+    'a part past the last one starts again': (
+        DIVIDES, 'if at <= count else []', 'if at <= count else list(things)[:1]', EMPTY),
     'a part of 1 system is one of each': (OWN, 'None if limited else part_named', 'part_named', LIMITED),
     'the rule of a false variant is not read': (OWN, '!= [RUNNER, name]', '== []', OTHER),
     'a rule with no case is no fault': (OWN, "        yield 'no case runs this rule'\n", '        return\n', UNRUN),

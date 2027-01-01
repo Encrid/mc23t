@@ -19,8 +19,6 @@ SCRIPT    Answers each graph. It stops a graph after MOST turns for each
 """
 import dataclasses
 import json
-import subprocess
-import sys
 
 from projects.claims import claim
 
@@ -136,8 +134,7 @@ def holds(draw, world):
     place.mkdir(parents=True)
     with open(place / 'graphs.json', 'w', encoding='utf-8') as out:
         json.dump([[[one.after, one.ends, one.bare, one.more] for one in questions] for questions in graphs], out)
-    done = subprocess.run([sys.executable, '-c', SCRIPT, str(world.tools.home / 'src' / 'code'), str(MOST)], cwd=place,
-                          capture_output=True, encoding='utf-8', errors='replace', stdin=subprocess.DEVNULL)
+    done = world.tools.stand(SCRIPT, world.tools.home / 'src' / 'code', MOST, cwd=place)
     claim(done.returncode == 0, '%s: %d: %s' % (SAID, done.returncode, done.stderr[-900:]))
     answers = json.loads(done.stdout.splitlines()[-1])
     pairs = enumerate(zip(graphs, answers, strict=True))

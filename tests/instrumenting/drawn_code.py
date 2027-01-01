@@ -26,8 +26,12 @@ fixed   A condition that the build decides. The report names it, and does not
         count it.
 MOST    The number of a case is smaller. So the first function never comes past
         the label of its wide `switch`, and the report names that way.
-TOGETHER Runs a program of C# 2 times at once, and while both end, a program of
-        C with 1 argument.
+TOGETHER Runs a program of C# 2 times at once. Each one writes a line, and waits
+        before its end for the end of its input. Then a program of C with 1
+        argument runs as a whole, and after it both end at once. So its results
+        always come between the start and the end of the 2 others. If its first
+        word is a file, it has this file open all the time, and shares it. `-`
+        is no file.
 Program Its files, its artifacts and cases, and each side of each branch: the
         place, the text of the report, and whether a case reached it.
 """
@@ -58,7 +62,8 @@ SHARP = 'namespace {title}Space;\n\npublic static class {title}%s\n{{\n\tpublic 
 SHARP_MAIN = '''
 public static void Main( string[] words )
 {{
-    System.Console.WriteLine( $"{name} {{{call}( int.Parse( words[0] ) )}}" );{end}
+    System.Console.WriteLine( $"{name} {{{call}( int.Parse( words[0] ) )}}" );
+    _ = System.Console.In.ReadLine();{end}
 }}
 }}'''
 SLANG_TOP = 'module {name};\n\nimport {name}_part;\n\n[[vk::binding(0, 0)]]\nRWStructuredBuffer<int> values;\n'
@@ -108,12 +113,18 @@ false = {{ run = ["{{python}}", "-c", "print()"], breaks = "line" }}
 
 '''
 
-TOGETHER = '''import subprocess, sys, time
-first = [subprocess.Popen(sys.argv[1:-2], stdout=subprocess.PIPE) for _ in range(2)]
+TOGETHER = '''import os, pathlib, subprocess, sys
+results = pathlib.Path(sys.argv[1])
+held = results.open('rb') if results.is_file() else None
+if held and os.name == 'posix':
+    import fcntl
+    fcntl.flock(held, fcntl.LOCK_SH)
+first = [subprocess.Popen(sys.argv[2:-2], stdin=subprocess.PIPE, stdout=subprocess.PIPE) for _ in range(2)]
 for one in first:
     print(one.stdout.readline().decode().strip(), flush=True)
-time.sleep(0.3)
 other = subprocess.run(sys.argv[-2:]).returncode
+for one in first:
+    one.stdin.close()
 sys.exit(any([one.wait() for one in first]) or other)'''
 
 

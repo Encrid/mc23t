@@ -9,12 +9,15 @@ path_defines    A macro with the path of each library of the tests, so a case
 prepared        The configuration and the variables, with no source and no
                 tool. A tool that reads the code of the project needs ready,
                 because a flag can name the folder of a source.
-ready           prepared, then the sources and the tools.
+ready           prepared, then the sources and the tools. It also looks at the
+                made sources of the whole project, so each command refuses the
+                same settings.
 """
 import os
 import shutil
 from pathlib import Path
 
+from building.made_sources import need_makers
 from building.project_parts import artifacts, check_parts, is_kind, needed, parts_config
 from building.sanitizers import sanitizer
 from core.report import die
@@ -61,6 +64,7 @@ def prepared(args, here=False):
 
 def ready(args, here=False):
     config, values = prepared(args, here)
+    need_makers(config, values)
     fetch.sources(config, values, False)
     tools(config, values)
     return config, values

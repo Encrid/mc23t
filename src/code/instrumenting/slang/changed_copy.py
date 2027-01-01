@@ -15,6 +15,9 @@ places_built  Only slangc knows which code a build has. So this reads the built
               files, before a case runs. A function that no entry point reaches
               is in none of them, and no case can call it. A condition that is
               in none of them stands under an #if, or it is not measured.
+              It also asks here which files the shaders read: a module that
+              the build makes can import one, and is not there before. A file
+              that no shader reads leaves the probes.
 """
 import json
 from pathlib import Path
@@ -24,6 +27,7 @@ from core.own_writes import text_written
 from instrumenting.branch_places import DECIDES, parts
 from instrumenting.copied_trees import copied_ones, new_tree, tree
 from instrumenting.slang.condition_text import counted_text
+from instrumenting.unmeasured_files import compiled, unread
 
 BUILT, DROPPED, HOLD = {}, (), False
 FLAGS_FILE, PLACES_FILE, SHADERS = 'shader_flags.txt', 'shader_places.json', '*.spv'
@@ -68,8 +72,12 @@ def settled_rows(text, seen):
     return dict(sorted(rows.items(), key=lambda one: one[0][1:])), [{key: row[key] for key in KEYS} for row in gaps]
 
 
-def places_built(values, run, written):
-    measured = [path for path in written['probes'] if path.endswith('.slang')]
+def places_built(config, values, run, written):
+    asked, read = [path for path in written['probes'] if path.endswith('.slang')], compiled(config, values, {}, {})
+    written['gaps'].update(unread(config, values, asked, read))
+    for path in set(asked) - read:
+        del written['probes'][path]
+    measured = [path for path in asked if path in read]
     (tops, seen), spots = built_counters(values, run), {}
     texts = counted_texts(Path(values['root']), measured)
     for path, text in texts.items():

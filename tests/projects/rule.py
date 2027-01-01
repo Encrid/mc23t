@@ -29,8 +29,16 @@ A rule is a module in a folder beside this one. It has:
 
 FAULTS   The faults that the rule must notice. Each has its change of a tool: a
          file, the text there, and the text in its place. Then comes the name
-         of the claim that it breaks, whole. A tool that only stops with an
-         error, or that breaks another claim, does not count as noticed.
+         of the claim that it breaks, whole. A fault that breaks another claim
+         does not count as noticed.
+stop     Optional, in the row of a fault, before its claim: a part of the error
+         with which the tool stops. A row has it only if the fault itself is that
+         the tool stops. Each other error of a tool is an accident: each claim is
+         red then, so the fault does not count as noticed. Nobody writes a stop
+         to make an accident good. A stop that does not come is a fault too.
+         An error in the good form is a fault of the rule.
+OF_SYSTEM
+         The stop for an error of the system. Each system gives it another name.
 FAULTS_OF
          Optional. More faults, for each system by its name in Python. A run
          does those of its own system, and names each other one as not run.
@@ -66,9 +74,11 @@ World    The folder and the tools of 1 seed. A rule that changes the tools
          run only the part of that claim.
 RECORDS  Files with the times and the results of this PC. They can differ.
 told_whole
-         A claim shows only a part of a text. If a seed is red, or misses its
-         fault, each command of it goes whole into a file of the store. The end
-         of the run names the file, and no later run takes it away.
+         A claim shows only a part of a text. So each command of a seed goes
+         whole into a file of the store. If the seed is red, or misses its
+         fault, the end of the run names the file, and no later run takes it
+         away. A noticed fault has 1 file for each seed, and the next run
+         writes it again.
 need_... Does the same as the function with the rest of the name, and gives
          nothing. It is for a rule that needs only the good end.
 put      Makes or changes a folder of the seed. `folder` also gives its path.
@@ -89,6 +99,7 @@ emptied  A run that was stopped leaves its projects, so the next one removes the
 import ast
 import concurrent.futures
 import contextlib
+import dataclasses
 import hashlib
 import importlib
 import os
@@ -109,6 +120,7 @@ from fetching.unpack import given_name, one_run
 from projects.claims import ENDED, Broken, claim
 from projects.draw import Draw
 from projects.guard import guarded
+from projects.own_errors import wrong_end
 from projects.put_files import put_copy, put_folder, put_text
 from projects.small_projects import draw_project, files_of, write
 from projects.tools import SHARED, Tools, stopped, store_named
@@ -119,7 +131,7 @@ RECORDS = ('times.json', 'times_broken.json', 'passed.json')
 STOPPED, PARTED, PART, SINGLE = 'the rule itself stopped:\n', 'faults', 'part', 'claims'
 GOOD = 'a good project gives no error'
 SHARED_CLAIMS = GOOD, ENDED
-WHOLE, WHOLE_RULE = [], '1/1'
+WHOLE, WHOLE_RULE, OF_SYSTEM = [], '1/1', 'Error: ['
 
 
 def need_end(said, check, ends=ENDED):
@@ -195,18 +207,35 @@ def warmed(tools):
     return warm
 
 
-def told_whole(name, seed, store, texts, aimed):
-    path = store / 'red' / ('%s_%s_seed%s_%s.txt' % (
-        time.strftime('%Y%m%d_%H%M%S'), name.replace('/', '_'), seed, own_word()))
+def told_whole(name, seed, store, texts, aim, noticed):
+    words = [name.replace('/', '_'), 'seed%s' % seed]
+    if noticed:
+        fault = hashlib.sha256(aim.fault.encode()).hexdigest()[:16]
+        path = store / 'noticed' / words[0] / ('%s_%s.txt' % (fault, words[1]))
+    else:
+        path = store / 'red' / ('%s.txt' % '_'.join([time.strftime('%Y%m%d_%H%M%S'), *words, own_word()]))
+        WHOLE.append(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    put_text(path, '\n'.join(['the claim that a fault breaks: %s' % (aimed or 'none'), *texts]))
-    WHOLE.append(path)
+    put_text(path, '\n'.join(['the fault: %s' % (aim.fault or 'none'), 'its claim: %s' % (aim.breaks or 'none'),
+                              *texts]))
+
+
+@dataclasses.dataclass(frozen=True)
+class Aim:
+    breaks: str = ''
+    fault: str = ''
+    stop: str = ''
+
+
+def aim_of(rule, fault):
+    *change, claim_name = faults_here(rule)[fault]
+    return change[:3], Aim(claim_name, fault, *change[3:])
 
 
 def judged(rule, name, seed, case, tools, warm, aim, part):
-    place, (aimed, planted) = case / ('seed%s' % seed), aim
+    place = case / ('seed%s' % seed)
     cleared(place)
-    world = World(place, tools.of_seed(), warm, aimed, part)
+    world = World(place, tools.of_seed(), warm, aim.breaks, part)
     try:
         answer, names = rule.holds(Draw(seed, name), world), ()
         fault = ''
@@ -217,8 +246,12 @@ def judged(rule, name, seed, case, tools, warm, aim, part):
             fault = '%sno claim has the name %s' % (STOPPED, sorted(names - {*SHARED_CLAIMS, *rule.CLAIMS}))
     except Exception:
         answer, fault, names = '', STOPPED + traceback.format_exc(), ()
-    if (aimed not in names if planted else fault) or fault.startswith(STOPPED):
-        told_whole(name, seed, tools.store, [*world.tools.told, fault or 'the seed holds'], aimed)
+    wrong = wrong_end([*world.tools.told, fault], aim.stop)
+    if wrong:
+        names, fault = (), fault if fault.startswith(STOPPED) else '%s\n%s' % (wrong, fault)
+    if aim.fault or fault:
+        told_whole(name, seed, tools.store, [*world.tools.told, fault or 'the seed holds'], aim,
+                   aim.breaks in names and bool(aim.fault) and not fault.startswith(STOPPED))
     if not fault.startswith(STOPPED):
         cleared(place, sure=False)
     return seed, hashlib.sha256(answer.encode()).hexdigest()[:16], names, fault, world.spent
@@ -239,17 +272,17 @@ def named(rule):
             stopped('the fault "%s" names no claim: "%s"' % (fault, name))
 
 
-def asked(name, rule, case, store, numbers, fault, place, part=WHOLE_RULE, broken_claim=''):
+def asked(name, rule, case, store, numbers, fault, place, part=WHOLE_RULE, aim=Aim()):
     start, own = time.monotonic(), Tools(store, tool_paths.HOME)
     if fault:
-        *change, broken_claim = faults_here(rule)[fault]
+        change, aim = aim_of(rule, fault)
         tools = own.copied(place).changed(*change)
     else:
         tools = own.shared_copy()
     warm = warmed(tools)
     with concurrent.futures.ThreadPoolExecutor(WIDTH) as pool:
         rows = list(pool.map(lambda seed: judged(
-            rule, name, seed, case, tools, warm, (broken_claim, bool(fault)), part), numbers))
+            rule, name, seed, case, tools, warm, aim, part), numbers))
     ends = [broken for *_, broken, _ in rows]
     for seed, _, _, broken, spent in rows:
         print('seed %s: %s' % (seed, shown(broken)) if broken else 'seed %s holds: %s' % (
@@ -262,9 +295,9 @@ def asked(name, rule, case, store, numbers, fault, place, part=WHOLE_RULE, broke
         cleared(tools.home)
     if changed or any(one.startswith(STOPPED) for one in ends):
         return 2
-    missed = [seed for seed, _, names, *_ in rows if broken_claim not in names]
+    missed = [seed for seed, _, names, *_ in rows if aim.breaks not in names]
     if fault and missed:
-        print('not noticed, since the seeds %s do not break "%s": %s' % (' '.join(missed), broken_claim, fault))
+        print('not noticed, since the seeds %s do not break "%s": %s' % (' '.join(missed), aim.breaks, fault))
         return 0
     return int(any(ends))
 
@@ -333,7 +366,7 @@ def each_claim(name, rule, case, store, numbers):
     ends = []
     for at, one in enumerate(claims):
         print('the claim: %s' % one)
-        ends.append(asked(name, rule, case / str(at), store, numbers, '', case / 'tools', broken_claim=one))
+        ends.append(asked(name, rule, case / str(at), store, numbers, '', case / 'tools', aim=Aim(one)))
     red = [one for one, end in zip(claims, ends) if end]
     print('%d of %d claims RED WITH NO FAULT: %s' % (len(red), len(ends), ' / '.join(red)) if red else
           'each claim of a fault holds with no fault: %d' % len(ends))

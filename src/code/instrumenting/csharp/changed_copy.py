@@ -10,15 +10,18 @@ DROPPED        An object that nobody frees, and an event that nobody leaves.
 HOLD           As in C.
 COUNTS         The end of a file that counts. As in C, the file has a line in
                the counts of each program that has it, also if it took nothing.
+CONDITION      A type that can be null has a `?` too, with no space before it.
 STARTS         The place of the first branch of a file. It is known when all
                branches are counted, so it stands at the end of the copy.
 changed_copy   A file that 2 programs share is written 1 time. The tests are
                copied only for the leaks, since a test can free what the code
                took. The program says what a copy has, and nothing here reads
-               the text of a copy.
+               the text of a copy. A measured file with no copy is in no
+               artifact, so no compiler reads it.
 probe_written  A file of the project has another namespace, so the copy opens
                the functions of ChainExtensions to all of them.
 """
+import re
 from pathlib import Path
 
 from building.csharp.compile_groups import csharp_groups_of, request_of
@@ -28,6 +31,7 @@ from core.report import die
 from instrumenting.branch_places import UNPROVED, parts
 from instrumenting.call_results import named_results
 from instrumenting.copied_trees import copied_ones, new_tree
+from instrumenting.unmeasured_files import unread
 from syntax.csharp.csharp_program import ask_csharp_all, fault_row
 
 MISSING = 'throw new System.IO.FileNotFoundException( "refused" )'
@@ -37,6 +41,7 @@ BUILT = {'ReadAllText': MISSING, 'ReadAllBytes': MISSING, 'ReadAllLines': MISSIN
          'CreateDirectory': UNWRITTEN}
 DROPPED = ('disposable', 'event')
 HOLD = True
+CONDITION = re.compile(rb'\b(?:if|while|for|switch)\s*\(|\bswitch\s*\{|\bcatch\b|&&|\|\||\s\?|\?[?.]|\?\[(?!\])')
 COUNTS = '''
 file static class MtcCounts
 {
@@ -109,10 +114,11 @@ def changed_copy(config, values, change):
         asked += [request_of(whole, written=fresh, libraries=libraries, **given)] if fresh else []
     answers = ask_csharp_all(config, values, asked)
     stop_at_faults(answers)
-    rows, gaps, texts = {path: [] for path in measured}, {}, {}
+    texts = {}
     for path, text, counts in (one for answer in answers for one in copies(answer)):
         counting += [path] if counts else []
         texts[path] = text + (COUNTS % path if counts else '')
+    rows, gaps = {path: [] for path in measured if path in texts}, unread(config, values, measured, texts, CONDITION)
     change.places.update(place for answer in answers for place in asked_places(answer, calls))
     for row in (row for answer in answers for row in answer['rows']):
         table = gaps if row['kind'] == UNPROVED else rows

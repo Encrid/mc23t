@@ -6,13 +6,14 @@ the project.
 
 csharp_groups_of  A check reads the code before a build. So a library that the
                   build makes is not there, and its sources take its place. The
-                  kind gives `tested`, as in the build, and the copy uses it.
+                  kind gives `tested`, as in the build, and the copy uses it. A
+                  source in {out} is not there either, so no check reads it.
 read_csharp       What a check asks for each group. The tests are not read.
 """
 from pathlib import Path
 
 from building.project_parts import artifacts
-from building.step_inputs import output_of
+from building.step_inputs import made_source, output_of
 from core.files import files
 from core.report import die
 from core.variables import expanded
@@ -31,7 +32,8 @@ def csharp_groups_of(config, values):
     root, made, found = Path(values['root']).resolve(), {}, []
     for artifact in artifacts(config):
         mine, output = output_of(config, values, artifact)
-        paths = [path for path in files(root, expanded(artifact['sources'], mine)) if path.endswith(END)]
+        patterns = [one for one in expanded(artifact['sources'], mine) if not made_source(values, one)]
+        paths = [path for path in files(root, patterns) if path.endswith(END)]
         if not paths:
             continue
         others, runtime = list(values['csharp_usings']), runtime_of(config, values, artifact)

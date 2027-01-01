@@ -144,6 +144,7 @@ part* of the page starts no reference.
 ###### The last plant  
 
 The address http://[::1]/home/y, the text %d:/n and D:/ are no paths.
+The pipe `\\\\.\\{no}pipe\\plant` and the text `"..\\{no}src\\main.c"` are no paths of a machine.
 
 ```text
 This block is no text, so its 1 sentence can have more than 25 words, and a path as `docs/{folder}/none.md` in it is only an example of 1 path.

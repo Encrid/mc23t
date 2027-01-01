@@ -13,8 +13,9 @@ READER   A read in a function that gets the pointer. clang sees it only if it
          follows the value into the function.
 second_of
          A parameter that can point to const. Each language has 1.
-APART    2 sources that clang_tidy cannot read: 1 of an artifact whose kind
-         compiles no source, and 1 of no artifact.
+APART    3 sources that clang_tidy cannot read. A command of 1 artifact builds
+         the first one. The second one is only copied, and the third one is of
+         no artifact. So nothing compiles these 2.
 MADE     A source includes a header that only a step of the build makes.
 """
 import re
@@ -59,16 +60,21 @@ int main(int count, char **words)
     return (words[0] == nullptr || puts("told") < 0 || second_of(values) + read_one(count) == 0);
 }
 '''
-KIND = '''
-[kinds.apart]
+KINDS = '''
+[kinds.copied]
 output = "{name}.txt"
 steps = [{ copy = ["{sources}", "{output}"] }]
+
+[kinds.apart]
+output = "{name}.txt"
+steps = [{ run = ["{python}", "tools/none.py", "{output}"] }]
 '''
 ENDINGS = {'c': 'c', 'cxx': 'cpp'}
 LOST, GOOD_CODE = 'each read of a null pointer is in the report', 'no good line is in the report'
 WRITABLE = 'a parameter that can point to const is in the report'
 STATUS, UNREAD = 'a fault in the code makes the run red', 'each source that is not read is named with the reason'
-APART = {'apart': 'the artifact %s has a build of its own', 'alone': 'no artifact compiles it'}
+APART = {'apart': 'the artifact %s has a build of its own', 'copied': 'no artifact compiles it',
+         'alone': 'no artifact compiles it'}
 CLAIMS = LOST, GOOD_CODE, WRITABLE, STATUS, UNREAD
 FAULTS = {
     'the sources of C++ are not read': (
@@ -115,9 +121,9 @@ def holds(draw, world):
     for kind, why in APART.items():
         name = draw.word()
         unread['src/%s/%s.%s' % (name, name, ending)] = why % name if '%' in why else why
-        artifacts += [{'name': name, 'kind': 'apart', 'sources': ['src/%s/*' % name]}] if kind == 'apart' else []
+        artifacts += [{'name': name, 'kind': kind, 'sources': ['src/%s/*' % name]}] if kind != 'alone' else []
     files.update(dict.fromkeys(unread, 'static int unread;\n'))
-    files['.toolchain/config/artifacts.toml'] = toml_text({'artifact': artifacts}) + KIND
+    files['.toolchain/config/artifacts.toml'] = toml_text({'artifact': artifacts}) + KINDS
     said = world.checked(world.folder('project', Project(draw.word(), (), tuple(files.items()))), 'clang_tidy')
     told, tail = set(READ.findall(said.text)), said.text[-3000:]
     claim(reads <= told, '%s: %s: %s' % (LOST, sorted(reads - told), tail))

@@ -14,6 +14,8 @@ Our guard of the stack also stands in place of one: guarded_memory.
 
 compared  Runs in a process of its own, since a fault can end it or never come
           back.
+called    Windows can tell Python that a function has used all of its stack. The
+          rule then says in its own words that the call did not end.
 """
 import ctypes
 import subprocess
@@ -96,17 +98,23 @@ class Library:
     def place(self, at):
         return ctypes.c_void_p(self.start + at)
 
+    def called(self, name, *given):
+        try:
+            return getattr(self.calls, name)(*given)
+        except OSError as error:
+            sys.exit('%s: %s: %s' % (STOPPED, name, error))
+
     def copied(self, name, to, at, count):
         wanted = bytearray(self.first)
         wanted[to:to + count] = self.first[at:at + count]
-        got = getattr(self.calls, name)(self.place(to), self.place(at), ctypes.c_size_t(count))
+        got = self.called(name, self.place(to), self.place(at), ctypes.c_size_t(count))
         over = ' over itself' if abs(at - to) < count and at != to else ''
         self.judged(name + over, '%d bytes from %d to %d' % (count, at, to), got, to, wanted)
 
     def filled(self, to, word, count):
         wanted = bytearray(self.first)
         wanted[to:to + count] = bytes([word & 255]) * count
-        got = self.calls.fill(self.place(to), ctypes.c_int(word), ctypes.c_size_t(count))
+        got = self.called('fill', self.place(to), ctypes.c_int(word), ctypes.c_size_t(count))
         self.judged('fill', '%d bytes at %d with %d' % (count, to, word), got, to, wanted)
 
     def judged(self, name, what, got, to, wanted):
@@ -118,13 +126,13 @@ class Library:
         one, other = bytearray(self.first[:count]), bytearray(self.first[:count])
         for _ in range(self.draw.below(3) if count else 0):
             other[self.draw.below(count)] = self.draw.below(256)
-        got = self.calls.order(bytes(one), bytes(other), ctypes.c_size_t(count))
+        got = self.called('order', bytes(one), bytes(other), ctypes.c_size_t(count))
         if (got > 0) - (got < 0) != (one > other) - (one < other):
             sys.exit('order %s: %d bytes' % (DIFFERENT, count))
 
     def measured(self, count):
         text = bytes(1 + self.draw.below(255) for _ in range(count))
-        if self.calls.length(text + b'\0' + self.first[:9]) != count:
+        if self.called('length', text + b'\0' + self.first[:9]) != count:
             sys.exit('length %s: %d bytes' % (DIFFERENT, count))
 
 
@@ -159,6 +167,8 @@ def holds(draw, world):
                               encoding='utf-8', timeout=60)
     except subprocess.TimeoutExpired:
         done = None
+    if done and 'Traceback (most recent call last):' in done.stderr:
+        world.tools.need_stand(done.returncode, done.stderr)
     claim(done and (DIFFERENT in done.stderr or 'lengths' in done.stdout), '%s: %s' % (
         STOPPED, done.stderr[-2000:] if done else 'no end in 60 s'))
     claim(done.returncode == 0, done.stderr[-2000:])

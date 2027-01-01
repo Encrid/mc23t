@@ -36,7 +36,8 @@ WORKS, STAYS = '%s works after a stop', 'a stop changes no file'
 FAULTS = {
     'a kept file is written in its place': (
         'core/files.py', 'part = own_name(path)',
-        "part = own_name(path)\n    path.write_text(text, encoding='utf-8')", WORKS % 'build'),
+        "part = own_name(path)\n    path.write_text(text, encoding='utf-8')", 'JSONDecodeError: ',
+        WORKS % 'build'),
     'the reader of C# is made in its place': ('syntax/csharp/csharp_program.py', '''\
         fresh = own_name(folder)
         try:

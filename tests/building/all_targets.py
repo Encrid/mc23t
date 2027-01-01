@@ -32,7 +32,10 @@ copied_cache
          The folder o of the cache of zig has what zig compiled for each
          project, so the C runtimes. The rule gives 1 target a processor that
          no other run has, so the first cache has no runtime for it. The cache
-         is a copy, so no other rule gets this runtime from here. The seeds
+         is a copy, so no other rule gets this runtime from here. zig locks a
+         file of the folder h while it reads it, for each rule that runs now.
+         Windows then refuses the copy. That file stays out, and fetch makes
+         again what it names. The seeds
          share the store of this copy, so 1 of them waits. The fault of
          --debug changes the processor of this machine in place of it. It is on
          Linux only, since that runtime takes minutes for Windows.
@@ -54,8 +57,8 @@ from core.own_writes import cleared
 from fetching.unpack import one_run
 from projects.claims import claim
 from projects.languages import LANGUAGES
-from projects.put_files import put_folder, put_text
-from projects.rule import need_zero
+from projects.put_files import put_copy, put_folder, put_text
+from projects.rule import copied_or_left, need_zero
 from projects.small_projects import draw_project
 from projects.toml_text import toml_text
 
@@ -252,7 +255,7 @@ def wrong_of(files, texts, rows, target):
 
 def copied_cache(real, cache):
     for name in ('h', 'b', 'o', 'z'):
-        put_folder(real / name, cache / name)
+        put_folder(real / name, cache / name, copy_function=copied_or_left if name == 'h' else put_copy)
 
 
 def linked_project(draw):

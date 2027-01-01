@@ -11,11 +11,12 @@ time limit begins again with each line of a process, since a slow machine needs
 minutes for all the answers together.
 
 READER   In a copy of the tools, MANY drawn checks each start a program that
-         reads its input to the end. The input is empty. If it held the next
-         requests, the program would take them, or wait for ever. These checks
-         do nothing more, so a slow machine is also far from PATIENCE. A run
-         for this claim alone ends after a third of it.
-         If this run has no end, the rule tells what each program of it waits
+         reads its input to the end. The input is empty. The rule writes all
+         requests and then ends them, so a program that gets them reads the next
+         ones and comes to an end too. It tells how many it got. Each request
+         begins with WIDE spaces, since the process reads more than 1 line at
+         once, and the rest must still be there.
+         If a process has no end, the rule tells what each program of it waits
          for, before it stops them.
 OWN      check_server empties the input at 1 place, and each program that a check
          starts takes that one. A tool can also state the input of a program.
@@ -41,7 +42,6 @@ import re
 import subprocess
 import sys
 import threading
-import time
 from pathlib import Path
 
 from checks.all_shown import PLANTS, documents
@@ -50,7 +50,9 @@ from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.made_headers import started_made
 from projects.put_files import put_text, send_data
+from projects.rule import OF_SYSTEM
 from projects.small_projects import draw_project
+from projects.states import until
 from projects.stuck_programs import stuck, with_stacks
 from projects.tools import LIMIT, need_ended
 
@@ -67,7 +69,7 @@ FAULTS = {
         'checks/check_server.py', '        need_turned(empty.fileno(), sys.stdin)\n', '        pass\n', READ),
     'a request that nobody takes stops the run': (
         'checks/check.py', '        with contextlib.suppress(OSError):\n            put_data(server.stdin',
-        '        with contextlib.suppress(KeyError):\n            put_data(server.stdin', LOST),
+        '        with contextlib.suppress(KeyError):\n            put_data(server.stdin', OF_SYSTEM, LOST),
     'a tool gives its own input to a program': (
         'core/tool_commands.py', 'stdin=subprocess.DEVNULL', 'stdin=sys.stdin', OWN),
     'a stop of a command ends only its own process': (
@@ -114,21 +116,22 @@ print(*servers.answer_to('license'), [servers.answer_to(one)[0] for one in ('lic
       servers.end_servers())
 '''
 STATE = re.compile(r'\b[\d.]+ s\b|^(?:the trees: |slangc: |waits for another run in ).*\n', re.M)
-MOST, PATIENCE, LINKED = 3, 90, 'docs/links.md'
+MOST, PATIENCE, LINKED, WIDE = 3, 90, 'docs/links.md', 1 << 15
 BEATEN, MANY = 20, 8
 
 
-def answers(world, root, order):
-    run, said, seen = world.tools.begin(root, 'check_server', given=subprocess.PIPE), [], -1
+def answers(world, tools, root, order, wide=0):
+    run, said, seen = tools.begin(root, 'check_server', given=subprocess.PIPE), [], -1
     reader = threading.Thread(target=lambda: said.extend(run.stdout), daemon=True)
     reader.start()
     with contextlib.suppress(OSError), run.stdin as given:
-        send_data(given, ''.join(json.dumps([name]) + '\n' for name in order).encode())
+        send_data(given, ''.join(' ' * wide + json.dumps([name]) + '\n' for name in order).encode())
     while reader.is_alive() and len(said) > seen:
         seen = len(said)
         reader.join(LIMIT)
     if reader.is_alive():
-        world.tools.over(run)
+        print('a process of the checks has no end: %s' % stuck(run.pid, world.place), flush=True)
+        tools.over(run)
     else:
         need_ended(run)
     found = ENDED.findall(b''.join(said).decode('utf-8', 'replace').replace('\r\n', '\n'))
@@ -139,7 +142,7 @@ def same(draw, world, root, names):
     first = draw.order(names)
     texts = {}
     for order in (first * 2, first[::-1]):
-        found = answers(world, root, order)
+        found = answers(world, world.tools, root, order)
         claim(len(found) == len(order), '%s: only %d of %d answers' % (SAME, len(found), len(order)))
         for name, text in zip(order, found):
             texts.setdefault(name, []).append(text)
@@ -160,17 +163,11 @@ def size_of(beats):
     return beats.stat().st_size if beats.is_file() else 0
 
 
-def until(happens):
-    end = time.monotonic() + PATIENCE
-    while not happens() and time.monotonic() < end:
-        time.sleep(0.05)
-
-
 def after_more(world, beats):
     mine = world.place / 'mine.txt'
     before = size_of(beats)
     with subprocess.Popen([sys.executable, '-c', BEATS, str(mine)], stdin=subprocess.DEVNULL) as other:
-        until(lambda: size_of(mine) >= BEATEN)
+        until(STOPPED, lambda: size_of(mine) >= BEATEN, other)
         other.kill()
     claim(size_of(mine) >= BEATEN, '%s: the program of the rule did not write' % STOPPED)
     return size_of(beats) - before
@@ -181,10 +178,10 @@ def stopped(draw, world, root, names):
     tools = with_checks(world, 'beaten', few, BEATER % (BEATS, beats.as_posix()))
     words = [word for name in few for word in ('--only', name)]
     run = tools.begin(root, 'check', *words, kind=Program)
-    until(lambda: size_of(beats) or run.poll() is not None)
+    until(STOPPED, lambda: size_of(beats), run)
     claim(size_of(beats), '%s: %s started no program' % (STOPPED, few))
     run.terminate()
-    until(lambda: run.poll() is not None)
+    until(STOPPED, lambda: False, run)
     status, more = run.poll(), after_more(world, beats)
     run.kill()
     said = tools.end(run)
@@ -195,16 +192,8 @@ def stopped(draw, world, root, names):
 def read(draw, world, root, names):
     few, word = draw.order(names)[:MANY], draw.word()
     tools = with_stacks(with_checks(world, 'tools', few, READER % word), world.place)
-    start, most = time.monotonic(), PATIENCE // 3 if world.aimed == READ else PATIENCE
-    run = tools.begin(root, 'check', *(part for one in few for part in ('--only', one)))
-    try:
-        said, waits = run.communicate(timeout=most)[0].decode('utf-8', 'replace'), ''
-    except subprocess.TimeoutExpired as late:
-        said, waits = (late.stdout or b'').decode('utf-8', 'replace'), stuck(run.pid, world.place)
-        tools.over(run)
-    print('%d checks took %.1f s' % (MANY, time.monotonic() - start), flush=True)
-    claim(said.replace('\r\n', '\n').count('%s 0\n' % word) == MANY and not waits, '%s: %s: %s\n%s' % (
-        READ, few, said[-2000:], waits))
+    found = answers(world, tools, root, few, WIDE)
+    claim(found == ['%s 0\n0' % word] * MANY, '%s: %s: %s' % (READ, few, found))
     return few
 
 
@@ -217,8 +206,7 @@ def own_inputs(world):
 
 
 def dead(world, root):
-    done = subprocess.run([sys.executable, '-c', DEAD, str(world.tools.home / 'src' / 'code'), str(root)],
-                          capture_output=True, encoding='utf-8', env=world.tools.env(root), timeout=PATIENCE)
+    done = world.tools.stand(DEAD, world.tools.home / 'src' / 'code', root, env=world.tools.env(root), timeout=PATIENCE)
     claim(re.search(r'^1 the process of the check ended with .+\n \[0, 1\] \[\]$', done.stdout), '%s: %s%s' % (
         LOST, done.stdout[-900:], done.stderr[-900:]))
 

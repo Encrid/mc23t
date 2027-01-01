@@ -14,9 +14,10 @@ from pathlib import Path
 
 from core.own_writes import data_written
 from instrumenting.c import branch_probes, branch_writer, code_rewriter, counted_calls, measured_branches
-from instrumenting.c import refused_calls, unmeasured_files
+from instrumenting.c import refused_calls
 from instrumenting.c.language_forms import Forms
 from instrumenting.copied_trees import new_tree
+from instrumenting.unmeasured_files import CONDITION
 
 BUILT = {'malloc': 'nullptr', 'calloc': 'nullptr', 'realloc': 'nullptr', 'aligned_alloc': 'nullptr',
          'strdup': 'nullptr', 'strndup': 'nullptr', 'GetProcAddress': 'nullptr', 'dlsym': 'nullptr'}
@@ -24,7 +25,7 @@ DROPPED = ()
 HOLD = True
 FORMS = Forms('c', ('.h',), 'mtc_h%d_', '', (), branch_probes.walked, code_rewriter.found,
               lambda layer, declared: layer, branch_writer.TOP, branch_writer.MAP, branch_writer.WRAPS,
-              unmeasured_files.CONDITION)
+              CONDITION)
 
 
 def changed_copy(config, values, change, forms=FORMS):

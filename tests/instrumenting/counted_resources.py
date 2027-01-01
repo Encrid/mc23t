@@ -18,8 +18,10 @@ SHARP    C# has objects with Dispose, and functions that an event holds. An
          can go into another one, which frees it, or leaves it open, or ends with
          an error before it owns it. A class of the project does the same with its
          `base`: its body can end with an error, also after it disposed itself.
-         Another thread can also free the object while it goes into a constructor.
-         Its fault waits for that, since a false variant has only 1 processor.
+         Another thread can also free the object after it went into a constructor.
+         The first question for the format of the writer orders that, and waits
+         for its end. The fault asks between its look at the object and its write,
+         so the object comes back then. Else the program asks later.
          If .NET makes such a class, no `new` shows that its constructor ended.
          A writer of JSON frees nothing, and nothing
          in .NET says so. If the object stays in the last 3 of these cases, the
@@ -32,9 +34,11 @@ ACTS     For each letter: the kind, what it adds, and what the place holds then.
          An act on a place needs what it holds.
 FORCED   The acts of some cases of each program, so each seed has a kept text, a
          block that comes back, and a value that nobody took.
-both     A program of C# and one of C write into the file of 1 case at the same
-         time. Its fault makes each program of C# wait 3 s, so a run for BOTH has
-         only this case and 1 more of each language.
+both     2 programs of C# and one of C write into the file of 1 case. The word `?`
+         makes a program of C# wait, and the one of C starts and ends in that
+         time: TOGETHER. So its counts stand between the first line of the others
+         and their last one. A run for BOTH has only this case and 1 more of each
+         language.
 NONE     Its case is a program of Python, so no code that counts runs.
 RAN      Each language has a case that takes nothing.
 alone    Only C# has events and objects, and it has resources too. So a fault that
@@ -63,7 +67,7 @@ from projects.toml_text import toml_text
 DIFFER = 'the report of the leaks'
 PLACED = 'the report %s the place where an object can have got another owner'
 LOST, STATUS = 'the report of the leaks is there', 'the run is red if a case is wrong'
-BOTH = '2 programs that end at the same time both tell their counts'
+BOTH = 'programs that run at the same time all tell their counts'
 NONE = 'a run whose cases reach no counted file is red'
 RAN = 'a program that takes nothing has its counted files in the counts'
 TOLD = 'the report %s a program whose counts never came'
@@ -73,8 +77,7 @@ VERBS = {'keeps': 'keeps', 'gives': 'gives back', 'calls': 'takes with 0 bytes'}
 CLAIMS = (*('%s %s %s that a case %s' % (DIFFER, how, thing, verb) for how in ('lacks', 'has also')
             for thing in THINGS for verb in VERBS.values()), *(PLACED % how for how in ('lacks', 'has also')), LOST,
           STATUS, NONE, RAN, *(TOLD % how for how in ('lacks', 'has also')), EARLY, BOTH)
-OPENS = '\t\tusing FileStream file = LockedFile.Open( path );\n'
-ENDS = '\t\tusing StreamWriter lines = new( file );\n\t\tint row = 0;\n\n\t\tfile.Position = file.Length;\n'
+SORTS = '\t\tArray.Sort( _rows, Compare );'
 FAULTS = {
     'a file of C and C++ does not tell that it began': (
         'instrumenting/c/code_rewriter.py', '    if (%(p)sinto)\n', '    if (%(p)sinto && !%(p)sname[0])\n',
@@ -118,11 +121,12 @@ FAULTS = {
     'strdup takes no memory': ('instrumenting/c/counted_calls.py', "'aligned_alloc', 'strdup', 'strndup'), ('take'",
                                "'aligned_alloc', 'strndup'), ('take'", DIFFER + ' lacks a memory that a case keeps'),
     'a program of C# writes its counts where another one wrote': (
-        'instrumenting/runtime/csharp/CountPage.cs', OPENS + ENDS,
-        '\t\tlong end = File.Exists( path ) ? new FileInfo( path ).Length : 0L;\n'
-        '\t\tSystem.Threading.Thread.Sleep( 3000 );\n' + OPENS + ENDS.replace(
-            'file.Position = file.Length', 'file.SetLength( end );\n\t\tfile.Position = end'),
-        BOTH),
+        'instrumenting/runtime/csharp/CountPage.cs', SORTS,
+        '\t\tbyte[] all = new byte[file.Length];\n\t\tfile.Position = 0;\n\t\tfile.ReadExactly( all );\n'
+        '\t\tstring text = System.Text.Encoding.UTF8.GetString( all );\n'
+        '\t\tint own = text.LastIndexOf( "began " + typeof( CountPage ).Assembly.GetName().Name + "\\n",\n'
+        '\t\t\tStringComparison.Ordinal );\n\t\tfile.SetLength( text.IndexOf( \'\\n\', own ) + 1 );\n'
+        '\t\tfile.Position = file.Length;\n' + SORTS, BOTH),
     'an event of C# keeps nothing': ('syntax/csharp/change/Pairs.cs',
                                      'SyntaxKind.AddAssignmentExpression ) ? 1 : -1',
                                      'SyntaxKind.AddAssignmentExpression ) ? 0 : 0',
@@ -158,10 +162,11 @@ FAULTS = {
         DIFFER + ' lacks an object that a case keeps'),
     'an object that another thread frees comes back': (
         'instrumenting/runtime/csharp/Counts.cs', '!_held.TryUpdate( value, one with { Place = place }, one )',
-        '(SpinWait.SpinUntil( () => !_held.ContainsKey( value ), 5 ) | true)\n'
-        '\t\t\t&& (_held[value] = one with { Place = place }).Path.Length < 0', PLACED % 'has also'),
+        '(((value as System.IO.TextWriter)?.FormatProvider.GetFormat( typeof( Counts ) ) is not null)\n'
+        '\t\t\t| ((_held[value] = one with { Place = place }).Path.Length < 0))', PLACED % 'has also'),
     'a switch with no section ends the tools': (
-        'syntax/csharp/change/Switches.cs', 'node.Sections.Count > 0 && ', '', LOST),
+        'syntax/csharp/change/Switches.cs', 'node.Sections.Count > 0 && ', '',
+        'Specified argument was out of the range of valid values.', LOST),
     'Close gives nothing back': (
         'syntax/csharp/change/Resources.cs', 'name.Identifier.Text == "Close"', 'name.Identifier.Text == "Closed"',
         DIFFER + ' has also an object that a case keeps'),
@@ -392,42 +397,37 @@ SHARP_DOORS = '''
 		return fits ? "a door" : null;
 	}}
 
-	private static void Wait{title}( ref int count, int least )
+	private sealed class Order{title} : IFormatProvider
 	{{
-		for ( int turn = 1; Volatile.Read( ref count ) < least; turn++ )
+		private readonly Action _free;
+		private int _asked;
+
+		public Order{title}( Action free )
 		{{
-			if ( turn % 1000 == 0 )
+			_free = free;
+		}}
+
+		public object? GetFormat( Type? formatType )
+		{{
+			if ( Interlocked.Exchange( ref _asked, 1 ) == 0 )
 			{{
-				Thread.Yield();
+				Thread other = new( () => _free() );
+
+				other.Start();
+				other.Join();
 			}}
+			return null;
 		}}
 	}}
 
 	public static void Race{title}()
 	{{
-		StringWriter[] all = new StringWriter[2000];
-		int count = 0;
-		int freed = 0;
-		Thread other = new( () =>
-		{{
-			for ( int at = 0; at < all.Length; at++ )
-			{{
-				Wait{title}( ref count, at + 1 );
-				all[at].Dispose();
-				Volatile.Write( ref freed, at + 1 );
-			}}
-		}} );
+		StringWriter[] all = new StringWriter[1];
+		Order{title} order = new( () => all[0].Dispose() );
 
-		other.Start();
-		for ( int at = 0; at < all.Length; at++ )
-		{{
-			all[at] = new StringWriter();
-			Volatile.Write( ref count, at + 1 );
-			Thread.SpinWait( at % 40 );
-			using IndentedTextWriter one = new( all[at] );
-			Wait{title}( ref freed, at + 1 );
-		}}
-		other.Join();
+		all[0] = new StringWriter( order );
+		using IndentedTextWriter one = new( all[0] );
+		_ = order.GetFormat( null );
 	}}
 
 	private static async Task<Stream> Read{title}()
@@ -492,6 +492,12 @@ SHARP_MAIN = '''
 			if ( word[0] == '!' )
 			{{
 				End();
+			}}
+			if ( word[0] == '?' )
+			{{
+				Console.WriteLine( "waits" );
+				_ = Console.In.ReadLine();
+				continue;
 			}}
 			held[at] = word[0] < 'A' ? Take( word[0], held[at] ) : word[0] < 'a' ? Act( word[0], held[at] )
 				: {title}.Act( word[0], held[at] );
@@ -762,7 +768,7 @@ def project_of(draw, languages, parts):
                   for letters in FORCED['csharp' if language == 'csharp' else 'c'] if 'kept' in parts]
         cases += [(name, language, case) for case in untold(draw, name, language) if 'told' in parts]
     run = {'csharp': ['{csharp_run}', '{out}/%s.dll'], TOGETHER: [
-        '{python}', '-c', TOGETHER, '{csharp_run}', '{out}/%s.dll' % names['csharp'], 'm0', '{out}/%s{exe}']}
+        '{python}', '-c', TOGETHER, '-', '{csharp_run}', '{out}/%s.dll' % names['csharp'], 'm0', '?0', '{out}/%s{exe}']}
     cases += [(name, TOGETHER, both(draw)) for language, name in names.items() if language != 'csharp']
     artifacts = [one for one in artifacts if 'told' in parts or one['name'] in names.values()]
     files['.toolchain/config/artifacts.toml'] = toml_text({'artifact': artifacts}) + toml_text({'leaks': leaks})

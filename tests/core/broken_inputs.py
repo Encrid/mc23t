@@ -16,6 +16,10 @@ CRASHED  The words of a crash, in Python, C# and zig.
 SHUT     The file of the cases is a folder. Each reader must say it.
 FORCED   2 turns with a command that reads, or does not read, what is broken. So a
          tool that does not look at the form of a value always shows it.
+TYPES    A tool that takes the false form is green, or it crashes at its first use
+         of the value. Which of them comes, the draw says. So a run for 1 claim
+         has only the turns of that claim, and ends at the first wrong answer. The
+         forced turn comes first, and there the tool is green.
 SPEAKERS Commands that write a line also for a good project.
 drawn    A value of the right form with a content that means nothing. The forms
          are those of the tools, so a new key is in the draw at once.
@@ -29,6 +33,7 @@ import tomllib
 from core import forms
 from projects.claims import claim
 from projects.put_files import put_data, put_text
+from projects.rule import OF_SYSTEM
 from projects.small_projects import draw_project, files_of
 from projects.toml_text import toml_text
 
@@ -38,18 +43,18 @@ LOCK, UNREAD = 'a lock that the system refuses is named', 'an output that nobody
 FAULTS = {
     'a file that is no text stops the tool': (
         'core/files.py', 'except UnicodeDecodeError as error:', 'except ZeroDivisionError as error:',
-        CRASH % 'no text'),
+        'UnicodeDecodeError: ', CRASH % 'no text'),
     'a value with another form reaches the tools': (
         'core/settings.py', '        if found:\n            die(found)\n', '', TYPE),
     'a case with another form reaches the tools': (
         'core/settings.py', "known(toml_of(root / path, path)[0], 'file of cases', path)",
-        'toml_of(root / path, path)[0]',
+        'toml_of(root / path, path)[0]', "KeyError: 'run'",
         CRASH % 'a case with no run'),
     'a folder of cases counts as no file': (
         'core/settings.py', '        if path.is_dir():\n', '        if False:\n', HIDDEN),
     'a file that the system refuses stops the tool': (
         'core/tool_runs.py', 'except OSError as error:\n        return refused',
-        'except ZeroDivisionError as error:\n        return refused', LOCK),
+        'except ZeroDivisionError as error:\n        return refused', OF_SYSTEM, LOCK),
     'nobody reads the output': (
         'commands.py', 'sys.exit(status if output_read() else 1)', 'sys.exit(status)', UNREAD)}
 VALUES = ('', 'a b', '../..', '{none}', 'x' * 300, 0, -1, 2.5, True, [], [''], [[]], [1], ['{out'], {},
@@ -63,13 +68,13 @@ COMMANDS = ('build', 'test', 'pack', 'clean', 'layers', 'project_layout', 'style
 READERS = ('test', 'stated_names', 'handwritten_tests', 'project_layout')
 CRASHED = re.compile(r'Traceback \(most recent|Unhandled exception|panic: |^\s+File ".+", line \d+|'
                      r'Exception ignored', re.M)
-TYPES = 'a type', 'a commit that is a table'
+TYPES, NAMED = ('a commit that is a table', 'a type'), 'a refusal names the input'
 FORCED = {'a commit that is a table': 'layers', 'a case with no run': 'handwritten_tests'}
 SPEAKERS = ('layers', 'project_layout', 'compiler_flags', 'license')
 TURNS = (*WHOLE, SHUT, *FORCED, 'a type',
          'an option', 'a new key', 'a new key', 'a value', 'a value', 'a value', 'a case', 'a case', 'a case')
 CLAIMS = (*(CRASH % turn for turn in dict.fromkeys(TURNS) if turn not in TYPES), TYPE, HIDDEN, LOCK, UNREAD,
-          'a refusal names the input')
+          NAMED)
 TEXTS = ('none', '../..', '{none}', 'x' * 300, '/none/a', '**/*', 'a b')
 PLAIN = {forms.COUNT: (1, 3, 10 ** 9), forms.NUMBER: (0, 1, -1, 10 ** 9), forms.SIZE: (0.001, 7, 10 ** 9),
          forms.YES: (True, False), forms.PATTERN: ('none', '.*', '(a)'), forms.TABLE: ({}, {'none': 'none'}),
@@ -214,6 +219,18 @@ def locked(draw, world, root):
         '%s: %s ended with %d: %s' % (LOCK, command, said.status, said.text[-600:])]
 
 
+def wrong_answer(turn, what, command, said, names):
+    told = '%s: %s ended with %d: %s' % (what, command, said.status, said.text[-900:])
+    crashed = CRASHED.search(said.text) or said.status not in (0, 1, 2)
+    if turn in TYPES and (crashed or not said.status):
+        return ['%s: %s' % (TYPE, told)]
+    if crashed:
+        return ['%s: %s' % (CRASH % turn, told)]
+    if turn == SHUT and not (said.status and CASES in said.text):
+        return ['%s: %s' % (HIDDEN, told)]
+    return [NAMED + ': ' + told] if said.status and not any(name in said.text for name in names) else []
+
+
 def holds(draw, world):
     project = draw_project(draw)
     root, texts, said_all = world.folder('project', project), files_of(project), []
@@ -221,17 +238,11 @@ def holds(draw, world):
     for turn in TURNS:
         what, words, names = broken(draw, root, texts, turn)
         command = FORCED.get(turn) or draw.pick(READERS if 'tests/cases/' in what else COMMANDS)
-        said = world.run(root, command, *words)
-        said_all.append((what, command, said.status))
-        crashed = CRASHED.search(said.text) or said.status not in (0, 1, 2)
-        if turn in TYPES and (crashed or not said.status):
-            found.append('%s: %s: %s ended with %d: %s' % (TYPE, what, command, said.status, said.text[-900:]))
-        elif crashed:
-            found.append('%s: %s: %s ended with %d: %s' % (CRASH % turn, what, command, said.status, said.text[-900:]))
-        elif turn == SHUT and not (said.status and CASES in said.text):
-            found.append('%s: %s ended with %d: %s' % (HIDDEN, command, said.status, said.text[-900:]))
-        elif said.status and not any(name in said.text for name in names):
-            found.append('a refusal names the input: %s: %s: %s' % (what, command, said.text[-300:]))
+        if world.aimed in ('', NAMED, CRASH % turn, TYPE if turn in TYPES else HIDDEN if turn == SHUT else ''):
+            said = world.run(root, command, *words)
+            said_all.append((what, command, said.status))
+            found += wrong_answer(turn, what, command, said, names)
+        claim(not (world.aimed and found), *found)
         for name in texts:
             if (root / name).is_dir():
                 shutil.rmtree(root / name)

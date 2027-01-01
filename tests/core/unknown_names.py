@@ -41,7 +41,7 @@ FAULTS = {
         FILE),
     'a wrong root gets a folder': ('commands.py', '        need_project(stated.resolve())\n', '        pass\n', PLACE),
     'the debug build changes each variable': (
-        'core/settings.py', "if name not in tools['debug'] and (", 'if False and (', TAKEN),
+        'core/settings.py', "if name not in tools['debug'] and (", 'if False and (', 'TypeError: ', TAKEN),
     'a source or a program gets each name': (
         'core/variables.py', 'if values.setdefault(name, value) != value:', 'if values.update({name: value}):', TAKEN)}
 PROJECT, ARTIFACTS, CASES = '.toolchain/project.toml', '.toolchain/config/artifacts.toml', 'tests/cases/main.toml'

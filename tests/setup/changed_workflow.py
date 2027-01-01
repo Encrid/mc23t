@@ -141,7 +141,7 @@ FAULTS = {
         OWN, "if values.get(key, '') != wanted]", 'if False]', FOUND % 'another runner'),
     'a row in another order is not compared': (
         OWN, r'(\S+)[ \t]*\n((?:\1 .*\n|[ \t]*\n)*)',
-        r'(\S+)[ \t]*\n((?: +runner: .*\n +architecture: .*\n(?: +llvm: .*\n)?)?)',
+        r'(\S+)[ \t]*\n((?: +share: .*\n +of: .*\n +runner: .*\n +architecture: .*\n(?: +llvm: .*\n)?)?)',
         FOUND % 'another runner after its processor'),
     'a key with a wrong name is no fault': (
         OWN, 'if keys[-1] not in known_keys(keys)]', 'if False]', FOUND % 'a key with a wrong name'),

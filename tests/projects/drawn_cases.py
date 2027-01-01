@@ -14,7 +14,8 @@ ROWS     A crash gives the whole table 1 line. A row that ends the program with
 STOPS    Statuses of a program that somebody ended. They count only if a claim
          names the status.
 several  A program sees the first file of a step last. So when it is there, the
-         others are there too.
+         others are there too. COUNTED is beside the first file when the program
+         has counted them.
 Shape    What a case must have, so that 1 thing alone is wrong in it.
 """
 import dataclasses
@@ -26,7 +27,7 @@ ROWS = 5
 REFUSED = ('Traceback (most recent call last):', 'runtime error: ', 'Assertion failed: ')
 STOPS = (129, 130, 137, 143)
 SPEAKER, WORDS = 'tests/speaker.py', 'tests/words.txt'
-PLACED, PORT = 'placed.txt', 'port.txt'
+PLACED, PORT, COUNTED = 'placed.txt', 'port.txt', '.counted'
 
 
 class Case:
@@ -72,7 +73,7 @@ def hear(case):
 
 def several(case):
     ready, names = case.draw.word(), ['{case}/%s.txt' % case.draw.word() for _ in range(3)]
-    return (['say=' + ready, 'meet=' + names[0], 'there=' + '|'.join(names)],
+    return (['say=' + ready, 'meet=' + names[0], 'there=' + '|'.join(names), 'make=%s%s=' % (names[0], COUNTED)],
             [ready, 'met', 'there 3'], [{'wait': ready, 'put': dict.fromkeys(names, WORDS)}])
 
 

@@ -20,8 +20,8 @@ leb             A number as an unsigned LEB128, the form of the numbers of
 copy_file       The owner can write the copy, so that a later build replaces
                 it. The execute bits stay.
 moved           The path of a file in a changed copy of the sources.
-made_source     A source that a command made before the build. An artifact of
-                the same build cannot make it.
+made_source     A source in {out}: a step of this build makes it, or a command
+                made it before. made_sources says what its compile waits for.
 shadowed        A made header that a compile cannot reach, because a header
                 with the same name comes first. The case of the letters does
                 not count, as on Windows, so each machine answers the same.

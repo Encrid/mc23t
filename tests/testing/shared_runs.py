@@ -19,7 +19,6 @@ OWN     The matrix of the tools themselves. For each target, its rows must have
         each group of their own cases 1 time.
 """
 import re
-import subprocess
 import sys
 
 from projects.claims import claim, need_refusal
@@ -82,8 +81,7 @@ def groups_in(said, groups):
 def own_groups(world):
     flow = (world.tools.home / '.github' / 'workflows' / 'toolchain.yml').read_text(encoding='utf-8')
     words = [word for target, share, of in ROW.findall(flow) for word in (target, '%s/%s' % (share, of))]
-    done = subprocess.run([sys.executable, '-c', LISTS, str(world.tools.home / 'src' / 'code'), str(HERE), *words],
-                          capture_output=True, encoding='utf-8')
+    done = world.tools.stand(LISTS, world.tools.home / 'src' / 'code', HERE, *words)
     wanted = sorted(path.relative_to(HERE / 'tests' / 'cases').with_suffix('').as_posix()
                     for path in (HERE / 'tests' / 'cases').glob('*/*.toml'))
     found = {}
