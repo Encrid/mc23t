@@ -14,12 +14,16 @@
 	DropResult   A condition cannot stand alone on a line.
 	IsListed     A test can make the same calls, and these are never refused.
 	Check        A form that the change cannot write.
+	CheckValue   The compiler would name a wrong value at a line of the copy. So
+	             the same compiler looks here if the value fits the call.
 
 ===============================================================================
 */
 
 using System;
 using System.Diagnostics;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Syntax;
@@ -121,7 +125,7 @@ public static class Refusals
 			if ( one.Call == Calls.GetName( node ) )
 			{
 				SayTest( node, one.Key, draft );
-				SayValue( one, draft );
+				SayValue( node, one, draft );
 			}
 		}
 		Debug.Assert( draft.IsBefore( node.SpanStart ), "the call itself follows" );
@@ -154,11 +158,37 @@ public static class Refusals
 		draft.Say( "{ " );
 	}
 
-	private static void SayValue( Result one, Draft draft )
+	private static void CheckValue( ExpressionSyntax node, Result one, Draft draft )
+	{
+		ExpressionSyntax value = SyntaxFactory.ParseExpression( one.Value );
+		ITypeSymbol? type = draft.Model.GetTypeInfo( node ).Type;
+
+		Debug.Assert( one.Value.Length > 0, "an empty result has a fault of its own" );
+		if ( value is ThrowExpressionSyntax thrown )
+		{
+			value = thrown.Expression;
+			type = draft.Model.Compilation.GetTypeByMetadataName( "System.Exception" );
+		}
+		if ( value.IsKind( SyntaxKind.NullLiteralExpression ) )
+		{
+			return;
+		}
+		if ( value.ContainsDiagnostics || type is null
+			|| !draft.Model.ClassifyConversion( node.SpanStart, value, type ).IsImplicit )
+		{
+			draft.Refuse( "copy [fail.calls] gives '{name}' a result that this call cannot have", one.Key );
+		}
+	}
+
+	private static void SayValue( ExpressionSyntax node, Result one, Draft draft )
 	{
 		if ( one.Value.Length == 0 )
 		{
 			draft.Refuse( "copy '{name}' has a result, and its value in [fail.calls] is empty", one.Call );
+		}
+		else
+		{
+			CheckValue( node, one, draft );
 		}
 		draft.Say( " ? " );
 		draft.Say( one.Value == "null" ? "default!" : one.Value );
@@ -167,9 +197,14 @@ public static class Refusals
 
 	private static void SayLine( ExpressionSyntax node, Result one, Draft draft )
 	{
+		Debug.Assert( IsVoid( node, draft ), "a call with a result becomes a condition" );
 		if ( !one.Value.StartsWith( "throw ", StringComparison.Ordinal ) )
 		{
 			draft.Refuse( "copy '{name}' has no result, and its value in [fail.calls] does not throw", one.Call );
+		}
+		else
+		{
+			CheckValue( node, one, draft );
 		}
 		draft.Say( "if ( " );
 		SayTest( node, one.Key, draft );

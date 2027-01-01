@@ -12,6 +12,9 @@ STATE         What 1 source keeps between 2 calls. The code for it is in
 WRAP          A failed call never reaches the system, so it takes nothing. A
               call of a part that the case does not name has no number, else
               a sweep would end at it.
+GIVEN         A result is a text of a setting, and the compiler can refuse it.
+              So its line has the name of the setting. After it, the lines have
+              the name of the place, and not of a file.
 loader_body   A call can come from GetProcAddress or dlsym. The program then
               gets a function that can fail too. Its place has the function
               that asked for it.
@@ -45,7 +48,8 @@ SAID = 'the plan of the refused calls names %s, and %s\\n'
 WRONG = '    mtc_plan_require(!mtc_plan_is_named(" %(n)s%(o)s")%(s)s, "%(t)s");\n'
 GIVEN = ('    if (mtc_fq == mtc_fs_%(n)s[%(i)d] || mtc_refused_is_now("%(p)s", "%(w)s")) {\n'
          '        mtc_plan_tell();\n        mtc_refused_end(&mtc_own, "%(p)s", "%(n)s");\n'
-         '        return (%(v)s);\n    }\n')
+         '#line 1 "[fail.calls] gives %(s)s for %(n)s"\n        return (%(v)s);\n'
+         '#line 1 "the refused call %(p)s"\n    }\n')
 MINE = ('#ifndef __wasm__\n[[gnu::constructor]]\n#endif\nstatic void mtc_fread(void)\n{\n'
         '    mtc_own.is_own = mtc_plan_is_for("%s");\n    if (!mtc_own.is_own)\n        return;\n')
 BEGIN = '    mtc_refused_begin(&mtc_own, "%(p)s", %(r)s, "%(t)s");\n'
@@ -62,6 +66,10 @@ LOADED = '''    if (a1 && !strcmp((const char *)a1, "%(i)s")) {
 '''
 
 
+def line_words(text):
+    return ' '.join(text.split()).replace('\\', '\\\\').replace('"', '\\"')
+
+
 def result_words(name, value):
     return [key.partition(':')[1:] for key, _ in named_results(name, value)]
 
@@ -76,7 +84,7 @@ def results_said(name, value):
 def wrapper_body(name, value, place, call, form=WRAP):
     words = [' ' + word if word else '' for _, word in result_words(name, value)]
     results = '"%s"' % ''.join(words) if value != '' else 'nullptr'
-    given = ''.join(GIVEN % {'n': name, 'i': at, 'p': place, 'w': word, 'v': text}
+    given = ''.join(GIVEN % {'n': name, 'i': at, 'p': place, 'w': word, 'v': text, 's': line_words(text)}
                     for at, (word, (_, text)) in enumerate(zip(words, named_results(name, value))))
     begin = BEGIN % {'p': place, 'r': results, 't': SAID % (place, results_said(name, value))}
     return form % {'n': name, 'p': place, 'b': begin, 'g': given, 'c': call}
