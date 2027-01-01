@@ -17,6 +17,10 @@ RULE    The programs start in 2 ways: alone, and in a group of the tools. Each
         one has less than the limit, so only the sum shows it. The parent of the
         first one ends at once. A group of the tools would then take the lost
         program, so the rule makes the group after that.
+SHARES  On Linux, the guard starts the rule again in bwrap with the same variables.
+        The stand does that on each system: its guard starts the same words
+        again. Then it says how many processors a build and a check get. It ends
+        with 2, so the rule removes nothing.
 sealed  The guard asks that nobody can write beside it, and the copy is in the
         folder of the case. So its folder refuses new files for that time.
 QUICK   Each program holds the output of the stand for ALONE seconds. So 1 that
@@ -30,15 +34,25 @@ import sys
 import time
 
 from projects.claims import claim
-from projects.tools import need_program
+from projects.put_files import put_text
+from projects.tools import HERE, need_program
 
 OVER_IT = 'a rule whose programs take more than the limit together ends with 2 and says so'
 GONE = 'no program of a rule that took too much stays'
 FITS, HALF = 'a rule that takes less than the limit ends as it wants', \
     'the limit is half of a small machine, and the same number for each large one'
-CLAIMS = OVER_IT, GONE, FITS, HALF
+PARTS = 'the seeds of a rule share at most 4 processors 1 time, and a check gets all of these'
+CLAIMS = OVER_IT, GONE, FITS, HALF, PARTS
 OWN, GUARD = '../../tests/projects/memory_limit.py', '../../tests/projects/guard.py'
+JUDGE, RUNS = '../../tests/projects/rule.py', '../../tests/projects/tools.py'
 FAULTS = {
+    'the processors are divided before the guard too': (
+        JUDGE, '    guarded(case, stores_of(rule, store))\n',
+        '    shared_out(len(numbers))\n    guarded(case, stores_of(rule, store))\n', PARTS),
+    'each seed gets all processors': (JUDGE, '    shared_out(len(numbers))\n', '', PARTS),
+    'a rule uses each processor of a large machine': (
+        JUDGE, 'whole = min(MOST, os.cpu_count() or 1)', 'whole = os.cpu_count() or 1', PARTS),
+    'a check gets only the part of its seed': (RUNS, 'words[0] in CHECKS else {}', 'words[0] in () else {}', PARTS),
     'the guard holds no memory': (GUARD, '    memory_held()\n', '', OVER_IT),
     'the limit is a quarter of what it says': (
         OWN, 'min(memory_of_machine() // PART,', 'min(memory_of_machine() // PART // 4,', FITS),
@@ -100,6 +114,26 @@ for size in map(int, sys.argv[3:]):
     memory_limit.memory_of_machine = lambda: size
     memory_limit.memory_held()
 '''
+SHARES = '''import os, subprocess, sys
+sys.path[:0] = sys.argv[1:3]
+sys.path += [sys.argv[1] + '/projects', sys.argv[3]]
+from pathlib import Path
+from projects import rule, tools
+words = sys.argv[4:]
+def guarded(*_):
+    if 'in_bwrap' not in sys._xoptions:
+        sys.exit(subprocess.run([sys.executable, '-X', 'in_bwrap', *sys.orig_argv[1:]]).returncode)
+def asked(*_):
+    started = tools.Tools(Path(words[2]))
+    told = [started.begin(words[3], one, kind=lambda argv, env, **how: Told(env)) for one in ('build', 'check')]
+    print(*(one.count for one in told))
+    return 2
+class Told:
+    def __init__(self, env):
+        self.count = env['PYTHON_CPU_COUNT']
+rule.guarded, rule.asked, sys.argv = guarded, asked, ['rule.py', *words]
+sys.exit(rule.main())
+'''
 SIZES = 2 << 30, 64 << 30, 512 << 30
 
 
@@ -156,7 +190,25 @@ def ended(draw, world, tools, share, seconds):
     return status, end, late, '%s steps, %d: %s' % (steps, status, said[-900:])
 
 
+def parts_told(draw, world):
+    world.place.mkdir(parents=True, exist_ok=True)
+    for here in draw.order(range(1, 17))[:3]:
+        number, seeds = 1 + draw.below(5), world.place / 'seeds.txt'
+        put_text(seeds, ''.join('%d\n' % one for one in range(number)))
+        said = world.tools.stand(
+            SHARES, *paths_of(world.tools), HERE / 'tests', 'testing/limited_memory', seeds, world.place / 'build',
+            world.place / 'case', ends=(2,),
+            env={**world.tools.env(world.place), 'PYTHON_CPU_COUNT': str(here)}).stdout.split()
+        whole = min(4, here)
+        claim(said == [str(max(1, whole // min(4, number))), str(whole)], '%s: %s for %d seeds and %d processors' % (
+            PARTS, said, number, here))
+
+
 def holds(draw, world):
+    if world.aimed in ('', PARTS):
+        parts_told(draw.inner('parts'), world)
+    if world.aimed == PARTS:
+        return PARTS
     if world.aimed in ('', HALF):
         seen, small_one, *large = map(int, world.tools.stand(LIMIT, *paths_of(world.tools), *SIZES).stdout.split())
         claim(abs(seen / memory_here() - 1) < 0.01 and 2 * small_one == SIZES[0] and len({*large}) == 1

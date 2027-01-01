@@ -9,7 +9,7 @@ whole PC 1 time, with all that the person had open.
 MOST         The limit for each system. A person can have other programs open, so
              half of a large machine is too much for a rule. It is a fixed number,
              since free memory would let another program decide the result. The
-             highest peak of a good rule was 5.8 GB on Windows and 0.9 GB on Linux,
+             highest peak of a good rule was 5.8 GB on Windows and 1.0 GB on Linux,
              also with its faults. So the limit is at least 1.3 times that. Measure
              it again after a new zig or a new WIDTH or MOST of rule.py, and if a
              rule ends with this fault and no program of it loops.
