@@ -72,6 +72,6 @@ def tests_reading(root, headers):
     return lambda source, command: source.startswith('tests/') and reads(root, command, headers, memo)
 
 
-def rows_of(config, values, missing):
+def told_rows(config, values, missing):
     other = missing and missing & elsewhere(config, values)
     return {path: [{'kind': ELSEWHERE if path in other else UNPROBED, 'line': 0, 'col': 0}] for path in sorted(missing)}

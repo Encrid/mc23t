@@ -13,19 +13,19 @@ with a byte 0, and the names of the parts follow it.
 
 ===============================================================================
 */
-#ifndef C23_PLAN_WASM_H
-    #define C23_PLAN_WASM_H
+#ifndef MTC_PLAN_WASM_H
+    #define MTC_PLAN_WASM_H
 
     #include <stdint.h>
 
     #include "area.h"
 
-[[nodiscard]] static inline char *c23_plan_get(void)
+[[nodiscard]] static inline char *mtc_plan_get(void)
 {
-    return (c23b_plan);
+    return (mtc_plan);
 }
 
-[[nodiscard]] static inline const char *c23_plan_find(const char *all,
+[[nodiscard]] static inline const char *mtc_plan_find(const char *all,
     const char *key)
 {
     for (; *all; all++) {
@@ -39,16 +39,16 @@ with a byte 0, and the names of the parts follow it.
     return (nullptr);
 }
 
-static inline void c23_plan_require(bool is_right,
+static inline void mtc_plan_require(bool is_right,
     [[maybe_unused]] const char *said)
 {
     if (!is_right)
         __builtin_trap();
 }
 
-[[nodiscard]] static inline int64_t c23_plan_get_number(const char *key)
+[[nodiscard]] static inline int64_t mtc_plan_get_number(const char *key)
 {
-    const char *at = c23_plan_find(c23b_plan, key);
+    const char *at = mtc_plan_find(mtc_plan, key);
     int64_t number = 0;
 
     while (at && *at >= '0' && *at <= '9')
@@ -56,13 +56,13 @@ static inline void c23_plan_require(bool is_right,
     return (number);
 }
 
-[[nodiscard]] static inline bool c23_plan_is_for(const char *parts)
+[[nodiscard]] static inline bool mtc_plan_is_for(const char *parts)
 {
-    const char *part = c23b_plan;
+    const char *part = mtc_plan;
 
     while (*part)
         part++;
-    return (!part[1] || c23_plan_find(parts, part + 1) != nullptr);
+    return (!part[1] || mtc_plan_find(parts, part + 1) != nullptr);
 }
 
 #endif

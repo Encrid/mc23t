@@ -24,8 +24,8 @@ namespace Syntax;
 public static class Hits
 {
 	public const string Probe = "global::Toolchain.Probe.";
-	public const string Start = "C23Start.At + ";
-	private const string Name = "c23_";
+	public const string Start = "MtcStart.At + ";
+	private const string Name = "mtc_";
 
 	public static bool IsNumbered( SyntaxNode? node, Draft draft )
 	{

@@ -21,7 +21,8 @@ chosen   C++ can have 2 functions with 1 name, and the compiler chooses by the t
          the argument. The program in C has no such call.
 bytes    A macro of the header can have the name of the function.
 part     On Windows, only C has strndup, so the program in C++ does not call it.
-aimed    A planted fault of 1 kind runs only the cases that name a place of it.
+aimed    A planted fault of 1 kind runs only the cases that name a place of it. Such
+         a run cannot reach each side, so it says nothing of the claim SIDES.
 VALUES   What a refused call gives, if the tools do not know it.
 """
 import sys
@@ -301,5 +302,5 @@ def judged(draw, world, language, name):
     claim(not red, *('%s: %s' % (whats[one], said.text[-3000:]) for one in red))
     claim('leaks: %d cases, %d give back what they take' % (len(cases), len(cases)) in said.text, '%s: %s' % (
         KEPT, said.text[-3000:]))
-    claim(said.status == 0, '%s: %s' % (SIDES, said.text[-3000:]))
+    claim(said.status == 0 or world.aimed in whats.values(), '%s: %s' % (SIDES, said.text[-3000:]))
     return order, name

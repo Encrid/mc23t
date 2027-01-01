@@ -24,8 +24,8 @@ Each system has the same 4 functions.
 
 ===============================================================================
 */
-#ifndef C23_SYSTEM_H
-    #define C23_SYSTEM_H
+#ifndef MTC_SYSTEM_H
+    #define MTC_SYSTEM_H
 
     #ifdef _WIN32
         #include "system_windows.h"

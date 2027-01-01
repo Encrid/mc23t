@@ -18,13 +18,13 @@ space before it and after it. A plan with no part is for all. The last one ends
 the program with a text, if the plan names something that the code does not
 have.
 
-c23_plan_is_named    It tells if the plan has the key.
-c23_plan_tell        A sweep goes on only if a call was refused in this turn.
+mtc_plan_is_named    It tells if the plan has the key.
+mtc_plan_tell        A sweep goes on only if a call was refused in this turn.
 
 ===============================================================================
 */
-#ifndef C23_PLAN_H
-    #define C23_PLAN_H
+#ifndef MTC_PLAN_H
+    #define MTC_PLAN_H
 
     #ifdef __wasm__
         #include "plan_wasm.h"
@@ -32,17 +32,17 @@ c23_plan_tell        A sweep goes on only if a call was refused in this turn.
         #include "plan_system.h"
     #endif
 
-[[nodiscard]] static inline bool c23_plan_is_named(const char *key)
+[[nodiscard]] static inline bool mtc_plan_is_named(const char *key)
 {
-    const char *plan = c23_plan_get();
+    const char *plan = mtc_plan_get();
 
-    return (plan && c23_plan_find(plan, key) != nullptr);
+    return (plan && mtc_plan_find(plan, key) != nullptr);
 }
 
-static inline void c23_plan_tell(void)
+static inline void mtc_plan_tell(void)
 {
-    char *plan = c23_plan_get();
-    const char *after = plan ? c23_plan_find(plan, " told=") : nullptr;
+    char *plan = mtc_plan_get();
+    const char *after = plan ? mtc_plan_find(plan, " told=") : nullptr;
 
     if (after && *after == '0')
         plan[after - plan] = '1';

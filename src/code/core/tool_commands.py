@@ -36,7 +36,7 @@ def status(code):
     return '%d (0x%08X)' % (code, code & 0xFFFFFFFF)
 
 
-WHOLE_PATH = 'C23_WHOLE_PATH'
+WHOLE_PATH = 'MTC_WHOLE_PATH'
 
 
 def compiler_env():

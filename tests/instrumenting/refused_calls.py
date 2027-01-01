@@ -38,7 +38,7 @@ CLAIMS = (*(PLACE + one for one in (NATIVE, SHARP_ONLY)), *(SILENT + one + ' wit
     NATIVE, SHARP_ONLY) for way in ('a trap', 'a place')), NOBODY, ENDED)
 FAULTS = {
     'a call before the one of after is refused in C': (
-        'instrumenting/runtime/c/places.h', 'return (c23_places_is_ended(&row));', 'return (true);', PLACE + NATIVE),
+        'instrumenting/runtime/c/places.h', 'return (mtc_places_is_ended(&row));', 'return (true);', PLACE + NATIVE),
     'a call before the one of after is refused in C#': (
         'instrumenting/runtime/csharp/CasePlaces.cs', "return _text[row.State] == '!';", 'return true;',
         PLACE + SHARP_ONLY),
@@ -49,7 +49,7 @@ FAULTS = {
         'instrumenting/c/refused_calls.py', 'enumerate(zip(words, named_results(name, value))))',
         'enumerate(zip(words[:1], named_results(name, value))))', PLACE + NATIVE),
     'a trap says nothing in C': (
-        'instrumenting/runtime/c/places.h', 'if (c23_places_is(row, "trap") &&', 'if (c23_places_is(row, "none") &&',
+        'instrumenting/runtime/c/places.h', 'if (mtc_places_is(row, "trap") &&', 'if (mtc_places_is(row, "none") &&',
         SILENT + NATIVE + ' with a trap'),
     'the program does not tell a place whose call has a result': (
         'syntax/csharp/change/Refusals.cs', 'if ( call == "Refuse" )',

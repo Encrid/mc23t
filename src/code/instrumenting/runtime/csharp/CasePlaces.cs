@@ -6,7 +6,7 @@
 ===============================================================================
 
 	CasePlaces follows the places that a case names. The rows of the plan, their
-	states and the lines of C23_PLACES are those of runtime/c/places.h.
+	states and the lines of MTC_PLACES are those of runtime/c/places.h.
 
 	CasePlaces  It takes memory.
 	Set         A new plan starts with no state. It takes memory.
@@ -36,7 +36,7 @@ namespace Toolchain;
 public sealed class CasePlaces
 {
 	private readonly Lock _lock = new();
-	private readonly string _path = Environment.GetEnvironmentVariable( "C23_PLACES" ) ?? "";
+	private readonly string _path = Environment.GetEnvironmentVariable( "MTC_PLACES" ) ?? "";
 	private readonly List<char> _lines = [];
 	private char[] _text = new char[1 << 10];
 	private int _length;

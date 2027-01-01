@@ -22,7 +22,7 @@ from building.slang.shader_counters import counters_in, own_file
 from core.own_writes import need_at, opened_own, put_data, when_free
 from testing.slang.row_answers import Refused
 
-VARIABLE, PLACES, SIZE = 'C23_BRANCHES', 'shader_places.json', 4
+VARIABLE, PLACES, SIZE = 'MTC_BRANCHES', 'shader_places.json', 4
 
 
 class Reached:

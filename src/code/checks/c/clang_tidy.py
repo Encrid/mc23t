@@ -30,6 +30,7 @@ from building.step_inputs import planned
 from core.arguments import arguments
 from core.file_classes import CODE, taken
 from core.languages import HEADERS
+from core.other_builds import builds_apart
 from core.report import die, report
 from fetching.pins import pinned
 
@@ -89,8 +90,8 @@ def faults_of(tidy, root, source, flags):
 
 
 def built_apart(config, values):
-    rows = [(artifact['name'], *planned(config, values, artifact)) for artifact in artifacts(config)]
-    return {path: name for name, kind, mine in rows if 'each' not in kind for path in mine['sources']}
+    rows = [(artifact, *planned(config, values, artifact)) for artifact in artifacts(config)]
+    return {path: one['name'] for one, kind, mine in rows if builds_apart(one, kind) for path in mine['sources']}
 
 
 def name_unread(root, read, apart):

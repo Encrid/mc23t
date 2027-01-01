@@ -15,8 +15,8 @@ theirs  1 group is only for the other system. It has a place in a share too, sin
 WRONG   Words that name no share.
 BESIDE  Words that no share takes. A measure of 1 share would name each branch of
         the others as not run.
-OWN     The matrix of the tools themselves. Its shares must have each group of
-        their own cases 1 time, for each target.
+OWN     The matrix of the tools themselves. For each target, its rows must have
+        each group of their own cases 1 time.
 """
 import re
 import subprocess
@@ -38,13 +38,13 @@ FAULTS = {
         'testing/test.py', 'groups_shared(config, values, args.share)',
         "groups_shared(config, values, '%d/%s' % (int(args.share[0]) % int(args.share[2:]) + 1, args.share[2:])\n"
         '                                  if args.broken else args.share)', WHOLE),
-    'the order takes no notice of the faults': (CASES, '(-len(one[1]), one[0])', 'one[0]', LONG),
+    'the order takes no notice of the faults': (SHARES, '(-faults_in(every[group]), group)', 'group', LONG),
     'a share past the last one runs all groups': (
         SHARES, 'if at <= count else []', 'if at <= count else things', REFUSED),
     'a share can measure the branches': (
         'testing/test.py', 'or args.k or args.branches or args.leaks)', 'or args.k or args.leaks)', BOTH),
     'the matrix has a share 2 times': (
-        '../../.github/workflows/toolchain.yml', '3/4, 4/4]', '3/4, 3/4]', OWN),
+        '../../.github/workflows/toolchain.yml', 'share: 4\n            of: 4\n', 'share: 3\n            of: 4\n', OWN),
     'a share leaves its last case out': (
         CASES, 'groups = [(group, cases) for group, cases in groups if group in args.group]',
         'groups = [(group, cases[:-1] or cases) for group, cases in groups if group in args.group]', SAME)}
@@ -54,14 +54,13 @@ LISTS = '''import sys
 sys.path.insert(0, sys.argv[1])
 from pathlib import Path
 from core.settings import config_of
-from testing.cases import groups_shared
+from core.shares import shared_groups
 root = Path(sys.argv[2])
 config = config_of(root, True)
-for target in config['targets']:
-    for share in sys.argv[3:]:
-        print(target, *groups_shared(config, {'root': str(root), 'target': target, 'home': target}, share))
+for target, share in zip(sys.argv[3::2], sys.argv[4::2]):
+    print(target, *shared_groups(root, config, share))
 '''
-MATRIX = re.compile(r'(?m)^ +share: \[(.*)\]$')
+ROW = re.compile(r'(?m)^ +- target: (\S+)\n +share: (\d+)\n +of: (\d+)$')
 TIME = re.compile(r'(?m)^(?:the build took|.*: its cases took) .*\n')
 
 
@@ -82,8 +81,8 @@ def groups_in(said, groups):
 
 def own_groups(world):
     flow = (world.tools.home / '.github' / 'workflows' / 'toolchain.yml').read_text(encoding='utf-8')
-    shares = MATRIX.search(flow)[1].split(', ')
-    done = subprocess.run([sys.executable, '-c', LISTS, str(world.tools.home / 'src' / 'code'), str(HERE), *shares],
+    words = [word for target, share, of in ROW.findall(flow) for word in (target, '%s/%s' % (share, of))]
+    done = subprocess.run([sys.executable, '-c', LISTS, str(world.tools.home / 'src' / 'code'), str(HERE), *words],
                           capture_output=True, encoding='utf-8')
     wanted = sorted(path.relative_to(HERE / 'tests' / 'cases').with_suffix('').as_posix()
                     for path in (HERE / 'tests' / 'cases').glob('*/*.toml'))

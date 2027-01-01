@@ -21,12 +21,12 @@ from building.build_setup import ready
 from core.arguments import arguments
 from core.report import die, report
 from core.settings import case_tables
+from core.shares import NEEDS
 from core.stated_claims import claims_checked, each_claim
 from instrumenting import failing_calls
 from testing import process_signals
 from testing.failing_places import changes_calls, fail_checked, hold_checked, traps_of
 
-NEEDS = ('llvm', 'sanitize')
 PROCESS = ('status', 'signal', 'helper', 'command', 'state', 'script')
 TOP = 1 << 63
 EACH, BUILT, REFUSE = 'each target', ('{out}', '{case}'), '+refuse'
@@ -157,7 +157,7 @@ def case_needs_checked(case, path, calls, values, systems):
     for use in (case, made_false(case)):
         fail_checked(use, where, calls, root)
         hold_checked(use, where, calls, root)
-    if set(case.get('needs', [])) - set(NEEDS):
+    if set(case.get('needs', [])) - {*NEEDS}:
         die('%s: the case %s states needs %s, and each need is %s'
             % (path, case['name'], case.get('needs'), ', '.join(NEEDS)))
     if 'systems' in case and not (case['systems'] and set(case['systems']) <= systems):

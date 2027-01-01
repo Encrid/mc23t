@@ -6,7 +6,7 @@
 It sets the output of each tool to UTF-8, so a tool that reads the output of
 another one reads each character on each system.
 
-Phases  Writes the time of each part of a pass. C23_PHASES_CUT leaves out 1
+Phases  Writes the time of each part of a pass. MTC_PHASES_CUT leaves out 1
         part, and only a case of the tools can set it.
 die     Ends the tool, with its name before the reason.
 need_nothing
@@ -26,9 +26,9 @@ sys.stderr.reconfigure(encoding='utf-8')
 
 class Phases:
     def __init__(self, label):
-        self.label, self.at, self.cut = label, time.monotonic(), os.environ.get('C23_PHASES_CUT')
-        if self.cut is not None and os.environ.get('C23_TEST') != '1':
-            die('C23_PHASES_CUT is set, and only a case of test.py can set it')
+        self.label, self.at, self.cut = label, time.monotonic(), os.environ.get('MTC_PHASES_CUT')
+        if self.cut is not None and os.environ.get('MTC_TEST') != '1':
+            die('MTC_PHASES_CUT is set, and only a case of test.py can set it')
 
     def phase_done(self, name):
         now = time.monotonic()

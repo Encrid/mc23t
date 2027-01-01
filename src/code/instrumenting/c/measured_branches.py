@@ -62,7 +62,7 @@ def headers_probed(config, values, found, cut_files, forms):
         gathered(found, [probing for probing, _ in each(
             config, values, lambda top, path, tree: forms.walked(top, path, tree, cut_files), tests=EVERY,
             picked=unmeasured_files.tests_reading(root, headers), language=forms.language)], headers)
-    return unmeasured_files.rows_of(config, values, missing.difference(*found.values()))
+    return unmeasured_files.told_rows(config, values, missing.difference(*found.values()))
 
 
 def probed(config, values, change, forms, layers=None):

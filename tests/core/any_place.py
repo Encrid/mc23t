@@ -19,7 +19,8 @@ version   The files of my_toolchain in a new folder. A planted fault stands in
           the copy of the tools, so these files come from the copy if it has them.
 OWN       The checks that treat the tools as a different kind of project, or that
           read the files which the tools give to a test program. Each claim has
-          its own, so a run with a fault does not wait for the others.
+          its own, so a run with a fault does not wait for the others. Each check
+          is 1 command, and the first red one ends the run.
 MEASURED  It builds everything, so 1 of 2 seeds is enough if no fault is there.
 renamed   The other version has different names for 2 files of its counting code.
 settings  One more of them asks GitHub, so a file gives the answers.
@@ -63,18 +64,18 @@ FAULTS = {
         'instrumenting/counting_code.py', '(home / DEFAULTS.relative_to(HERE))', 'DEFAULTS', STATED),
     'a library that is only for the tests goes to others': (
         'checks/csharp/csharp_analyzers.py', "'module' if", "'library' if", ANALYZED),
+    'the runtime of C# gets the probes of a copy a second time': (
+        '../../.toolchain/config/csharp.toml', 'kind = "csharp_runtime"', 'kind = "library"', MEASURED),
     'only the tools that run compile the runtime of C#': (
         '../../.toolchain/config/csharp.toml', '["src/code/*/runtime/csharp/*.cs"]',
         '["src/code/*/runtime/csharp/Probe.cs"]', COMPILED),
-    'the runtime of C# gets the probes of a copy a second time': (
-        '../../.toolchain/config/csharp.toml', 'kind = "csharp_runtime"', 'kind = "library"', MEASURED),
     'a pattern with no file is no fault': (
         'core/files.py', 'if HERE == Path(root).resolve() else []', 'if False else []', MOVED)}
 COUNTS = 'src/code/instrumenting/runtime/csharp/Probe.cs', 'src/code/instrumenting/runtime/c/area.c'
 COMMANDS = (('test',), ('pack',), ('check', '--only', 'stated_names', '--only', 'compiler_flags'))
 LONG = 'a place with a space', 'and a long name'
 OWN = {OTHER: ('copied_tools', 'given_files', 'github_workflows'), COMPILED: ('compiler_flags',),
-       STATED: ('tree_rules', 'csharp_style'), ANALYZED: ('csharp_analyzers',)}
+       STATED: ('csharp_style', 'tree_rules'), ANALYZED: ('csharp_analyzers',)}
 OWNS = *OWN, MOVED, MEASURED
 
 
@@ -114,9 +115,9 @@ def own_place(draw, world):
         said = world.run(root, 'test', '--build', '--branches', '--leaks')
         claim(said.status == 0, '%s: it ends with %d: %s' % (MEASURED, said.status, said.text[-2000:]))
     for name, checks in OWN.items():
-        if world.aimed in ('', name):
-            said = world.run(root, 'check', *(word for one in checks for word in ('--only', one)))
-            claim(said.status == 0, '%s: it ends with %d: %s' % (name, said.status, said.text[-2000:]))
+        for one in checks if world.aimed in ('', name) else ():
+            said = world.run(root, 'check', '--only', one)
+            claim(said.status == 0, '%s: %s ends with %d: %s' % (name, one, said.status, said.text[-2000:]))
     if world.aimed in ('', OTHER):
         said = settings(draw, world, root)
         claim(said.status == 0, '%s: it ends with %d: %s' % (OTHER, said.status, said.text[-2000:]))

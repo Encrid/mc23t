@@ -55,7 +55,7 @@ FAULTS_OF = {'Windows': {
         WINDOW, 'CreateJobObjectW(None, None)', "CreateJobObjectW(None, 'all')", APART)}, 'Linux': {
     'a program counts only for the last group that it is in': (
         TREE, ".read_bytes().split(b'\\0')",
-        ".read_bytes().replace(b'\\0C23_GROUP_', b'\\0\\0C23_GROUP_').split(b'\\0\\0')[-1].split(b'\\0')", GONE),
+        ".read_bytes().replace(b'\\0MTC_GROUP_', b'\\0\\0MTC_GROUP_').split(b'\\0\\0')[-1].split(b'\\0')", GONE),
     'a program with no group has no mark': (TREE, "    os.environ[TOOL] = '1'\n", '', APART),
     'an orphan goes to the system': (TREE, 'prctl(ADOPT, 1,', 'prctl(ADOPT, 0,', GONE),
     'a program with no first thread has ended': (TREE, ' and int(said[THREADS]) < 2', '', GONE),
@@ -97,7 +97,7 @@ while True:
     time.sleep(max(0, begun + count / 200 - time.monotonic()))
 '''
 NESTED = '''import os, sys
-os.environ['C23_GROUP_inner'] = '1'
+os.environ['MTC_GROUP_inner'] = '1'
 os.execv(sys.executable, [sys.executable, '-c', %r])
 ''' % (RESTS % '')
 OPTIONS = {

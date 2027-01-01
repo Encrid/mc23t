@@ -53,7 +53,7 @@ def prepared(args, here=False):
     for name, value in fetch.language_values(config, values).items():
         given_variable(values, name, value, 'a tool of a language')
     if values.get('libraries_file'):
-        os.environ['C23_LIBRARIES'] = values['libraries_file']
+        os.environ['MTC_LIBRARIES'] = values['libraries_file']
     check_parts(config)
     values['paths'] = path_defines(config)
     return (parts_config(config, needed(config, args.part)) if args.part else config), values

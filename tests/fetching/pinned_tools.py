@@ -56,7 +56,7 @@ FAULTS = {
     'a person can switch off the compiled form': (
         '../../project.py', "str(store / 'python'), False", "str(store / 'python'), sys.dont_write_bytecode", KEPT),
     'the tools find the store by themselves': (
-        '../../project.py', ', C23_STORE=str(store))', ')', STORE)}
+        '../../project.py', ', MTC_STORE=str(store))', ')', STORE)}
 COMMITS = 3
 TOOL = '''import hashlib
 import os
@@ -70,7 +70,7 @@ def main(root):
         if path.is_file() and path.suffix != '.pyc':
             print(path.relative_to(here).as_posix(), hashlib.sha256(path.read_bytes()).hexdigest())
     print('words', *sys.argv[1:])
-    print('store', {**os.environ}.get('C23_STORE'))
+    print('store', {**os.environ}.get('MTC_STORE'))
 '''
 PIN = '[toolchain]\nrepository = "%s"\ncommit = "%s"\n'
 NONE = '0' * 40

@@ -187,7 +187,7 @@ The files of `third_party` and of a source are free, since we do not repair them
 
 ### A build of others
 
-A kind with no `each` runs a build tool of others. The checks on syntax trees need the flags of its compiler, to read the code as that build reads it.
+A kind that runs a command, and has no `each`, runs a build tool of others. A kind that only copies compiles nothing, so it is no such build. The checks on syntax trees need the flags of its compiler, to read the code as that build reads it.
 So its artifact states in `commands` a `compile_commands.json`. Most build tools can write one. For another one, the project writes a small tool that does it after the build.
 
 ```toml

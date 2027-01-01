@@ -64,7 +64,7 @@ internal static class Probe
 	public static readonly List<Action<long>> Finished = [];
 	public static readonly List<string> Loaded = [];
 
-	private static readonly string Into = Environment.GetEnvironmentVariable( "C23_LEAKS" ) ?? "";
+	private static readonly string Into = Environment.GetEnvironmentVariable( "MTC_LEAKS" ) ?? "";
 	private static int _told;
 
 	public static bool Hit( int at )

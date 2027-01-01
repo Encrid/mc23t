@@ -64,7 +64,7 @@ from projects.put_files import put_copy, put_folder, put_text
 
 HERE = Path(__file__).resolve().parents[2]
 CODE = Path('src') / 'code'
-REMOVED = ('GIT_EDITOR', 'C23_')
+REMOVED = ('GIT_EDITOR', 'MTC_')
 SINCE, SPAN = 10 ** 9, 6 * 10 ** 8
 LIMIT, PATIENCE = 300, 10
 FILES = 'project.py', 'license', '.gitattributes', '.gitignore'
@@ -170,7 +170,7 @@ class Tools:
         return self
 
     def env(self, root):
-        return {**os.environ, 'C23_ROOT': str(root), 'C23_STORE': str(self.store),
+        return {**os.environ, 'MTC_ROOT': str(root), 'MTC_STORE': str(self.store),
                 'PYTHONPYCACHEPREFIX': str(self.store / 'python'), 'PYTHONUTF8': '1', 'PYTHONUNBUFFERED': '',
                 'MC23T_LOCKS': str(self.store), 'MC23T_MACHINE': str(self.store)}
 

@@ -48,8 +48,8 @@ from syntax.c.branches import branches_in
 from syntax.slang.slang_source import SlangSource
 from syntax.slang.text_rules import NAMED, files_of, names_in
 
-WORDS = {'begin': 'c23_begin_%d_', 'end': 'c23_end_%d_', 'taken': 'c23_taken_%d_'}
-SPOT = re.compile(r'\bc23_(begin|end|taken)_(\d+)_|' + NAMED.pattern, re.S)
+WORDS = {'begin': 'mtc_begin_%d_', 'end': 'mtc_end_%d_', 'taken': 'mtc_taken_%d_'}
+SPOT = re.compile(r'\bmtc_(begin|end|taken)_(\d+)_|' + NAMED.pattern, re.S)
 OPTIMIZES = re.compile(r'-[Og]\d')
 LEFT_OUT, ROOM = ('-o', '-depfile', '-entry', '-stage'), 20000
 

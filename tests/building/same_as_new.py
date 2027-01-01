@@ -58,7 +58,7 @@ def new_number(draw, project):
 def new_part(draw, project):
     return one_changed(draw, project, lambda one: dataclasses.replace(
         one, number=2000 + draw.below(1000), hidden=one.number if LANGUAGES[one.language].near else None),
-        lambda one: LANGUAGES[one.language].near and one.hidden is None)
+        lambda one: is_near(one) and one.hidden is None)
 
 
 def new_program(draw, project):
@@ -75,7 +75,7 @@ def is_sharp(program):
 
 
 def is_near(program):
-    return bool(LANGUAGES[program.language].near)
+    return bool(LANGUAGES[program.language].near) and not program.made
 
 
 NEEDED = is_sharp, is_near
@@ -84,7 +84,7 @@ NEEDED = is_sharp, is_near
 def no_program(draw, project):
     programs = project.programs
     needed = [[one for one in programs if test(one)] for test in NEEDED]
-    needed.append([one for one in programs if one.hidden is not None])
+    needed += [[one for one in programs if one.hidden is not None], [one for one in programs if one.made]]
     gone = draw.pick(one for one in programs if LANGUAGES[one.language].built and [one] not in needed)
     return dataclasses.replace(project, programs=tuple(one for one in programs if one is not gone))
 

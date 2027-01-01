@@ -27,9 +27,9 @@ from instrumenting.branch_places import DECIDES, parts
 from instrumenting.c import code_rewriter
 
 NO_LAYER = ([], '')
-TOP = r'''static void c23_probes_mark(unsigned char *sides, bool value);
+TOP = r'''static void mtc_probes_mark(unsigned char *sides, bool value);
 #ifdef __wasm__
-[[gnu::section("c23b"), gnu::used]] static struct {
+[[gnu::section("mtcb"), gnu::used]] static struct {
     unsigned bits;
     unsigned start;
     unsigned char hits[%(bits)d];
@@ -41,17 +41,17 @@ static unsigned char *%(p)sat = %(p)shits;
 #endif
 [[maybe_unused]] static bool %(p)s(bool c, unsigned id)
 {
-    c23_probes_mark(&%(p)sat[2u * id], c);
+    mtc_probes_mark(&%(p)sat[2u * id], c);
     return (c);
 }
 [[maybe_unused]] static void %(p)shit_(unsigned id)
 {
-    c23_probes_mark(&%(p)sat[2u * id], true);
+    mtc_probes_mark(&%(p)sat[2u * id], true);
 }
 '''
-FILE = '''#ifndef C23B_FILE
-    #define C23B_FILE
-static c23_branches_file_t c23b_file;
+FILE = '''#ifndef MTC_FILE
+    #define MTC_FILE
+static mtc_branches_file_t mtc_file;
 #endif
 '''
 MAP = r'''#include "%(runtime)s/probes.h"
@@ -60,7 +60,7 @@ MAP = r'''#include "%(runtime)s/probes.h"
 #include "%(runtime)s/branches.h"
 ''' + FILE + r'''[[gnu::constructor]] static void %(p)smap(void)
 {
-    void *%(p)sall = c23_branches_keep_own(&c23b_file,
+    void *%(p)sall = mtc_branches_keep_own(&mtc_file,
         %(p)shits, %(start)du, %(bits)du);
 
     if (%(p)sall)
@@ -136,7 +136,7 @@ def written(root, where, found, layers, first, forms):
     headers = sorted(path for path in edits if path.endswith(forms.headers))
     probes, (places, _) = {}, parts({path: edits[path] for path in sorted(edits)}, first)
     for path in sorted(edits):
-        prefix = forms.prefix % headers.index(path) if path in headers else 'c23b_'
+        prefix = forms.prefix % headers.index(path) if path in headers else 'mtc_'
         out, probes[path] = probed_text((root / path).read_bytes(), path, edits[path], prefix, places[path],
                                         forms, sorted(found['around'].get(path, {}).values()),
                                         layers.get(path, NO_LAYER))

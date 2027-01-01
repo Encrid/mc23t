@@ -79,7 +79,7 @@ def refused(world, kit, first, options):
 
 
 def offline(world, kit, options):
-    place, closed = world.place / 'offline', {'C23_STORE': str(world.place / 'empty'), 'https_proxy': CLOSED}
+    place, closed = world.place / 'offline', {'MTC_STORE': str(world.place / 'empty'), 'https_proxy': CLOSED}
     said = kit.run(world.place, 'new', str(place), *told(options), more=closed)
     claim(said.status and 'has the network' in said.text and 'Traceback' not in said.text and not place.exists(),
           '%s: %s' % (OFFLINE, said.text))

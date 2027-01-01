@@ -42,7 +42,7 @@ public sealed class Counts
 	private readonly Lock _lock = new();
 	private readonly Dictionary<Type, int> _types = [];
 	private readonly Dictionary<(Type Type, int Place), (string Path, int Kind)> _taken = [];
-	private readonly string _path = Environment.GetEnvironmentVariable( "C23_LEAKS" ) ?? "";
+	private readonly string _path = Environment.GetEnvironmentVariable( "MTC_LEAKS" ) ?? "";
 	private readonly string _name = typeof( Counts ).Assembly.GetName().Name ?? "";
 	private int _slots;
 

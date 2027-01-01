@@ -143,7 +143,7 @@ def main():
     sys.pycache_prefix, sys.dont_write_bytecode = str(store / 'python'), False
     if 'PYTHONDONTWRITEBYTECODE' in os.environ:
         del os.environ['PYTHONDONTWRITEBYTECODE']
-    os.environ.update(PYTHONPYCACHEPREFIX=sys.pycache_prefix, C23_STORE=str(store))
+    os.environ.update(PYTHONPYCACHEPREFIX=sys.pycache_prefix, MTC_STORE=str(store))
     sys.path.insert(0, str(place / CODE))
     sys.exit(importlib.import_module('commands').main(ROOT))
 

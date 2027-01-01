@@ -47,11 +47,11 @@ def folder_in(name):
 
 
 def start_root():
-    return folder_in('C23_ROOT')
+    return folder_in('MTC_ROOT')
 
 
 def store_folder():
-    return folder_in('C23_STORE')
+    return folder_in('MTC_STORE')
 
 
 @functools.cache
@@ -73,7 +73,7 @@ def lock_folder():
 
 def keep_inside(root, temporary=True):
     build = build_names()
-    os.environ.update(C23_ROOT=str(root), ZIG_GLOBAL_CACHE_DIR=str(store_folder() / 'zig-cache'),
+    os.environ.update(MTC_ROOT=str(root), ZIG_GLOBAL_CACHE_DIR=str(store_folder() / 'zig-cache'),
                       ZIG_LOCAL_CACHE_DIR=str(root / build['cache']))
     if temporary:
         temp = root / build['folder'] / 'tmp'

@@ -39,7 +39,7 @@ from pathlib import Path
 
 from core.report import die
 
-ADOPT, PREFIX, TOOL, EVERY = 36, 'C23_GROUP_', 'C23_GROUP_tool', -1
+ADOPT, PREFIX, TOOL, EVERY = 36, 'MTC_GROUP_', 'MTC_GROUP_tool', -1
 STATE, LEADER, FLAGS, THREADS, ENDING = 0, 2, 6, 17, 4
 OURS, OTHERS, LONE = 'ours', 'others', 'lone'
 LOST = FileNotFoundError, ProcessLookupError

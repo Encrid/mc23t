@@ -73,7 +73,7 @@ public static class LockedFile
 
 	public static void TellStop( string text, string path )
 	{
-		Console.Error.Write( "c23 stopped this program, since it cannot " );
+		Console.Error.Write( "my_toolchain stopped this program, since it cannot " );
 		Console.Error.Write( text );
 		Console.Error.WriteLine( path );
 	}

@@ -30,7 +30,7 @@ public sealed class Links
 	private readonly Plan _plan = new();
 	private readonly Counts _counts = new();
 	private readonly Outcomes _outcomes = new();
-	private readonly string _list = Environment.GetEnvironmentVariable( "C23_LIBRARIES" ) ?? "";
+	private readonly string _list = Environment.GetEnvironmentVariable( "MTC_LIBRARIES" ) ?? "";
 	private readonly string[] _libraries;
 
 	public Links()

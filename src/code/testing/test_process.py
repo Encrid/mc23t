@@ -43,7 +43,7 @@ WAITING = 2
 
 
 def environment(changes, values):
-    env = dict(os.environ, PYTHONUNBUFFERED='1', C23_TEST='1',
+    env = dict(os.environ, PYTHONUNBUFFERED='1', MTC_TEST='1',
                **values.get('program_environment', {}))
     for name, value in changes.items():
         if value is not False:
@@ -74,7 +74,7 @@ def free_port():
 
 def timed_start(argv, root, timeout, env=None, use=None, processor=None):
     proc = process_signals.started(argv, root, env, use or {}, processor)
-    running, waits = {'proc': proc, 'late': threading.Event(), 'said': []}, Path((env or {}).get('C23_WAITS', ''))
+    running, waits = {'proc': proc, 'late': threading.Event(), 'said': []}, Path((env or {}).get('MTC_WAITS', ''))
 
     def stop():
         with contextlib.suppress(OSError):

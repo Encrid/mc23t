@@ -26,6 +26,11 @@ RULE     A rule of C# that the project adds. The store keeps its program, so its
          text is new in each run, and the program goes at the end.
 MADE     A command makes a header, and the trees read a copy of it. The check
          asks for the copy more than 1 time, and that changes nothing.
+APART    A kind that runs a command, and has no `each`, is a build of others, and
+         the trees need its compile commands. A kind that only copies compiles
+         nothing. So its header is read alone, its source needs a compile of
+         ours, and both keep our names. If it names compile commands, a build
+         made them before.
 LATE     The file names a second one only after the compiler read it. Then the
          list of the read files must hold the second one too.
 NAMED    A precompiled header holds a name, but it holds the place of a number,
@@ -38,7 +43,9 @@ WAITING  Answers that end at about the same time share 1 look. So the rule asks
          the look at the end of the run alone.
 TOGETHER 2 checks need the same lines and the same facts at the same time. The
          first answer waits until the second check is at the lock, or makes the
-         same answer. At the lock it waits for the look of the first one.
+         same answer. At the lock it waits for the look of the first one. Each
+         process writes a file of its own. On Windows, 2 that add to 1 file at
+         the same moment lose a line.
 WAYS     The ways out of a block with an answer that waits: its end, an error of
          another job, Ctrl+C, and a pool that lost a process. Only the end
          keeps the answer. A command cannot choose the way, so this asks the
@@ -149,25 +156,29 @@ report(['src/direct:1: F7 %s' % (one,) for one in found], 1)
 TOGETHER = """import os
 import runpy
 import sys
+import threading
 import time
 
-FILE, PAUSE = sys.argv[1:3]
+FOLDER, PAUSE = sys.argv[1:3]
 sys.path.insert(0, os.path.dirname(sys.argv[3]))
 from building.c import taken_branches
 from core import file_states, locks
 from syntax.c import tree_facts
 
-file_states.PAUSE = float(PAUSE)
+file_states.PAUSE, ONE = float(PAUSE), threading.Lock()
 
 
 def wrote(word):
-    with open(FILE, 'a', encoding='utf-8') as file:
+    with ONE, open(os.path.join(FOLDER, str(os.getpid())), 'a', encoding='utf-8') as file:
         print(word, file=file, flush=True)
 
 
 def words_told():
-    with open(FILE, encoding='utf-8') as file:
-        return file.read().split()
+    words = []
+    for name in os.listdir(FOLDER):
+        with open(os.path.join(FOLDER, name), encoding='utf-8') as file:
+            words += file.read().rpartition('\\n')[0].split()
+    return words
 
 
 def told(owner, name, lock, key):
@@ -298,6 +309,15 @@ OTHERS = '''
 output = "{name}.txt"
 steps = [{ run = ["{python}", "tools/none.py", "{output}"] }]
 '''
+COPIES = '''[kinds.copies]
+output = "{name}"
+steps = [{ copy = ["{sources}", "{output}"] }]
+
+[kinds.copied_and_run]
+output = "{name}"
+steps = [{ copy = ["{sources}", "{output}"] }, { run = ["{python}", "tools/none.py", "{output}"] }]
+
+'''
 MADE = '''
 [kinds.makes]
 output = "{name}.h"
@@ -378,12 +398,26 @@ SAME = 'a made file with the same bytes stops no run'
 ONCE = '2 checks at the same time make each answer 1 time'
 DROPPED = 'an answer that waits stays only after a look, for each way out'
 ALONE = 'a run that holds the lock of a step takes no second one'
+COPIED = 'code that is only copied is no build of others'
+BUILT = 'a kind that copies and runs a command needs its compile commands'
+DONE = 'a copy with compile commands has the trees of that build'
+OURS = 'a file that is only copied keeps our names'
 PAUSES, CHECKS = ('0', '3000'), ('dropped_results', 'tree_rules')
-CLAIMS = (SAME, ONCE, DROPPED, ALONE, *(STOPS % name for name in MOMENTS), *(RIGHT % name for name in MOMENTS))
+CLAIMS = (SAME, ONCE, DROPPED, ALONE, COPIED, BUILT, DONE, OURS, *(STOPS % name for name in MOMENTS),
+          *(RIGHT % name for name in MOMENTS))
 FAULTS = {
     'each question for a made file copies it again': (
         'building/c/syntax_tree_steps.py', ' and not (copy.is_file() and copy.read_bytes() == file.read_bytes())', '',
         SAME),
+    'a kind that only copies is a build of others': (
+        'core/other_builds.py', "return 'each' not in kind and (bool(runs_of(kind)) or 'commands' in artifact)",
+        "return 'each' not in kind", COPIED),
+    'a kind that also copies is no build of others': (
+        'core/other_builds.py', '(bool(runs_of(kind)) or', "(all('run' in one for one in kind['steps']) or", BUILT),
+    'the compile commands of a copy do not count': (
+        'core/other_builds.py', " or 'commands' in artifact)", ')', DONE),
+    'a copied file has free names': (
+        'core/other_builds.py', "('commands' in row or any(map(runs_of, forms)))", 'forms', OURS),
     'facts of a changed file stay': (
         'syntax/c/tree_facts.py', 'looks.keep_sure(job.held, None', 'looks.keep_sure(Held(), None',
         RIGHT % 'the facts of a tree of C'),
@@ -562,6 +596,28 @@ def asked_at(draw, world, name, one, pause=''):
     return repr((flip, project.name, one)), wrong
 
 
+def copied(draw, world):
+    first, second, plain, apart, done = (draw.word() for _ in range(5))
+    code = {name: 'src/area/%s%s' % (name.title() if name == plain else name, end) for name, end in (
+        (first, '.h'), (second, '.h'), (plain, '.c'), (apart, '.c'), (done, '.c'))}
+    kinds = {first: 'file', second: 'copies', plain: 'copies', apart: 'copied_and_run', done: 'copies'}
+    rows = [{'name': name + '.txt', 'kind': kinds[name], 'sources': [path],
+             **({'commands': 'src/area/commands.json'} if name == done else {})} for name, path in code.items()]
+    texts = {path: 'int %s(int a)%s\n' % (name, ';' if path.endswith('.h') else '\n{\n    return (a + a);\n}')
+             for name, path in code.items()}
+    texts['src/area/commands.json'] = toml_words(['zig', 'cc', '-std=c23', '-c', code[done]], code[done])
+    texts['.toolchain/config/artifacts.toml'] = COPIES + toml_text({'artifact': draw.order(rows)})
+    root = world.folder('copied', Project(draw.word(), (), tuple(texts.items())))
+    said = world.run(root, 'check', '--only', 'code_in_trees', '--only', 'project_layout').text
+    asked = re.findall(r'^X2 no tree shows the 1 files of the artifact (\w+)\.txt: state in commands ', said, re.M)
+    alone = re.findall(r'^(\S+):1: X2 no target compiles the code of this file', said, re.M)
+    named = re.findall(r"^(\S+): '\S+' is not in snake_case$", said, re.M)
+    wrong = {COPIED: {*asked} & {first, second, plain} or {code[plain]} - {*alone}, BUILT: {apart} - {*asked},
+             DONE: {done} & {*asked} or {code[done]} & {*alone}, OURS: {code[plain]} ^ {*named}}
+    claim(not any(wrong.values()), *('%s: not %s: %s' % (what, sorted(some), said[-1500:])
+                                     for what, some in wrong.items() if some))
+
+
 def made_again(draw, world):
     made, name, word = draw.word(), draw.word(), draw.word()
     root = world.folder('made', Project(name, (), (
@@ -573,15 +629,16 @@ def made_again(draw, world):
 
 
 def made_once(draw, world):
-    one, told, script = MOMENTS['the facts of a tree of C'], world.place / 'told.txt', world.place / 'together.py'
+    one, told, script = MOMENTS['the facts of a tree of C'], world.place / 'told', world.place / 'together.py'
     root = world.folder('both', project_of(draw, one, texts_of(draw, one, ONCE)))
     (root / 'build' / 'tmp').mkdir(parents=True)
     put_text(script, TOGETHER)
-    put_text(told, '')
+    told.mkdir()
     running = [world.tools.begin(root, check, hook=(str(script), str(told), PAUSES[1]),
-                                 more={'C23_FOLDER': str(root / 'build')}) for check in CHECKS]
+                                 more={'MTC_FOLDER': str(root / 'build')}) for check in CHECKS]
     said = [world.tools.end(one) for one in running]
-    made = re.findall(r'^made:(\S+)', told.read_text(encoding='utf-8'), re.M)
+    made = [one for path in sorted(told.iterdir(), key=Path.as_posix)
+            for one in re.findall(r'^made:(\S+)', path.read_text(encoding='utf-8'), re.M)]
     twice = sorted({one.partition(':')[0] for one in made if made.count(one) > 1})
     both = {one.partition(':')[0] for one in made} == {'facts', 'lines'}
     claim(both and not twice and all(one.status in (0, 1) for one in said),
@@ -609,6 +666,8 @@ def stopped_order(world):
 
 
 def holds(draw, world):
+    if world.aimed in ('', COPIED, BUILT, DONE, OURS):
+        copied(draw.inner('copied'), world)
     if world.aimed in ('', SAME):
         made_again(draw.inner('made'), world)
     if world.aimed in ('', ONCE):

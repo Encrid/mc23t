@@ -102,7 +102,7 @@ FAULTS = {
         '\t\t\tusing SafeFileHandle file = LockedFile.OpenShared( _path );\n\t\t\tRandomAccess.Write( file, all, 0 );\n'
         '\t\t};\n', LOSES),
     'a case that expects an error takes the stop of its program for its own': (
-        'testing/claims.py', '|c23 stopped this program', '', STOPS),
+        'testing/claims.py', '|my_toolchain stopped this program', '', STOPS),
     'a program that finds no places for its branches goes on': (
         'instrumenting/runtime/c/branches.h', 'if (!all && path)', 'if (!all && path && !path)', STOPS),
     'a side that did not run is not named': (
@@ -239,7 +239,7 @@ def stopped(world, root, programs, kinds):
     said = world.run(root, 'test', '--branches', '--workers', '1', *chosen)
     for case, (form, _) in cases.items():
         verdict = re.search('^%s: (.+)$' % case, said.text, re.M)
-        claim(verdict and re.search('c23 stopped this program, since it cannot ' + STOPPED[form], verdict[1]),
+        claim(verdict and re.search('my_toolchain stopped this program, since it cannot ' + STOPPED[form], verdict[1]),
               '%s: %s: %s' % (STOPS, case, said.text[-3000:]))
     return repr(sorted(cases))
 

@@ -67,7 +67,7 @@ constexpr int32_t SWEEP_PLAN = 1024;
 
 [[nodiscard]] static inline uint32_t sweep_get_turn(void)
 {
-    const char *all = getenv("C23_FAIL");
+    const char *all = getenv("MTC_FAIL");
     const char *turn = all ? strstr(all, " turn=") : nullptr;
 
     return (turn ? (uint32_t)strtoul(turn + 6, nullptr, 10) : 0);
@@ -84,10 +84,10 @@ static inline void sweep_plan(const char *calls)
     if (len < 0 || len >= SWEEP_PLAN)
         sweep_stop("the plan of the refused calls is too long");
     #ifdef _WIN32
-    if (sweep_set("C23_FAIL", plan) != 0)
+    if (sweep_set("MTC_FAIL", plan) != 0)
         sweep_stop("the system takes no plan of the refused calls");
     #else
-    if (sweep_set("C23_FAIL", plan, 1) != 0)
+    if (sweep_set("MTC_FAIL", plan, 1) != 0)
         sweep_stop("the system takes no plan of the refused calls");
     #endif
 }
@@ -104,7 +104,7 @@ static inline void sweep_refuse(const char *call, uint32_t at)
 
 [[nodiscard]] static inline bool sweep_is_refused(void)
 {
-    const char *all = getenv("C23_FAIL");
+    const char *all = getenv("MTC_FAIL");
 
     return (all && strstr(all, " told=1") != nullptr);
 }

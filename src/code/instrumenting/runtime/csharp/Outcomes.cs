@@ -28,7 +28,7 @@ namespace Toolchain;
 public sealed class Outcomes
 {
 	private readonly ConcurrentBag<byte[]> _watched = [];
-	private readonly string _path = Environment.GetEnvironmentVariable( "C23_BRANCHES" ) ?? "";
+	private readonly string _path = Environment.GetEnvironmentVariable( "MTC_BRANCHES" ) ?? "";
 
 	public void Watch( byte[] hits )
 	{

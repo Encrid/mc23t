@@ -9,14 +9,14 @@
 
 system_posix.h is the part of system.h for a system with the calls of POSIX.
 
-c23_system_append           A program of C# locks the file, then it looks for
+mtc_system_append           A program of C# locks the file, then it looks for
                             the end and writes there. So an append waits for
                             the same lock.
 
 ===============================================================================
 */
-#ifndef C23_SYSTEM_POSIX_H
-    #define C23_SYSTEM_POSIX_H
+#ifndef MTC_SYSTEM_POSIX_H
+    #define MTC_SYSTEM_POSIX_H
 
     #include <assert.h>
     #include <errno.h>
@@ -31,13 +31,13 @@ c23_system_append           A program of C# locks the file, then it looks for
     #include <sys/mman.h>
     #include <unistd.h>
 
-static constexpr char C23_SYSTEM_STOPPED[] =
-    "c23 stopped this program, since it cannot ";
+static constexpr char MTC_SYSTEM_STOPPED[] =
+    "my_toolchain stopped this program, since it cannot ";
 
-[[noreturn]] static inline void c23_system_stop(const char *text,
+[[noreturn]] static inline void mtc_system_stop(const char *text,
     const char *path)
 {
-    const char *texts[] = {C23_SYSTEM_STOPPED, text, path, "\n"};
+    const char *texts[] = {MTC_SYSTEM_STOPPED, text, path, "\n"};
     size_t at = 0;
 
     assert(text != nullptr && path != nullptr);
@@ -47,7 +47,7 @@ static constexpr char C23_SYSTEM_STOPPED[] =
     abort();
 }
 
-[[nodiscard]] static inline atomic_uchar *c23_system_map(const char *path,
+[[nodiscard]] static inline atomic_uchar *mtc_system_map(const char *path,
     size_t *size)
 {
     int32_t fd = open(path, O_RDWR);
@@ -59,12 +59,12 @@ static constexpr char C23_SYSTEM_STOPPED[] =
         all = mmap(nullptr, (size_t)length, PROT_READ | PROT_WRITE,
             MAP_SHARED, fd, 0);
     if (length < 0 || close(fd) != 0 || (length > 0 && all == MAP_FAILED))
-        c23_system_stop("map its results: ", path);
+        mtc_system_stop("map its results: ", path);
     *size = (size_t)length;
     return (length > 0 ? (atomic_uchar *)all : nullptr);
 }
 
-[[nodiscard]] static inline bool c23_system_append(const char *path,
+[[nodiscard]] static inline bool mtc_system_append(const char *path,
     const char *line, size_t length)
 {
     int32_t fd = open(path, O_WRONLY | O_CREAT | O_APPEND, 0644);
@@ -81,7 +81,7 @@ static constexpr char C23_SYSTEM_STOPPED[] =
     return (close(fd) == 0 && written);
 }
 
-static inline void c23_system_give_turn(void)
+static inline void mtc_system_give_turn(void)
 {
     if (sched_yield() != 0)
         abort();

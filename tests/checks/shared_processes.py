@@ -22,7 +22,8 @@ OWN      check_server empties the input at 1 place, and each program that a chec
          Then it is empty or a new pipe, in the text of each tool. So the
          drawn checks say the same as all of them.
 DEAD     A process that ended gets a request. The rule asks the class of the
-         tools, since no command can force that moment.
+         tools, since no command can force that moment. The next process then
+         says what is true: the licenses are good, and a link goes nowhere.
 BEATER   In a copy of the tools, MANY drawn checks each start a program that
          writes again and again. The rule stops the whole run then. No program
          writes after that. A program of the rule writes in the same way, and
@@ -109,7 +110,8 @@ servers = Servers(arguments())
 servers.free.put(servers.started())
 servers.every[0].kill()
 servers.every[0].wait()
-print(*servers.answer_to('license'), servers.answer_to('license')[0], servers.end_servers())
+print(*servers.answer_to('license'), [servers.answer_to(one)[0] for one in ('license', 'document_links')],
+      servers.end_servers())
 '''
 STATE = re.compile(r'\b[\d.]+ s\b|^(?:the trees: |slangc: |waits for another run in ).*\n', re.M)
 MOST, PATIENCE, LINKED = 3, 90, 'docs/links.md'
@@ -217,7 +219,7 @@ def own_inputs(world):
 def dead(world, root):
     done = subprocess.run([sys.executable, '-c', DEAD, str(world.tools.home / 'src' / 'code'), str(root)],
                           capture_output=True, encoding='utf-8', env=world.tools.env(root), timeout=PATIENCE)
-    claim(re.search(r'^1 the process of the check ended with .+\n 1 \[\]$', done.stdout), '%s: %s%s' % (
+    claim(re.search(r'^1 the process of the check ended with .+\n \[0, 1\] \[\]$', done.stdout), '%s: %s%s' % (
         LOST, done.stdout[-900:], done.stderr[-900:]))
 
 

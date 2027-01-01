@@ -14,21 +14,30 @@ also from a folder that has no code.
 EXTRA     The tools that no project gets with `fetch --tests`. 1 store lacks both,
           so each command runs 1 time.
 COMMANDS  Each command that works on a project that is fetched.
+NEEDS     1 drawn group of cases states that it needs LLVM, and each share has 1
+          group. On Linux, `fetch --share` asks for LLVM for that share alone,
+          and without it the run of that share stops. Windows has no
+          sanitizers, so no share asks there, and each run is good.
 SOURCE    An archive that nobody fetched. A build must stop and tell its name.
           Its store has a folder of its own for archives, so a build that
           fetches can also write there. The guard of the rules must stop the
           request of a fetch for it, since it stops each request of a rule.
 """
+import sys
+
 from projects.claims import claim
 from projects.languages import LANGUAGES
 from projects.proxy import Proxy
 from projects.small_projects import draw_project
+from projects.toml_text import toml_text
 from projects.tools import SHARED
 
 ASKS, LATER = 'a build asks the network for nothing', 'nothing asks the network after fetch --tests'
 EACH, STOPS = 'fetch --toolchain gets each tool that a rule can use', 'the guard stops each request of a rule'
 OURS = 'a project gets no tool that only the tests of the tools need'
-CLAIMS = (ASKS, LATER, EACH, STOPS, OURS, 'a build names the source that is not fetched',
+NEEDS = 'fetch gets LLVM for the share with a case that needs it, and for no other one'
+STOPPED = 'a share with a case that needs LLVM stops without it'
+CLAIMS = (ASKS, LATER, EACH, STOPS, OURS, NEEDS, STOPPED, 'a build names the source that is not fetched',
           'fetch --tests asks the network only for what is not there')
 FAULTS = {
     'fetch --tests gets no tool of the tests': (
@@ -38,7 +47,14 @@ FAULTS = {
     'each project gets the tools of each option': (
         'fetching/fetch.py', "'option' in pin and getattr(args, pin['option'])", "'option' in pin", OURS),
     'a build fetches a source': (
-        'fetching/fetch.py', '        if not fetching:', '        if False:', ASKS)}
+        'fetching/fetch.py', '        if not fetching:', '        if False:', ASKS),
+    'each share gets LLVM': (
+        'fetching/fetch.py', 'args.share is not None and llvm_needed(',
+        'args.share is not None or llvm_needed(', NEEDS)}
+FAULTS_OF = {'Linux': {
+    'no share gets LLVM': ('core/shares.py', "return bool(target.get('sanitize')) and", 'return False and', NEEDS),
+    'a share without LLVM leaves the case out': (
+        'testing/cases.py', "and not pin_found(config, 'llvm'):", 'and False:', STOPPED)}}
 EXTRA = 'llvm', 'wasmtime'
 LACKS = {'no_' + name: ('archives', name) for name in SHARED[1:]}
 STORES = {'own_archives': ('archives',), 'no_extra': ('archives', *EXTRA), **LACKS}
@@ -50,6 +66,30 @@ sha256 = "%064d"
 into = "{build}/third_party/far"
 license = "{far}/license"
 '''
+
+
+def group_of(draw, needs):
+    word = draw.word()
+    return toml_text({'case': [{
+        'name': draw.word(), 'run': ['{python}', '-c', "print('%s')" % word], 'claims': {'line': [word]},
+        'process': 'command', 'false': {'run': ['{python}', '-c', 'print()'], 'breaks': 'line'},
+        **({'needs': [needs]} if needs else {})}]})
+
+
+def shares_with_llvm(draw, world):
+    names = [draw.word() for _ in range(2)]
+    needing = draw.pick(names)
+    root = world.folder('shares', draw_project(draw, languages=('python',)).changed(more=tuple(
+        ('tests/cases/%s.toml' % name, group_of(draw, draw.pick(('llvm', 'sanitize')) if name == needing else ''))
+        for name in names)))
+    shares = ['%d/3' % at for at in (1, 2, 3)]
+    asks = [share for share in shares if asked_by(world, root, 'no_llvm', 'fetch', '--share', share)[1]]
+    claim(len(asks) == (sys.platform != 'win32'), '%s: %s ask' % (NEEDS, asks))
+    runs = {share: asked_by(world, root, 'no_llvm', 'test', '--share', share)[0] for share in shares}
+    stopped = [share for share, said in runs.items() if said.status and 'needs LLVM' in said.text]
+    good = [share for share, said in runs.items() if not said.status]
+    claim(stopped == asks and len(stopped) + len(good) == 3, '%s: %s, and %s asks: %s' % (
+        STOPPED, stopped, asks, [said.text[-700:] for said in runs.values()]))
 
 
 def asked_by(world, root, store, *words):
@@ -93,7 +133,9 @@ def holds(draw, world):
         tools_of_rules(world)
     if world.aimed in ('', ASKS):
         source_not_fetched(world, project)
-    if world.aimed not in (ASKS, EACH):
+    if world.aimed in ('', NEEDS, STOPPED):
+        shares_with_llvm(draw.inner('shares'), world)
+    if world.aimed not in (ASKS, EACH, NEEDS, STOPPED):
         root = world.folder('project', project)
         never = {*never_asked(world, root)}
         claim({*EXTRA} <= never, '%s: only %s' % (OURS, sorted(never)))

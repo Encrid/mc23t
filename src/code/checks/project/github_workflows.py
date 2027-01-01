@@ -13,12 +13,15 @@ moving_faults
               GitHub moves a label that ends with -latest to a new system, and
               then a run can fail with no change of the project.
 
-share_faults  The runs of 1 target divide its cases. The matrix can lack a
-              share, or a run of the tests can name a different one. Then some
-              cases never run, and all jobs are still green.
+share_faults  The runs of 1 target divide its cases, and each target has a
+              number of shares of its own. Its rows can lack a share, or a run
+              of the tests can name a different one. Then some cases never run,
+              and all jobs are still green. Only the rows make jobs, since
+              another key of the matrix can take a row away.
 step_faults   A step that its `if` skips is good for GitHub. The check runs in
-              the first share alone, and the good form of the tests in each
-              one. The planted faults run only before main.
+              the last share alone, since it has the fewest groups. The good
+              form of the tests runs in each one. The planted faults run only
+              before main.
 last_faults   A ruleset asks for the last job alone, so the matrix can change
               with no change of the ruleset. That job waits for each other
               one, and only `success` is good. GitHub takes a skipped job as
@@ -38,6 +41,7 @@ triggers_of   The events that start a workflow. YAML has more than 1 form for
               them. None: the form is a different one, and this is a fault.
 PULLED        A required check can come from each of these events.
 """
+import collections
 import itertools
 import re
 
@@ -54,8 +58,9 @@ READ = re.compile(r'\.github/(?:[^/]+/)*[^/]+\.ya?ml')
 TOOLCHAIN = '.github/workflows/toolchain.yml'
 LAST = {TOOLCHAIN: 'toolchain', '.github/workflows/ci.yml': 'check'}
 RESULT, TESTS = re.compile(r'\$\{\{ needs\.([\w-]+)\.result \}\}'), 'python project.py test --toolchain'
-STEPS = {'python project.py check': "startsWith(matrix.share, '1/')", TESTS + ' --share': '',
+STEPS = {'python project.py check': 'matrix.share == matrix.of', TESTS + ' --share': '',
          TESTS + ' --break': "github.base_ref == 'main'"}
+SHARE = '--share ${{ matrix.share }}/${{ matrix.of }}'
 STEP = re.compile(r'(?m)^ +- (?=\w+: )|^  (?=[\w-]+:)')
 ROW = re.compile(r'^( *)- target: (\S+)[ \t]*\n((?:\1 .*\n|[ \t]*\n)*)', re.M)
 VALUE = re.compile(r'^ +(\w+): *(.*?) *$', re.M)
@@ -76,28 +81,31 @@ HASHED = re.compile(r'hashFiles\(([^)]*)\)')
 
 
 def target_faults(path, text):
-    every, rows = tools_table()['targets'], [(row[1], dict(VALUE.findall(row[2]))) for row in ROW.findall(text)]
-    stated, run = {target for target, _ in rows}, set(listed(text, 'target'))
-    return ['%s: the matrix does not test %s' % (path, target) for target in every if target not in stated & run] + [
-        '%s: %s is not a target of the tools' % (path, target) for target in sorted((stated | run) - set(every))] + [
+    every, rows = tools_table()['targets'], rows_of(text)
+    stated = {target for target, _ in rows}
+    return ['%s: the matrix does not test %s' % (path, target) for target in every if target not in stated] + [
+        '%s: %s is not a target of the tools' % (path, target) for target in sorted(stated - set(every))] + [
         '%s: %s has the %s %s, and the tools state %s' % (path, target, STATED[key], values.get(key, ''), wanted)
         for target, values in rows if target in every
         for key, wanted in machine_of(target).items() if values.get(key, '') != wanted]
 
 
-def listed(text, name):
-    return [word for _, keys, value in yaml_values(text) if keys[2:] == ['strategy', 'matrix', name]
-            for word in re.findall(r'[^\[\], ]+', value)]
+def rows_of(text):
+    return [(row[1], dict(VALUE.findall(row[2]))) for row in ROW.findall(text)]
 
 
 def share_faults(path, text):
-    shares = listed(text, 'share')
-    wanted = ['%d/%d' % (at + 1, len(shares)) for at in range(len(shares))]
-    runs = [(number, value) for number, _, value in yaml_values(text) if value.startswith(TESTS)]
-    lost = '%s: the matrix has the shares "%s", and not each one of 1/n to n/n 1 time' % (path, ' '.join(shares))
-    return [lost] * (not shares or shares != wanted) + [
-        '%s:%d: these tests do not take the share of their job: --share ${{ matrix.share }}' % (path, number)
-        for number, value in runs if not value.endswith(' --share ${{ matrix.share }}')]
+    shares = collections.defaultdict(list)
+    for target, values in rows_of(text):
+        shares[target].append('%s/%s' % (values.get('share', ''), values.get('of', '')))
+    wanted = {target: ['%d/%d' % (at + 1, len(mine)) for at in range(len(mine))] for target, mine in shares.items()}
+    values = list(yaml_values(text))
+    return ['%s: %s has the shares "%s", and not each one of 1/n to n/n 1 time' % (path, target, ' '.join(mine))
+            for target, mine in shares.items() if sorted(mine) != sorted(wanted[target])] + [
+        '%s:%d: only the rows of include make jobs, so the matrix needs no key %s' % (path, number, keys[4])
+        for number, keys, _ in values if keys[2:4] == ['strategy', 'matrix'] and keys[4:] and keys[4] != 'include'] + [
+        '%s:%d: these tests do not take the share of their job: %s' % (path, number, SHARE)
+        for number, _, value in values if value.startswith(TESTS) and not value.endswith(' ' + SHARE)]
 
 
 def step_faults(path, text):

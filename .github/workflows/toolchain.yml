@@ -15,27 +15,108 @@ concurrency:
 
 jobs:
   share:
-    name: share (${{ matrix.target }}, ${{ matrix.share }})
+    name: share (${{ matrix.target }}, ${{ matrix.share }}/${{ matrix.of }})
     strategy:
       fail-fast: false
       matrix:
-        target: [x86_64-linux-gnu, aarch64-linux-gnu, x86_64-windows-gnu, aarch64-windows-gnu]
-        share: [1/4, 2/4, 3/4, 4/4]
         include:
+          - target: x86_64-windows-gnu
+            share: 1
+            of: 6
+            runner: windows-2025
+            architecture: x64
+          - target: x86_64-windows-gnu
+            share: 2
+            of: 6
+            runner: windows-2025
+            architecture: x64
+          - target: x86_64-windows-gnu
+            share: 3
+            of: 6
+            runner: windows-2025
+            architecture: x64
+          - target: x86_64-windows-gnu
+            share: 4
+            of: 6
+            runner: windows-2025
+            architecture: x64
+          - target: x86_64-windows-gnu
+            share: 5
+            of: 6
+            runner: windows-2025
+            architecture: x64
+          - target: x86_64-windows-gnu
+            share: 6
+            of: 6
+            runner: windows-2025
+            architecture: x64
+          - target: aarch64-windows-gnu
+            share: 1
+            of: 5
+            runner: windows-11-arm
+            architecture: arm64
+          - target: aarch64-windows-gnu
+            share: 2
+            of: 5
+            runner: windows-11-arm
+            architecture: arm64
+          - target: aarch64-windows-gnu
+            share: 3
+            of: 5
+            runner: windows-11-arm
+            architecture: arm64
+          - target: aarch64-windows-gnu
+            share: 4
+            of: 5
+            runner: windows-11-arm
+            architecture: arm64
+          - target: aarch64-windows-gnu
+            share: 5
+            of: 5
+            runner: windows-11-arm
+            architecture: arm64
           - target: x86_64-linux-gnu
+            share: 1
+            of: 4
+            runner: ubuntu-26.04
+            architecture: x64
+            llvm: 18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
+          - target: x86_64-linux-gnu
+            share: 2
+            of: 4
+            runner: ubuntu-26.04
+            architecture: x64
+            llvm: 18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
+          - target: x86_64-linux-gnu
+            share: 3
+            of: 4
+            runner: ubuntu-26.04
+            architecture: x64
+            llvm: 18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
+          - target: x86_64-linux-gnu
+            share: 4
+            of: 4
             runner: ubuntu-26.04
             architecture: x64
             llvm: 18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78
           - target: aarch64-linux-gnu
+            share: 1
+            of: 3
             runner: ubuntu-26.04-arm
             architecture: arm64
             llvm: 66cef051e42dd9b131130495079886549a51c6c03766636a7ec3d505c04ff153
-          - target: x86_64-windows-gnu
-            runner: windows-2025
-            architecture: x64
-          - target: aarch64-windows-gnu
-            runner: windows-11-arm
+          - target: aarch64-linux-gnu
+            share: 2
+            of: 3
+            runner: ubuntu-26.04-arm
             architecture: arm64
+            llvm: 66cef051e42dd9b131130495079886549a51c6c03766636a7ec3d505c04ff153
+          - target: aarch64-linux-gnu
+            share: 3
+            of: 3
+            runner: ubuntu-26.04-arm
+            architecture: arm64
+            llvm: 66cef051e42dd9b131130495079886549a51c6c03766636a7ec3d505c04ff153
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     defaults:
@@ -90,23 +171,23 @@ jobs:
           key: llvm-${{ matrix.llvm }}
       - name: LLVM
         if: matrix.llvm
-        run: python project.py fetch --toolchain --llvm
+        run: python project.py fetch --toolchain --share ${{ matrix.share }}/${{ matrix.of }}
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         if: matrix.llvm && steps.llvm.outputs.cache-hit != 'true'
         with:
           path: ${{ env.STORE }}/archives/${{ matrix.llvm }}
           key: llvm-${{ matrix.llvm }}
       - name: Check
-        if: startsWith(matrix.share, '1/')
+        if: matrix.share == matrix.of
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: python project.py check ${BASE:+--commits "$BASE..$HEAD"}
       - name: Toolchain
-        run: python project.py test --toolchain --share ${{ matrix.share }}
+        run: python project.py test --toolchain --share ${{ matrix.share }}/${{ matrix.of }}
       - name: Break
         if: github.base_ref == 'main'
-        run: python project.py test --toolchain --break --masks all --share ${{ matrix.share }}
+        run: python project.py test --toolchain --break --masks all --share ${{ matrix.share }}/${{ matrix.of }}
   toolchain:
     needs: share
     if: always()

@@ -33,7 +33,8 @@ ACTS     For each letter: the kind, what it adds, and what the place holds then.
 FORCED   The acts of some cases of each program, so each seed has a kept text, a
          block that comes back, and a value that nobody took.
 both     A program of C# and one of C write into the file of 1 case at the same
-         time.
+         time. Its fault makes each program of C# wait 3 s, so a run for BOTH has
+         only this case and 1 more of each language.
 NONE     Its case is a program of Python, so no code that counts runs.
 RAN      Each language has a case that takes nothing.
 alone    Only C# has events and objects, and it has resources too. So a fault that
@@ -62,6 +63,7 @@ from projects.toml_text import toml_text
 DIFFER = 'the report of the leaks'
 PLACED = 'the report %s the place where an object can have got another owner'
 LOST, STATUS = 'the report of the leaks is there', 'the run is red if a case is wrong'
+BOTH = '2 programs that end at the same time both tell their counts'
 NONE = 'a run whose cases reach no counted file is red'
 RAN = 'a program that takes nothing has its counted files in the counts'
 TOLD = 'the report %s a program whose counts never came'
@@ -70,7 +72,7 @@ THINGS = 'a memory', 'an event', 'an object', 'a resource'
 VERBS = {'keeps': 'keeps', 'gives': 'gives back', 'calls': 'takes with 0 bytes'}
 CLAIMS = (*('%s %s %s that a case %s' % (DIFFER, how, thing, verb) for how in ('lacks', 'has also')
             for thing in THINGS for verb in VERBS.values()), *(PLACED % how for how in ('lacks', 'has also')), LOST,
-          STATUS, NONE, RAN, *(TOLD % how for how in ('lacks', 'has also')), EARLY)
+          STATUS, NONE, RAN, *(TOLD % how for how in ('lacks', 'has also')), EARLY, BOTH)
 OPENS = '\t\tusing FileStream file = LockedFile.Open( path );\n'
 ENDS = '\t\tusing StreamWriter lines = new( file );\n\t\tint row = 0;\n\n\t\tfile.Position = file.Length;\n'
 FAULTS = {
@@ -120,7 +122,7 @@ FAULTS = {
         '\t\tlong end = File.Exists( path ) ? new FileInfo( path ).Length : 0L;\n'
         '\t\tSystem.Threading.Thread.Sleep( 3000 );\n' + OPENS + ENDS.replace(
             'file.Position = file.Length', 'file.SetLength( end );\n\t\tfile.Position = end'),
-        DIFFER + ' lacks a memory that a case keeps'),
+        BOTH),
     'an event of C# keeps nothing': ('syntax/csharp/change/Pairs.cs',
                                      'SyntaxKind.AddAssignmentExpression ) ? 1 : -1',
                                      'SyntaxKind.AddAssignmentExpression ) ? 0 : 0',
@@ -790,7 +792,7 @@ def reaches_none(draw, world, project):
 def holds(draw, world):
     alone = world.aimed in (LOST, NONE, RAN) or any(thing in world.aimed for thing in THINGS[1:])
     ends = world.aimed in (*(TOLD % how for how in ('lacks', 'has also')), EARLY)
-    parts = ('kept', 'told') if not world.aimed else ('told',) if ends else ('kept',)
+    parts = ('kept', 'told') if not world.aimed else ('told',) if ends else () if world.aimed == BOTH else ('kept',)
     project, cases = project_of(
         draw, draw.order(('csharp', *(() if alone else (('c', 'cxx')[int(draw.seed) % 2],)))), parts)
     if world.aimed in ('', NONE):
@@ -806,8 +808,11 @@ def holds(draw, world):
     wanted |= {'%s calls realloc with 0 bytes' % name for name in empty}
     found = {line for line in LINE.findall(said.text)
              if line.partition(' ')[0] not in empty or line.endswith('0 bytes')}
-    claim(found == wanted, *('%s %s %s: %s' % (DIFFER, how, thing_of(line), line) for how, lines in (
-        ('lacks', wanted - found), ('has also', found - wanted)) for line in sorted(lines)))
+    pairs = {case.name for _, language, case in cases if language == TOGETHER}
+    lost = sorted(line for line in wanted - found if line.partition(' ')[0] in pairs)
+    wrong = ['%s: not %s' % (BOTH, lost)] * bool(lost) + ['%s %s %s: %s' % (DIFFER, how, thing_of(line), line)
+        for how, lines in (('lacks', wanted - found), ('has also', found - wanted)) for line in sorted(lines)]
+    claim(not wrong, *wrong)
     named, places = {*PLACE.findall(said.text)}, {one for name, language, case in cases if language == 'csharp'
                                                   for one in case.places(files_for(name, language))}
     claim(named == places, *('%s: %s' % (PLACED % how, sorted(some)) for how, some in (

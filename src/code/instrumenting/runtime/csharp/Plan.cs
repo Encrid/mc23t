@@ -35,7 +35,7 @@ public sealed class Plan
 	private readonly ConcurrentDictionary<int, int> _numbers = new();
 	private readonly HashSet<string> _known = [];
 	private readonly CasePlaces _places = new();
-	private readonly string _case = Environment.GetEnvironmentVariable( "C23_FAIL" ) ?? "";
+	private readonly string _case = Environment.GetEnvironmentVariable( "MTC_FAIL" ) ?? "";
 	private char[] _text = new char[1 << 8];
 	private int _length;
 

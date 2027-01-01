@@ -24,17 +24,17 @@ allocate    The wrapper of a call with 1 result, without the call.
 
 int32_t allocate(int32_t size, atomic_int_least64_t *ended)
 {
-    c23_refused_t own = { .ended = ended, .turn = -1 };
+    mtc_refused_t own = { .ended = ended, .turn = -1 };
     atomic_int_least64_t count = 0;
     int64_t counted = 0;
 
-    if (c23_refused_is_turn(&own))
-        own.is_own = c23_plan_is_for(" module ");
-    c23_plan_require(!c23_plan_is_named(" malloc:"), "malloc has 1 result");
-    c23_refused_begin(&own, "a.c:allocate:malloc", "", "malloc has 1 result");
-    if (c23_refused_count(&own, &count, &counted) == 1 ||
-        c23_refused_is_now("a.c:allocate:malloc", ""))
-        c23_plan_tell();
-    c23_refused_end(&own, "a.c:allocate:malloc", "malloc");
+    if (mtc_refused_is_turn(&own))
+        own.is_own = mtc_plan_is_for(" module ");
+    mtc_plan_require(!mtc_plan_is_named(" malloc:"), "malloc has 1 result");
+    mtc_refused_begin(&own, "a.c:allocate:malloc", "", "malloc has 1 result");
+    if (mtc_refused_count(&own, &count, &counted) == 1 ||
+        mtc_refused_is_now("a.c:allocate:malloc", ""))
+        mtc_plan_tell();
+    mtc_refused_end(&own, "a.c:allocate:malloc", "malloc");
     return (size);
 }

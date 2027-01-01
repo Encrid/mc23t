@@ -23,7 +23,7 @@ at_gate     Only 1 run at a time waits for a thing, and the others wait at its
             gate. The first of them holds the turn. So no thread of a run that
             gives a thing back can pass the one that waits.
 paused      The wait of a run that a case started does not count for the time
-            limit of the case. The file C23_WAITS shows that it waits.
+            limit of the case. The file MTC_WAITS shows that it waits.
 holds_name  distclean removes the file of a lock. A run that waited for it then
             has a lock on a file with no name, and asks again. Each try means
             that a run removed the file just then, so TRIES is far too many. A
@@ -34,7 +34,7 @@ lock_removed
             Windows removes no file that a program holds open. So a run that
             waits keeps the file there, and the folder stays for it.
 folder_held Only 1 run at a time uses an output folder. A run that a case of
-            this run started can use it too: C23_FOLDER names the folder.
+            this run started can use it too: MTC_FOLDER names the folder.
 folders_left
             Gives back the folders that this process holds.
 WAITED      The seconds that this run waited for other runs.
@@ -83,9 +83,9 @@ def run_lock(name):
 
 
 def paused():
-    if os.environ.get('C23_WAITS'):
+    if os.environ.get('MTC_WAITS'):
         with contextlib.suppress(OSError):
-            Path(os.environ['C23_WAITS']).touch()
+            Path(os.environ['MTC_WAITS']).touch()
     time.sleep(WAIT)
 
 
@@ -128,7 +128,7 @@ def holds_name(handle, place):
 
 def folder_free(place):
     handle = opened('folder', Path(place))
-    if (os.environ.get('C23_FOLDER') == str(place) or SYSTEM.take_lock(handle)) and holds_name(handle, place):
+    if (os.environ.get('MTC_FOLDER') == str(place) or SYSTEM.take_lock(handle)) and holds_name(handle, place):
         return handle
     os.close(handle)
     return None
@@ -161,19 +161,19 @@ def named_lock(place):
 
 
 def folder_held(place):
-    if os.environ.get('C23_FOLDER') == str(place):
+    if os.environ.get('MTC_FOLDER') == str(place):
         return
     handle = named_lock(place)
     (Path(place) / 'tmp').mkdir(exist_ok=True)
     HELD.append(handle)
-    os.environ['C23_FOLDER'] = str(place)
+    os.environ['MTC_FOLDER'] = str(place)
 
 
 def folders_left():
     while HELD:
         gave(HELD.pop())
-        if 'C23_FOLDER' in os.environ:
-            del os.environ['C23_FOLDER']
+        if 'MTC_FOLDER' in os.environ:
+            del os.environ['MTC_FOLDER']
 
 
 @contextlib.contextmanager

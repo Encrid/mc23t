@@ -24,12 +24,9 @@ ready_cases     Leaves out a case for another system, or one that needs what
 groups_here     A gate names the same groups on each machine. A group with no
                 case for this one is told, and is no fault. A name that no
                 file of cases has is one.
-groups_shared   Each run of a share makes the same list of all groups, also of
-                those that this machine leaves out. A group stays whole, since
-                a false variant needs the true one of the same folder. The
-                groups with the most cases and faults come first, so 2 of them
-                are not in 1 share. No time of an old run counts: 2 machines
-                can have different ones, and a group would then be lost.
+groups_shared   A share is for a machine that fetch made ready for it. So a
+                case that needs LLVM stops the run there, if LLVM is not there.
+                To leave it out would prove nothing, and the run would be good.
 left_told       The last lines of a run name each case that did not run. At the
                 start nobody would read them, and such a case proves nothing.
                 Only the look for this machine names them. A look with `reads`
@@ -43,7 +40,7 @@ from building.project_parts import artifacts, is_kind
 from building.step_inputs import output_of
 from core.report import die
 from core.settings import in_part, part_of, tools_table
-from core.shares import share_of
+from core.shares import llvm_needed, shared_groups
 from core.variables import expand, strings
 from fetching.pins import pin_found
 from instrumenting.branch_places import AREA_FILE
@@ -128,10 +125,10 @@ def groups_here(config, values, names, broken):
 
 
 def groups_shared(config, values, share):
-    every = read_cases(config, values, config['test'].get('cases', 'tests/cases'), True)
-    order = [group for group, _ in sorted(every, key=lambda one: (-len(one[1]), one[0]))]
-    return share_of(order, share) or die(
-        '--share %s has no case: 1/4 is the first share of 4, and there are %d groups' % (share, len(order)))
+    groups = shared_groups(Path(values['root']), config, share)
+    if llvm_needed(config, values['home'], groups) and not pin_found(config, 'llvm'):
+        die('the share %s has a case that needs LLVM, and it is not there: run fetch with --share %s' % (share, share))
+    return list(groups)
 
 
 def had(config, values, need):

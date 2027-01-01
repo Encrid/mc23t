@@ -43,7 +43,8 @@ KINDS = (
     ('a key with a wrong name', r'(?m)^( +)timeout-minutes:', r'\1timeout_minutes:', 'it knows no key timeout_minutes'),
     ('a job that is not there', r'(?m)^( +needs: )\w+$', r'\1gone', 'no job has the name gone'),
     ('a machine that changes on its own', r'(runs-on: ubuntu)-[\d.]+', r'\1-latest', 'changes on its own'),
-    ('a lost target', r'(?m)^ +- target: \S+\n +runner: \S+\n +architecture: \S+\n', '', 'the matrix does not test'),
+    ('a lost target', r'(?m)^ +- target: (\S+)\n(?: {12}\w.*\n)+(?: +- target: \1\n(?: {12}\w.*\n)+)*', '',
+     'the matrix does not test'),
     ('a target of nobody', r'(?m)^( +- target: )\S+$', r'\1other-target', 'is not a target of the tools'),
     ('another runner', r'(?m)^( +runner: windows-)\d+', r'\g<1>2019', 'and the tools state'),
     ('another runner after its processor', r'(?m)^( +)(runner: windows-)\d+\n +(architecture: \S+)$',
@@ -56,15 +57,18 @@ KINDS = (
     ('a key of a cache with no file', r"(hashFiles\(')", r'\1gone/', 'which is no file'),
     ('a job of a pull request that an edit skips', r'(?m)^(name: ci\n[\s\S]*?\n)( +runs-on: )',
      r"\1    if: github.event.action != 'edited'\n\2", 'can skip the job'),
-    ('a lost share', r'(?m)^( +share: \[[^\]\n]*), \d+/\d+\]', r'\1]',
-     'and not each one of 1/n to n/n'),
-    ('a share that comes 2 times', r'(?m)^( +share: \[)(\d+/\d+), \d+/\d+', r'\1\2, \2',
-     'and not each one of 1/n to n/n'),
-    ('a target in no share', r'(?m)^( +target: \[)[\w-]+, ', r'\1', 'the matrix does not test'),
-    ('a test that takes no share', r' --share \$\{\{ matrix\.share \}\}', '', 'do not take the share of their job'),
-    ('a check in each share', r"(?m)^ +if: startsWith\(matrix\.share, '1/'\)\n", '', 'and 1 run with "startsWith'),
+    ('a lost share', r'(?m)^ +- target: \S+\n(?: {12}\w.*\n)+', '', 'and not each one of 1/n to n/n'),
+    ('a share that comes 2 times', r'(?m)^( +share: )[2-9]$', r'\g<1>1', 'and not each one of 1/n to n/n'),
+    ('a share of another number', r'(?m)^( +of: )\d+$', r'\g<1>9', 'and not each one of 1/n to n/n'),
+    ('a key that takes a row away', r'(?m)^( +)include:$', r'\1exclude:\n\1  - share: 1\n\1include:',
+     'the matrix needs no key exclude'),
+    ('a test that takes no share', r'(?m)^( +run: .* test .*) --share .*$', r'\1',
+     'do not take the share of their job'),
+    ('a check in each share', r'(?m)^ +if: matrix\.share == matrix\.of\n', '', 'and 1 run with "matrix.share =='),
+    ('a check in the first share', r'(?m)^( +if: matrix\.share == )matrix\.of$', r'\g<1>1',
+     'and 1 run with "matrix.share =='),
     ('a test that never runs', r'(?m)^( +)(run: python project\.py test --toolchain --share)',
-     r"\1if: matrix.share == '5/4'\n\1\2", 'and 1 run with "" is right'),
+     r"\1if: matrix.share == 0\n\1\2", 'and 1 run with "" is right'),
     ('a last job that takes a skipped one as good', r'test "\$RESULT" = success', 'test "$RESULT" != failure',
      'does not end with an error if'),
     ('a last job that waits for nobody', r'(?m)^ +needs: (?:share|gate)\n', '', 'does not wait for'),
@@ -147,7 +151,7 @@ FAULTS = {
         OWN, "for label in dict.fromkeys(MOVING.findall(text))]", 'for label in ()]',
         FOUND % 'a machine that changes on its own'),
     'a target with no test is no fault': (
-        OWN, 'for target in every if target not in stated & run]', 'for target in ()]', FOUND % 'a lost target'),
+        OWN, 'for target in every if target not in stated]', 'for target in ()]', FOUND % 'a lost target'),
     'a key of a cache that names no file is no fault': (
         OWN, 'if not files(root, [name])]', 'if False]', FOUND % 'a key of a cache with no file'),
     'a job that an edit skips is no fault': (
@@ -169,14 +173,24 @@ FAULTS = {
         OWN, 'if not PULLED & set().union(*events):', 'if not events:',
         'the workflows of the tools are no fault'),
     'a share can be lost': (
-        OWN, '(not shares or shares != wanted)', '(not shares)', FOUND % 'a share that comes 2 times'),
-    'a target can be in no share': (
-        OWN, 'not in stated & run]', 'not in stated]', FOUND % 'a target in no share'),
+        OWN, 'if sorted(mine) != sorted(wanted[target])]', 'if len({*mine}) != len(mine)]', FOUND % 'a lost share'),
+    'a share can come 2 times': (
+        OWN, 'if sorted(mine) != sorted(wanted[target])]', 'if not {*mine} <= {*wanted[target]}]',
+        FOUND % 'a share that comes 2 times'),
+    'a share can have another number': (
+        OWN, 'if sorted(mine) != sorted(wanted[target])]',
+        "if sorted(one.split('/')[0] for one in mine) != sorted(one.split('/')[0] for one in wanted[target])]",
+        FOUND % 'a share of another number'),
+    'the matrix can take a row away': (
+        OWN, "and keys[4] != 'include']", 'and False]', FOUND % 'a key that takes a row away'),
     'the tests of a share can be the whole test': (
-        OWN, "if not value.endswith(' --share ${{ matrix.share }}')]", 'if False]',
+        OWN, "and not value.endswith(' ' + SHARE)]", 'and False]',
         FOUND % 'a test that takes no share'),
     'the check can run in each share, and a test in none': (
         OWN, 'if seen[start] != [wanted]]', 'if not seen[start]]', FOUND % 'a check in each share'),
+    'the check can run in any share': (
+        OWN, 'if seen[start] != [wanted]]',
+        "if seen[start] not in ([wanted], ['matrix.share == 1'])]", FOUND % 'a check in the first share'),
     'an `if` can skip the tests of a share': (
         OWN, 'if seen[start] != [wanted]]', 'if wanted and seen[start] != [wanted]]', FOUND % 'a test that never runs'),
     'the last job can take any result': (

@@ -85,7 +85,7 @@ def measured(args):
         changed_copies.places_settled(values, 'branches', written)
         hits = Path(values['out']) / 'hits.bin'
         data_written(hits, bytes(branch_places.parts(written['probes'])[1]))
-        os.environ['C23_BRANCHES'] = str(hits)
+        os.environ['MTC_BRANCHES'] = str(hits)
     cleared(Path(values['out']) / 'cases')
     wrong = test(config, values, outputs, groups, False, 1, args.leaks, workers=workers_of(args, config))
     swept(values, wrong)

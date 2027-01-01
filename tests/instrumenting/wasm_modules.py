@@ -78,24 +78,24 @@ KEEPER = '''#include "branches.h"
 
 int keep_branches(const unsigned char *bytes, size_t start, size_t count)
 {
-    c23_branches_file_t file = {};
+    mtc_branches_file_t file = {};
 
-    return (c23_branches_keep(&file, bytes, start, count) != nullptr);
+    return (mtc_branches_keep(&file, bytes, start, count) != nullptr);
 }
 
 int keep_counts(char *line, const char *path, const atomic_int_least64_t *counts, size_t slots)
 {
-    return (c23_counts_keep(line, path, counts, slots));
+    return (mtc_counts_keep(line, path, counts, slots));
 }
 
 int give_plan(char *plan, size_t room)
 {
-    return (c23_places_give(plan, room));
+    return (mtc_places_give(plan, room));
 }
 
 int tell_places(char *plan)
 {
-    c23_places_tell(plan);
+    mtc_places_tell(plan);
     return (1);
 }
 '''
@@ -144,7 +144,7 @@ class Module:
 
     def area(self):
         value = Value()
-        self.asked('wasm_global_get', self.asked('wasm_extern_as_global', self.named['C23B_BRANCHES']),
+        self.asked('wasm_global_get', self.asked('wasm_extern_as_global', self.named['MTC_AREA']),
                    ctypes.byref(value))
         return self.words(value.of & 0xffffffff, 7)
 
@@ -178,7 +178,7 @@ def kept(module, keeper, branches, branches_end, counts, counts_end):
 
 def main():
     module, keeper = Module(sys.argv[1], sys.argv[2]), ctypes.CDLL(sys.argv[3])
-    if 'C23B_BRANCHES' not in module.named:
+    if 'MTC_AREA' not in module.named:
         print('no area')
         return print(*(module.pick(int(one)) for one in sys.argv[4:]))
     version, *chunks, plan, room = module.area()
@@ -199,7 +199,7 @@ module = ["-target", "wasm32-freestanding", "-O2", "-nostdlib", "-Wl,--no-entry"
           "-Wno-unused-command-line-argument"]
 [kinds.wasm_module]
 output = "{name}.wasm"
-probed = ["-Wl,--export=C23B_BRANCHES", "{tree}/c23b_area.c"]
+probed = ["-Wl,--export=MTC_AREA", "{tree}/mtc_area.c"]
 each = { run = ["{zig}", "cc", "-c", "{module}", "{defines}", "{include}", "{source}",
                 "-MD", "-MF", "{deps}", "-o", "{object}"] }
 steps = [
@@ -221,12 +221,12 @@ DEAF, HEARD = 'a module whose counts never come is a fault', 'a module needs its
 CLAIMS = SIDES, KEPT, REFUSED, TRAPPED, PLAIN, NOBODY, DEAF, HEARD
 FAULTS = {
     'the area names no branches': (
-        'instrumenting/runtime/c/area.c', '.branches_end = C23_AREA_BRANCHES_END', '.branches_end = C23_AREA_BRANCHES',
+        'instrumenting/runtime/c/area.c', '.branches_end = MTC_AREA_BRANCHES_END', '.branches_end = MTC_AREA_BRANCHES',
         SIDES),
     'the area names no counts': (
-        'instrumenting/runtime/c/area.c', '.counts_end = C23_AREA_COUNTS_END', '.counts_end = C23_AREA_COUNTS', KEPT),
+        'instrumenting/runtime/c/area.c', '.counts_end = MTC_AREA_COUNTS_END', '.counts_end = MTC_AREA_COUNTS', KEPT),
     'the area names a wrong place for the plan': (
-        'instrumenting/runtime/c/area.c', '.plan = c23b_plan', '.plan = c23b_plan + 2000', REFUSED),
+        'instrumenting/runtime/c/area.c', '.plan = mtc_plan', '.plan = mtc_plan + 2000', REFUSED),
     'nobody says that a module told no counts': (
         'instrumenting/resource_leaks.py', 'silent, balanced, empty = silent_modules(modules, cases), 0, 0',
         'silent, balanced, empty = [], 0, 0', DEAF),

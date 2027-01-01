@@ -327,7 +327,7 @@ public static class Trial
 		}
 		if ( outer.Name.StartsWith( "Named", StringComparison.Ordinal ) )
 		{
-			NamedPipeServerStream one = new( "c23" + Guid.NewGuid().ToString( "N" ) );
+			NamedPipeServerStream one = new( "mtc" + Guid.NewGuid().ToString( "N" ) );
 
 			s_live.Add( one );
 			return one.SafePipeHandle;

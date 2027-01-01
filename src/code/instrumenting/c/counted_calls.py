@@ -26,12 +26,12 @@ PLACES = {'take': re.compile(r'result(\.[A-Za-z_]\w*)?|\*?[1-9][0-9]*|\*[1-9][0-
 VERBS = {'take': 'take', 'give': 'give back'}
 PREFIX = code_rewriter.COUNTING
 COUNTED = '        atomic_fetch_%s_explicit(&%skept[%d], 1, memory_order_relaxed);\n'
-TESTED = '    if (%sc23_held_is(&(%s), sizeof(%s)))\n' + COUNTED
+TESTED = '    if (%smtc_held_is(&(%s), sizeof(%s)))\n' + COUNTED
 QUALIFIED = re.compile(r'(\s*\b(?:const|volatile|restrict|__restrict|__restrict__)\b)+$')
 COUNTS = r'''#include <stdatomic.h>
 #include "%(runtime)s/held.h"
 #ifdef __wasm__
-[[gnu::section("c23l"), gnu::used]] static struct {
+[[gnu::section("mtcl"), gnu::used]] static struct {
     unsigned slots;
     unsigned length;
     atomic_int_least64_t kept[%(slots)d];

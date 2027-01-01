@@ -37,9 +37,9 @@ def lines_taken(args, config):
 
 def import_refusal(root, folder, words, headers):
     for number, path in enumerate(headers):
-        text_written(folder / ('c23_header_%d.slang' % number), '#include "%s"\n' % (root / path).as_posix())
-    first = folder / 'c23_headers.slang'
-    text_written(first, ''.join('import c23_header_%d;\n' % number for number in range(len(headers))))
+        text_written(folder / ('mtc_header_%d.slang' % number), '#include "%s"\n' % (root / path).as_posix())
+    first = folder / 'mtc_headers.slang'
+    text_written(first, ''.join('import mtc_header_%d;\n' % number for number in range(len(headers))))
     done = subprocess.run([*words, '-no-codegen', first.as_posix()], cwd=root, capture_output=True)
     return done.stderr.decode('utf-8', 'replace') if done.returncode else ''
 

@@ -14,28 +14,28 @@ tells no line, and the case fails.
 
 ===============================================================================
 */
-#ifndef C23_PLACES_WASM_H
-    #define C23_PLACES_WASM_H
+#ifndef MTC_PLACES_WASM_H
+    #define MTC_PLACES_WASM_H
 
     #include <stdint.h>
 
-static inline void c23_places_tell([[maybe_unused]] char *plan)
+static inline void mtc_places_tell([[maybe_unused]] char *plan)
 {
 }
 
-[[nodiscard]] static inline int64_t c23_places_get_times(
+[[nodiscard]] static inline int64_t mtc_places_get_times(
     [[maybe_unused]] char *plan, [[maybe_unused]] const char *place)
 {
     return (0);
 }
 
-[[nodiscard]] static inline bool c23_places_is_until(
+[[nodiscard]] static inline bool mtc_places_is_until(
     [[maybe_unused]] char *plan, [[maybe_unused]] const char *call)
 {
     return (false);
 }
 
-static inline void c23_system_give_turn(void)
+static inline void mtc_system_give_turn(void)
 {
 }
 

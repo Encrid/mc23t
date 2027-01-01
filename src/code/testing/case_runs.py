@@ -67,14 +67,14 @@ def tried(config, values, outputs, where, case, broken, counted=False, failing=N
         mine['port'] = free_port()
     plan, places = failing_places.plan_of(use) or False, Path(folder.as_posix() + '.places')
     cleared(places)
-    counting = {'C23_WAITS': folder.as_posix() + '.waits', 'C23_PLACES': plan and places.as_posix(),
+    counting = {'MTC_WAITS': folder.as_posix() + '.waits', 'MTC_PLACES': plan and places.as_posix(),
                 USES: uses or False}
-    counting.update({'C23_LEAKS': folder.as_posix() + '.leaks'} if counted else {})
+    counting.update({'MTC_LEAKS': folder.as_posix() + '.leaks'} if counted else {})
     part = ''.join(' %s ' % name for name in use['fail_parts']) if 'fail_parts' in use else part
     mine[CRASHES], mine[BREAKS] = use.get('crash', False), use.get('breaks')
     mine[RAN] = [Path(expanded(one['run'], mine)[0]).name for one in (use, use.get('helper')) if one]
     linked = place_files(use, outputs, mine)
-    parts = {'C23_FAIL': plan, 'C23_FAIL_PART': bool(plan or use.get('sweep')) and part}
+    parts = {'MTC_FAIL': plan, 'MTC_FAIL_PART': bool(plan or use.get('sweep')) and part}
     with contextlib.nullcontext() if broken is False else one_processor() as processor:
         ends = ends_read(use, config['test']['timeout'], (counting, {**counting, **parts}), mine, outputs, processor,
                        lambda: typed_rows(use, broken, order, mine) if order is not None else None)

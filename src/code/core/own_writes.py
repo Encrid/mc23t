@@ -66,8 +66,8 @@ from core.report import die
 
 HELD, OLD, PART = 5, 86400, re.compile(r'\.[0-9a-f]{16}\.part')
 REFUSED = 'refused for %g seconds, since another program holds it or this user has no right'
-OUT = 'C23_OUT'
-NAMES = (OUT, 'C23_ROOT', 'C23_STORE', 'MC23T_LOCKS', 'MC23T_MACHINE')
+OUT = 'MTC_OUT'
+NAMES = (OUT, 'MTC_ROOT', 'MTC_STORE', 'MC23T_LOCKS', 'MC23T_MACHINE')
 COPIES = {'text': shutil.copyfile, 'rights': shutil.copy, 'times': shutil.copy2}
 LINKED = getattr(stat, 'IO_REPARSE_TAG_MOUNT_POINT', None)
 

@@ -24,76 +24,76 @@ rows of 1 line of the case:
     until@<call>=<number>           It waits for this call.
     @times=<number>                 It waits until so many have ended.
 
-c23_places_is_started   The row can act.
-c23_places_arrive       It changes the row if it names the place.
-c23_places_begin        A call comes to its place. It gives false if the plan
+mtc_places_is_started   The row can act.
+mtc_places_arrive       It changes the row if it names the place.
+mtc_places_begin        A call comes to its place. It gives false if the plan
                         asks for a result that no such call gives.
-c23_places_refuse       It tells if the call gives this result now.
-c23_places_end          The call has ended.
+mtc_places_refuse       It tells if the call gives this result now.
+mtc_places_end          The call has ended.
 
 ===============================================================================
 */
-#ifndef C23_PLACES_H
-    #define C23_PLACES_H
+#ifndef MTC_PLACES_H
+    #define MTC_PLACES_H
 
     #include "places_result.h"
     #include "places_row.h"
     #include "places_state.h"
 
-[[nodiscard]] static inline bool c23_places_is_started(char *plan,
-    const c23_places_row_t *of)
+[[nodiscard]] static inline bool mtc_places_is_started(char *plan,
+    const mtc_places_row_t *of)
 {
-    c23_places_row_t row = c23_places_get_row(plan);
+    mtc_places_row_t row = mtc_places_get_row(plan);
 
-    for (; *row.word; row = c23_places_get_row(row.next))
-        if (c23_places_is(&row, "after") && c23_places_is_joined(&row, of))
-            return (c23_places_is_ended(&row));
+    for (; *row.word; row = mtc_places_get_row(row.next))
+        if (mtc_places_is(&row, "after") && mtc_places_is_joined(&row, of))
+            return (mtc_places_is_ended(&row));
     return (true);
 }
 
-static inline void c23_places_arrive(char *plan, const c23_places_row_t *row,
+static inline void mtc_places_arrive(char *plan, const mtc_places_row_t *row,
     const char *place)
 {
-    if (!c23_places_match(row, place) || c23_places_is(row, "hold"))
+    if (!mtc_places_match(row, place) || mtc_places_is(row, "hold"))
         return;
-    c23_places_come(row);
-    if (c23_places_is(row, "trap") && c23_places_is_started(plan, row))
-        c23_places_finish(row);
+    mtc_places_come(row);
+    if (mtc_places_is(row, "trap") && mtc_places_is_started(plan, row))
+        mtc_places_finish(row);
 }
 
-[[nodiscard]] static inline bool c23_places_begin(char *plan,
+[[nodiscard]] static inline bool mtc_places_begin(char *plan,
     const char *place, const char *results)
 {
-    c23_places_row_t row = c23_places_get_row(plan);
+    mtc_places_row_t row = mtc_places_get_row(plan);
     bool fits = true;
 
-    for (; *row.word; row = c23_places_get_row(row.next)) {
-        fits = fits && c23_places_fits(&row, place, results);
-        c23_places_arrive(plan, &row, place);
+    for (; *row.word; row = mtc_places_get_row(row.next)) {
+        fits = fits && mtc_places_fits(&row, place, results);
+        mtc_places_arrive(plan, &row, place);
     }
     return (fits);
 }
 
-[[nodiscard]] static inline bool c23_places_refuse(char *plan,
+[[nodiscard]] static inline bool mtc_places_refuse(char *plan,
     const char *place, const char *result)
 {
-    c23_places_row_t row = c23_places_get_row(plan);
+    mtc_places_row_t row = mtc_places_get_row(plan);
 
-    while (*row.word && !(c23_places_asks(&row, place, result)
-        && c23_places_is_started(plan, &row)))
-        row = c23_places_get_row(row.next);
+    while (*row.word && !(mtc_places_asks(&row, place, result)
+        && mtc_places_is_started(plan, &row)))
+        row = mtc_places_get_row(row.next);
     if (*row.word)
-        c23_places_finish(&row);
+        mtc_places_finish(&row);
     return (*row.word != '\0');
 }
 
-static inline void c23_places_end(char *plan, const char *place)
+static inline void mtc_places_end(char *plan, const char *place)
 {
-    c23_places_row_t row = c23_places_get_row(plan);
+    mtc_places_row_t row = mtc_places_get_row(plan);
 
-    for (; *row.word; row = c23_places_get_row(row.next))
-        if (c23_places_match(&row, place) && c23_places_is(&row, "after"))
-            c23_places_finish(&row);
+    for (; *row.word; row = mtc_places_get_row(row.next))
+        if (mtc_places_match(&row, place) && mtc_places_is(&row, "after"))
+            mtc_places_finish(&row);
 }
 
 #endif

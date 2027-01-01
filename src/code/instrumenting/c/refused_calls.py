@@ -27,36 +27,36 @@ from core.settings import part_of_file
 from instrumenting.c import code_rewriter
 from instrumenting.call_results import named_results
 
-PREFIX = 'c23b_f_'
-STAND = 'c23b_ft_'
-POINT = 'c23b_fp_'
+PREFIX = 'mtc_f_'
+STAND = 'mtc_ft_'
+POINT = 'mtc_fp_'
 LOADERS = ('GetProcAddress', 'dlsym')
 STATE = r'''#pragma clang diagnostic ignored "-Wcast-function-type-mismatch"
 #pragma clang diagnostic ignored "-Wshadow"
 #include "%(runtime)s/refused.h"
-[[gnu::weak, gnu::visibility("hidden")]] atomic_int_least64_t c23b_fh;
-static c23_refused_t c23b_own = { &c23b_fh, -1, false };
-static void c23b_fread(void);
+[[gnu::weak, gnu::visibility("hidden")]] atomic_int_least64_t mtc_fh;
+static mtc_refused_t mtc_own = { &mtc_fh, -1, false };
+static void mtc_fread(void);
 '''
-COUNT = ('[[gnu::weak, gnu::visibility("hidden")]] atomic_int_least64_t c23b_fc_%(n)s;\n'
-         '[[gnu::weak, gnu::visibility("hidden")]] int64_t c23b_fg_%(n)s;\nstatic int64_t c23b_fs_%(n)s[%(k)d];\n')
-SIDE = '    c23b_fs_%(n)s[%(i)d] = c23_plan_get_number(" %(w)s=");\n'
+COUNT = ('[[gnu::weak, gnu::visibility("hidden")]] atomic_int_least64_t mtc_fc_%(n)s;\n'
+         '[[gnu::weak, gnu::visibility("hidden")]] int64_t mtc_fg_%(n)s;\nstatic int64_t mtc_fs_%(n)s[%(k)d];\n')
+SIDE = '    mtc_fs_%(n)s[%(i)d] = mtc_plan_get_number(" %(w)s=");\n'
 SAID = 'the plan of the refused calls names %s, and %s\\n'
-WRONG = '    c23_plan_require(!c23_plan_is_named(" %(n)s%(o)s")%(s)s, "%(t)s");\n'
-GIVEN = ('    if (c23b_fq == c23b_fs_%(n)s[%(i)d] || c23_refused_is_now("%(p)s", "%(w)s")) {\n'
-         '        c23_plan_tell();\n        c23_refused_end(&c23b_own, "%(p)s", "%(n)s");\n'
+WRONG = '    mtc_plan_require(!mtc_plan_is_named(" %(n)s%(o)s")%(s)s, "%(t)s");\n'
+GIVEN = ('    if (mtc_fq == mtc_fs_%(n)s[%(i)d] || mtc_refused_is_now("%(p)s", "%(w)s")) {\n'
+         '        mtc_plan_tell();\n        mtc_refused_end(&mtc_own, "%(p)s", "%(n)s");\n'
          '        return (%(v)s);\n    }\n')
-MINE = ('#ifndef __wasm__\n[[gnu::constructor]]\n#endif\nstatic void c23b_fread(void)\n{\n'
-        '    c23b_own.is_own = c23_plan_is_for("%s");\n    if (!c23b_own.is_own)\n        return;\n')
-BEGIN = '    c23_refused_begin(&c23b_own, "%(p)s", %(r)s, "%(t)s");\n'
-TURN = ('    int64_t c23b_fq;\n\n    if (c23_refused_is_turn(&c23b_own))\n        c23b_fread();\n'
-        '%(b)s    c23b_fq = c23_refused_count(&c23b_own, &c23b_fc_%(n)s, &c23b_fg_%(n)s);\n%(g)s')
-WRAP = TURN + ('    {\n        auto c23b_fr = %(c)s;\n\n        c23_refused_end(&c23b_own, "%(p)s", "%(n)s");\n'
-               '        return (c23b_fr);\n    }\n}\n')
-EMPTY = '%(b)s    %(c)s;\n    c23_refused_end(&c23b_own, "%(p)s", "%(n)s");\n}\n'
+MINE = ('#ifndef __wasm__\n[[gnu::constructor]]\n#endif\nstatic void mtc_fread(void)\n{\n'
+        '    mtc_own.is_own = mtc_plan_is_for("%s");\n    if (!mtc_own.is_own)\n        return;\n')
+BEGIN = '    mtc_refused_begin(&mtc_own, "%(p)s", %(r)s, "%(t)s");\n'
+TURN = ('    int64_t mtc_fq;\n\n    if (mtc_refused_is_turn(&mtc_own))\n        mtc_fread();\n'
+        '%(b)s    mtc_fq = mtc_refused_count(&mtc_own, &mtc_fc_%(n)s, &mtc_fg_%(n)s);\n%(g)s')
+WRAP = TURN + ('    {\n        auto mtc_fr = %(c)s;\n\n        mtc_refused_end(&mtc_own, "%(p)s", "%(n)s");\n'
+               '        return (mtc_fr);\n    }\n}\n')
+EMPTY = '%(b)s    %(c)s;\n    mtc_refused_end(&mtc_own, "%(p)s", "%(n)s");\n}\n'
 LOADED = '''    if (a1 && !strcmp((const char *)a1, "%(i)s")) {
-        %(p)s%(i)s = (typeof(*%(i)s) *)c23b_fp;
-        if (c23b_fp)
+        %(p)s%(i)s = (typeof(*%(i)s) *)mtc_fp;
+        if (mtc_fp)
             return ((%(r)s)%(s)s%(i)s);
     }
 '''
@@ -85,7 +85,7 @@ def wrapper_body(name, value, place, call, form=WRAP):
 def read_of(name, value):
     sides, said = named_results(name, value), SAID % (name, results_said(name, value))
     out = ''.join(SIDE % {'n': name, 'i': at, 'w': word} for at, (word, _) in enumerate(sides))
-    known = ''.join(' || c23b_fs_%s[%d]' % (name, at) for at in range(len(sides)))
+    known = ''.join(' || mtc_fs_%s[%d]' % (name, at) for at in range(len(sides)))
     if isinstance(value, dict) or value == '':
         out += WRONG % {'n': name, 'o': '=', 's': '', 't': said}
     return out + WRONG % {'n': name, 'o': ':', 's': known if isinstance(value, dict) else '', 't': said}
@@ -97,15 +97,15 @@ def loaded_calls(calls, used, source, declared):
 
 
 def loader_body(name, value, place, call, result, stands):
-    return '    void *c23b_fp;\n' + wrapper_body(name, value, place, call, TURN) \
-        + '    c23b_fp = (void *)(%s);\n    c23_refused_end(&c23b_own, "%s", "%s");\n' % (call, place, name) + ''.join(
+    return '    void *mtc_fp;\n' + wrapper_body(name, value, place, call, TURN) \
+        + '    mtc_fp = (void *)(%s);\n    mtc_refused_end(&mtc_own, "%s", "%s");\n' % (call, place, name) + ''.join(
         LOADED % {'i': item, 'p': pointer, 's': stand, 'r': result} for item, pointer, stand in stands) \
-        + '    return ((%s)c23b_fp);\n}\n' % result
+        + '    return ((%s)mtc_fp);\n}\n' % result
 
 
 def values_checked(path, used, declared, calls):
     if ' ' in path:
-        die('%s holds a space, and the layer names each file in a key of C23_FAIL' % path)
+        die('%s holds a space, and the layer names each file in a key of MTC_FAIL' % path)
     for name in used:
         if (declared[name][0] == 'void') != (calls[name] == ''):
             die('%s gives %s, so its value in [fail.calls] is %s' % ((name, 'no result', 'the empty text')

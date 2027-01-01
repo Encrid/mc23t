@@ -24,7 +24,7 @@ from core import locks
 from core.folders import lock_folder, machine_folder
 from core.report import die
 
-USES, GIVEN_USES = 'C23_USES', 'the uses that a command in the case need not take'
+USES, GIVEN_USES = 'MTC_USES', 'the uses that a command in the case need not take'
 ALL, BY = 'all', 'by'
 
 

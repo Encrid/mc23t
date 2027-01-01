@@ -15,7 +15,7 @@ gets_probes  A file gets probes only if each group that tests it runs. Else the
 from core.settings import part_of
 
 DECIDES, UNPROBED, ELSEWHERE, UNPROVED = 'decided', 'unprobed', 'elsewhere', 'tree'
-AREA_FILE = 'c23b_area.c'
+AREA_FILE = 'mtc_area.c'
 SIDES = {'function': ('function',), 'case': ('case',), 'condition': ('false', 'true'),
          'past': ('past',), 'value': ('null', 'value')}
 

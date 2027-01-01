@@ -4,7 +4,7 @@
 """given_trees gives the jobs of the syntax trees for code that a build of
 others compiles.
 
-Given         The artifacts with no step each. files has their sources, and
+Given         The artifacts of builds_apart. files has their sources, and
               faults tells why commands are not there or are not usable.
 claimed       The command whose flags a header gets. A header of such an
               artifact that no source includes gets the flags of the source

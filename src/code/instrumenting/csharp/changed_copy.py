@@ -38,7 +38,7 @@ BUILT = {'ReadAllText': MISSING, 'ReadAllBytes': MISSING, 'ReadAllLines': MISSIN
 DROPPED = ('disposable', 'event')
 HOLD = True
 COUNTS = '''
-file static class C23Counts
+file static class MtcCounts
 {
 \t[System.Runtime.CompilerServices.ModuleInitializer]
 \tinternal static void Open()
@@ -48,7 +48,7 @@ file static class C23Counts
 }
 '''
 STARTS = '''
-file static class C23Start
+file static class MtcStart
 {
 \tinternal const int At = %d;
 }

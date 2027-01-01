@@ -37,7 +37,7 @@ Each tool starts with a header that says why it works as it does. Read it before
 | `--out <folder>` | Puts the output there. The default is `build`. |
 | `--set <name>=<value>` | Changes a variable for this run. |
 | `--sanitize` | Builds with the pinned LLVM and its sanitizers of memory and behavior. Only on Linux: `docs/languages.md`. |
-| `--llvm` | Gets LLVM too. For `fetch`. |
+| `--llvm` | Gets LLVM too. For `fetch`. With `--share <n>/<m>`, `fetch` gets LLVM only if a case of this share states that it needs it, and this machine has sanitizers. |
 | `--tests` | Also gets the driver that runs the shaders of the cases and of the package, if the project has shaders. For `fetch`. |
 | `--toolchain` | Gets each tool that the tests of my_toolchain itself need. For `fetch`. With `test`, it runs these tests. The first `fetch` on a machine also compiles the C runtime of each target, and that takes some minutes. |
 | `--commits <range>` | Checks the messages of these commits. For `check`. |
@@ -60,7 +60,7 @@ These options are for `test`:
 | --- | --- |
 | `--group <group>` | Runs 1 group of cases. |
 | `-k <text>` | Runs the cases with this text in their name. |
-| `--share <n>/<m>` | Runs share `n` of `m`, so `m` machines can test a project together. Each group is in exactly 1 share, with its false variants. |
+| `--share <n>/<m>` | Runs share `n` of `m`, so `m` machines can test a project together. Each group is in exactly 1 share, with its false variants. The run stops without LLVM if a case of the share needs it and this machine has sanitizers. `fetch` with the same share gets it. |
 | `--break` | Runs the false variants. Each one must fail. If the true variant did not pass with the same files, it runs first and must pass. |
 | `--masks <n>` | Mixes the false rows of a table in more ways. |
 | `--branches` | Fails if a branch of the code did not run, or if a case is not as written. It gives no report if the time limit ended a case. |
@@ -228,7 +228,7 @@ It runs the groups of the changed files only, and stops at a file of the code th
 
 my_toolchain runs its own tests too: `python project.py test --toolchain`, and into `main` also `python project.py test --toolchain --break --masks all`. On Linux these tests need bubblewrap (`bwrap`). It lets a planted fault write only into the folder of its test.
 
-In CI, `toolchain.yml` runs them in shares, 1 job for each target and share. The matrix states the shares, and no other place does. The last job, `toolchain`, is good only if each other job ended with success. A ruleset asks for this job, so a change of the matrix needs no change of the ruleset.
+In CI, `toolchain.yml` runs them in shares, 1 job for each target and share. Each row of the matrix is 1 job, and no other place states the shares. Each target has its own number of them. The last share of a target also runs `check`, since it has the fewest groups. The last job, `toolchain`, is good only if each other job ended with success. A ruleset asks for this job, so a change of the matrix needs no change of the ruleset.
 
 A machine cannot run the tests of another target. It can build them: `fetch --target <target>`, then `test --build --branches --leaks --target <target>`.
 

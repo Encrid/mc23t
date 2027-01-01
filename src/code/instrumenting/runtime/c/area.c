@@ -13,14 +13,14 @@ area.c is the area of a module of a test build. Each module has 1.
 */
 #include "area.h"
 
-char c23b_plan[C23_AREA_PLAN];
+char mtc_plan[MTC_AREA_PLAN];
 
-const c23_area_t C23B_BRANCHES = {
+const mtc_area_t MTC_AREA = {
     .version = 1u,
-    .branches = C23_AREA_BRANCHES,
-    .branches_end = C23_AREA_BRANCHES_END,
-    .counts = C23_AREA_COUNTS,
-    .counts_end = C23_AREA_COUNTS_END,
-    .plan = c23b_plan,
-    .room = sizeof(c23b_plan),
+    .branches = MTC_AREA_BRANCHES,
+    .branches_end = MTC_AREA_BRANCHES_END,
+    .counts = MTC_AREA_COUNTS,
+    .counts_end = MTC_AREA_COUNTS_END,
+    .plan = mtc_plan,
+    .room = sizeof(mtc_plan),
 };

@@ -243,7 +243,7 @@ import sys
 
 root, place, *words = sys.argv[1:]
 own = {'MC23T_LOCKS': place, 'MC23T_MACHINE': place} if place != 'same' else {}
-sys.exit(subprocess.run([sys.executable, *words], cwd=root, env={**os.environ, 'C23_ROOT': root, **own}).returncode)
+sys.exit(subprocess.run([sys.executable, *words], cwd=root, env={**os.environ, 'MTC_ROOT': root, **own}).returncode)
 '''
 ALL_MEMORY, SHORT, FORMS = 1 << 60, 2, ('plain', 'rows', 'seeds')
 
@@ -312,7 +312,7 @@ def turns(draw, world, project):
     many = world.tools.begin(roots[0], 'test', more=own)
     each = min(slots, COPIES)
     until(lambda: len(list(places[0].glob('*.start'))) >= each, many)
-    few = world.tools.begin(roots[1], 'test', more={**own, 'C23_WAITS': str(waits)})
+    few = world.tools.begin(roots[1], 'test', more={**own, 'MTC_WAITS': str(waits)})
     until(lambda: waits.is_file() or any(places[1].glob('*.start')), few)
     (world.place / 'go.txt').touch()
     ended_well(world, (many, few))
@@ -435,7 +435,7 @@ def both_ends(world, server, names, store, folder):
     runs = []
     for name in names:
         runs.append(python(STAND_IN, world.tools.home / 'src' / 'code', 'http://127.0.0.1:%d/%s' % (
-            server.server_port, name), env={**os.environ, 'C23_STORE': str(store)}))
+            server.server_port, name), env={**os.environ, 'MTC_STORE': str(store)}))
         until(lambda: sum(len(read_or_none(path)) for path in folder.iterdir()) > LINES, runs[0])
     second = world.tools.end(runs[1])
     server.over.set()
@@ -497,7 +497,7 @@ def texts(draw, world, _):
 
 def tree_run(world, place, key, slots, name):
     own = {'MC23T_MACHINE': str(place), 'MC23T_LOCKS': str(place / ('uses_' + name)),
-           'C23_WAITS': str(place / (name + '.waits'))}
+           'MTC_WAITS': str(place / (name + '.waits'))}
     return python(TREES, world.tools.home / 'src' / 'code', place / 'trees', key, slots, place, name,
                   env={**os.environ, **own})
 
@@ -569,7 +569,7 @@ def fetched(draw, world, project):
     root = world.folder('fetched', with_libraries(draw, project))
     next_to = world.folder('beside', with_libraries(draw, project))
     with file_locked('folder', root / 'build'), file_locked('folder', tools.store):
-        run = tools.begin(root, 'fetch', more={'C23_WAITS': str(waits)})
+        run = tools.begin(root, 'fetch', more={'MTC_WAITS': str(waits)})
         until(waits.is_file, run)
         other, late = tools.begin(next_to, 'fetch'), False
         try:
@@ -600,7 +600,7 @@ def alone(draw, world, project):
     waits, root = world.place / 'test_waits.txt', world.folder('tools', with_cases(
         project, worked(draw, 1, 'say=done'), {}))
     with file_locked('folder', root / 'build'):
-        run = world.tools.begin(root, 'test', '--toolchain', *way, more={'C23_WAITS': str(waits)})
+        run = world.tools.begin(root, 'test', '--toolchain', *way, more={'MTC_WAITS': str(waits)})
         until(waits.is_file, run)
         early = [path.as_posix() for path in (root / 'build').glob('*/scratch/cases/*')]
     end = world.tools.end(run)

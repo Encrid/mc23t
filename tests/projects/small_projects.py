@@ -8,6 +8,9 @@ is what a build from nothing starts with.
 draw_project  1 program or more, each in a language and a folder of its own.
 draw_program  A project with only C# has folders with the names of C#.
 files_of      The path and the text of each file.
+made          An artifact copies the part of such a program into the build, and
+              the program reads the copy. The part has an other name than the
+              copy, so only the build gives the name that the program includes.
 proof_of      The package starts each program that it ships.
 only_tested   The programs of these names are only for the tests. A run always
               builds a program that the project ships.
@@ -71,6 +74,12 @@ kind = "program"
 sources = [{sources}]
 {more}
 '''
+GIVEN = ('_part.', '_given.'), ('_PART_', '_GIVEN_')
+COPIED = '''[[artifact]]
+name = "{name}_part.{header}"
+kind = "file"
+sources = [{sources}]
+'''
 CASE = '''[[case]]
 name = "{name} writes its number"
 run = [{run}]
@@ -90,6 +99,7 @@ class Program:
     folder: str
     number: int
     hidden: int = None
+    made: bool = False
 
     def words(self):
         title = ''.join(part.title() for part in self.name.split('_'))
@@ -125,11 +135,18 @@ def quoted(paths, words):
     return ', '.join('"%s"' % path.format(**words) for path in paths)
 
 
+def part_of(program):
+    path, text = LANGUAGES[program.language].part
+    for name, given in GIVEN if program.made else ():
+        path, text = path.replace(name, given), text.replace(name, given)
+    return path, text
+
+
 def sources_of(program):
     row, words = LANGUAGES[program.language], program.words()
-    texts = {path.format(**words): text.format(**words) for path, text in (row.source, row.part)}
+    texts = {path.format(**words): text.format(**words) for path, text in (row.source, part_of(program))}
     texts.update({path.format(**words) + '/place.txt': 'A file that hides another one can come here.\n'
-                  for path in row.near[:1]})
+                  for path in row.near[:1] if not program.made})
     if program.hidden is not None:
         far = row.part[0].format(**words)
         texts[far.replace('/far/', '/near/')] = texts[far]
@@ -140,6 +157,10 @@ def sources_of(program):
 def artifact_of(program):
     row, words = LANGUAGES[program.language], program.words()
     named = [row.source[0]] + [row.part[0]] * (row.name == 'csharp')
+    if program.made:
+        copied = '{out}/%s_part.%s' % (program.name, words['header'])
+        return COPIED.format(sources=quoted(part_of(program)[:1], words), **words) + '\n' + ARTIFACT.format(
+            name=program.name, more='include = ["{out}"]\ninputs = ["%s"]\n' % copied, sources=quoted(named, words))
     return ARTIFACT.format(name=program.name, more='include = [%s]\n' % quoted(row.near, words) if row.near else '',
                            sources=quoted(named, words))
 

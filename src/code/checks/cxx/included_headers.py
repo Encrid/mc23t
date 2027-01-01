@@ -24,6 +24,7 @@ from building.project_parts import artifacts
 from building.step_inputs import planned
 from core.arguments import arguments
 from core.file_classes import CODE, TEST, none_of, taken
+from core.other_builds import builds_apart
 from core.report import report
 from core.variables import expanded
 from syntax.cxx.cxx_source import CxxSource
@@ -39,7 +40,7 @@ UNNAMED = '%s:%d: H1 an #include that names no file: write its name'
 
 def folders_named(config, values):
     root, found = Path(values['root']), [(one, *planned(config, values, one)) for one in artifacts(config)]
-    given = Given(values, [(one, mine) for one, kind, mine in found if 'each' not in kind],
+    given = Given(values, [(one, mine) for one, kind, mine in found if builds_apart(one, kind)],
                   taken(root, (CODE, TEST), ('c', 'cxx')))
     named = [folder for one, _, mine in found for folder in expanded(one.get('include', []), mine)]
     named += [folder for *_, command in given.rows for word, folder in zip(command.flags, command.flags[1:])

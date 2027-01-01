@@ -52,6 +52,7 @@ from core.file_classes import CODE, TEST, taken
 from core.files import write_whole
 from core.languages import HEADERS, LANGUAGES, language_named
 from core.memory import floor_of
+from core.other_builds import builds_apart
 from core.report import die
 from syntax.c.c_source import Source
 from syntax.c.front_commands import Fronts
@@ -86,7 +87,7 @@ class Target:
         both = next((one['name'] for one, _ in self.steps if 'commands' in one), None)
         if both:
             die('%s states commands, and its kind compiles each source: remove commands' % both)
-        self.given = Given(values, [(one, mine) for one, kind, mine in self.plans if 'each' not in kind], every)
+        self.given = Given(values, [(one, mine) for one, kind, mine in self.plans if builds_apart(one, kind)], every)
         self.asked, self.front = [], Fronts(self.root, values['jobs'])
         self.maker = Maker(self.root, Path(values['build']) / 'trees', language, values['jobs'], floor_of(config))
 

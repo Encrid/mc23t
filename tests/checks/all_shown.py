@@ -9,22 +9,28 @@ The rule puts some faults into a good project, each in a file of its own, and
 runs check 2 times. One of the faults is there 2 times, in 2 files.
 
 PLANTS   The texts with a fault, and the check that must show it. {word} is a
-         drawn word, and the place of the machine is put together here.
+         drawn word, and the place of the machine is put together here. LONG
+         has the word so often that 2 documents share no passage.
 WAYS     How a check says that it is green, or that it is not.
 TIME     What can differ: the seconds, a wait for another run, and how many
          answers of slangc the run kept. The number that it needs is the same.
          A run with the facts of each tree says nothing of the trees.
 OVER     In a copy of the tools, 1 drawn check ends its whole process. The checks
          after it still run.
+GOOD     Only the checks of the plants are red. So the good project is good, also
+         with a header that an artifact copies into the build.
 LEFT     Some checks build a header first, and hold the build folder for that.
          Each one gives it back at its end, else the others wait for ever. The
-         run of the fault ends after PATIENCE seconds.
+         run of the fault ends after PATIENCE seconds. So the long work is done
+         before: BUILDER runs alone and has no such limit, and its end gives the
+         folder back. Then 2 checks that need the folder have little to do.
 chosen   A run with a planted fault asks only what its claim needs: the checks
          that show the plants and FEW more, or 1 run in place of 2.
-NEEDED   The check that shows a claim: commit_messages reads nothing here, and
-         stated_names looks for the header of the build. BUILDER is a check that
-         makes this header. It runs alone between the 2 runs that must be equal,
-         so the first one is always before the build.
+NEEDED   The checks that show a claim: commit_messages reads nothing here,
+         stated_names looks for the header of the build, and 2 checks need the
+         build folder. They come first, so each has a process of its own.
+BUILDER  A check that makes this header. It runs alone between the 2 runs that
+         must be equal, so the first one is always before the build.
 """
 import re
 
@@ -40,6 +46,7 @@ SAME = 'the second run says the same'
 READ, COUNTS = 'each check says what it read', 'a check counts the files of its language'
 SHOWN, ORDER = 'each fault is shown 1 time', 'the checks have the same order'
 OVER = 'a check that ends its process is red, and the others still run'
+GOOD = 'only the checks of the planted faults are red'
 LEFT, PATIENCE = 'each check ends, also beside one that builds', 30
 FAULTS = {
     'a check that read nothing does not say so': (
@@ -59,11 +66,16 @@ FAULTS = {
         'building/c/file_uses.py',
         "output_of(config, values, artifact)[1].as_posix() for artifact in artifacts(config)]",
         "path.as_posix() for path in Path(values['out']).rglob('*')]", SAME),
+    'a kind that only copies is a build of others': (
+        'core/other_builds.py', "return 'each' not in kind and (bool(runs_of(kind)) or 'commands' in artifact)",
+        "return 'each' not in kind", GOOD),
     'a check keeps the build folder': ('checks/check_server.py', '        folders_left()\n', '', LEFT)}
-CLAIMS = READ, COUNTS, SHOWN, ORDER, SAME, OVER, LEFT
+CLAIMS = READ, COUNTS, SHOWN, ORDER, SAME, OVER, GOOD, LEFT
 MOST, FEW = 3, 5
-NEEDED, BUILDER = {READ: 'commit_messages', SAME: 'stated_names'}, 'code_in_trees'
-LONG = ' '.join(['The program adds a number to a sum'] + ['and to a sum'] * 8) + '.'
+BUILDER = 'code_in_trees'
+NEEDED = {READ: ('commit_messages',), SAME: ('stated_names',), GOOD: (BUILDER,),
+          LEFT: (BUILDER, 'data_rows')}
+LONG = ' '.join(['The program gives a number to {word}'] + ['and to {word}'] * 7) + '.'
 ENDER = '''
 
 def main():
@@ -104,14 +116,15 @@ def wrong_parts(parts, programs):
 
 
 def chosen(draw, world, names, plants):
-    needed = [tool for tool, *_ in plants] + [NEEDED[one] for one in NEEDED if one == world.aimed]
-    more = draw.order(names)[:0 if world.aimed == SAME else FEW]
+    needed = [*NEEDED.get(world.aimed, ()), *(tool for tool, *_ in plants)]
+    more = draw.order(names)[:0 if world.aimed in (SAME, GOOD, LEFT) else FEW]
     return dict.fromkeys(needed + more) if world.aimed in (SHOWN, ORDER, OVER, *NEEDED) else ()
 
 
 def run(world, tools, root, only=()):
     words = [word for name in only for word in ('--only', name)]
-    return tools.end(tools.begin(root, 'check', *words), PATIENCE if world.aimed == LEFT else LIMIT, LEFT)
+    most = PATIENCE if world.aimed == LEFT and only != (BUILDER,) else LIMIT
+    return tools.end(tools.begin(root, 'check', *words), most, LEFT)
 
 
 def ended_early(draw, world, root, names, only):
@@ -139,6 +152,9 @@ def holds(draw, world):
     only = chosen(draw.inner('only'), world, names, plants)
     if world.aimed == OVER:
         return ended_early(draw, world, root, names, only)
+    if world.aimed == LEFT:
+        before = run(world, world.tools, root, (BUILDER,))
+        claim(WAYS.search(before.text), '%s: not %s alone: %s' % (LEFT, BUILDER, before.text[-2000:]))
     runs = {'': [only] * 2, ORDER: [only] * 2, SAME: [only, (BUILDER,), only]}.get(world.aimed, [only])
     said = [TIME.sub('', run(world, world.tools, root, one).text) for one in runs]
     parts = [parts_of(text, checks) for text in said]
@@ -153,5 +169,8 @@ def holds(draw, world):
         wrong += [] if times == 1 else ['%s: %s of %s %d times: %s' % (SHOWN, tool, path, times, parts[0].get(tool))]
     claim(not wrong, *wrong)
     claim(said[0] == said[-1], '%s: %s\n%s' % (SAME, said[0], said[-1]))
+    red = {*(re.findall(r'^check\.py: failed: (.*)$', said[-1], re.M) or [''])[-1].split()}
+    planted = {tool for tool, *_ in plants}
+    claim(red == planted, '%s: %s, and planted are %s' % (GOOD, sorted(red), sorted(planted)))
     ended = '' if world.aimed else ended_early(draw, world, root, [*parts[0]], ())
     return repr(sorted(parts[0].items())) + ended

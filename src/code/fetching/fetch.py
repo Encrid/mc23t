@@ -6,7 +6,7 @@ sources of the project. With --llvm it gets LLVM too, for clang_tidy and for
 --sanitize. With --tests it gets what the cases of a language need, so the
 cache of the CI holds it. With --toolchain it gets what the tests of the tools
 need, and these have code of each language. It compiles the C runtime of each
-target too.
+target too. With --share it leaves out LLVM if no case of the share needs it.
 
 language_values  What a build must know about the tools of each language.
 sources          The stamp of a source has the sha256 of the archive and of
@@ -31,6 +31,7 @@ from core.locks import folder_held
 from core.own_writes import need_own, own_path
 from core.report import die
 from core.settings import config_of
+from core.shares import llvm_needed, shared_groups
 from core.variables import expand, given_variable, located, target_of, this_target, variables
 from fetching.c_runtime import runtimes_made
 from fetching.patches import patched
@@ -114,10 +115,12 @@ def pins_needed(config, args):
 
 
 def main():
-    args = arguments(toolchain='--toolchain', llvm='--llvm', tests='--tests')
+    args = arguments('--share', toolchain='--toolchain', llvm='--llvm', tests='--tests')
     args.tests = args.tests or args.toolchain
     config = config_of(args.root, args.toolchain)
     home = this_target(config['targets']) or die('fetch runs on a machine of a target')
+    args.llvm = args.llvm or args.share is not None and llvm_needed(
+        config, home, shared_groups(args.root, config, args.share))
     target = target_of(config, args)
     found = {name: fetch_pin(config, name, home).as_posix() for name in pins_needed(config, args)}
     print('\n'.join(found.values()))

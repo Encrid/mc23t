@@ -25,7 +25,7 @@ from instrumenting.c.branch_probes import byte_of
 ASKED = ('new', 'delete')
 OWN = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 QUIET = '#pragma clang diagnostic ignored "-Weverything"\n'
-WORDS = (('auto c23b_fr =', 'decltype(auto) c23b_fr ='), ('typeof(', '__typeof__('))
+WORDS = (('auto mtc_fr =', 'decltype(auto) mtc_fr ='), ('typeof(', '__typeof__('))
 REFERENCE = re.compile(r'\(([^()]+?) ?&\)\{\}')
 HEAD = r'^static typeof\(.*\) %s\(.*\)$'
 BODY = r'\n\{\n(?:.*\n)*?\}\n'
@@ -66,7 +66,7 @@ def worded(layer, declared):
     blocks = [(at, in_cxx(told(block))) for at, block in blocks]
     for name in {match for _, block in layer[0] for match, _ in RENAMED.findall(block)}:
         if declared[name][-1]:
-            tail = re.sub((HEAD % (r'c23b_(?:l|f|ft)_(?:\d+_)?' + name))[:-1] + BODY,
+            tail = re.sub((HEAD % (r'mtc_(?:l|f|ft)_(?:\d+_)?' + name))[:-1] + BODY,
                           lambda match, name=name: spaced(match.group(0), declared[name][-1]), tail, flags=re.M)
     return blocks, QUIET + in_cxx(tail) if tail else ''
 

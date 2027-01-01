@@ -17,20 +17,20 @@ can read it in the memory of a wasm module:
     !       The row has ended, and no line tells it.
     |       A line tells it.
 
-c23_places_come         A call came to the place.
-c23_places_finish       The row has ended. It never starts again.
-c23_places_is_ended     It tells if the row has ended.
+mtc_places_come         A call came to the place.
+mtc_places_finish       The row has ended. It never starts again.
+mtc_places_is_ended     It tells if the row has ended.
 
 ===============================================================================
 */
-#ifndef C23_PLACES_STATE_H
-    #define C23_PLACES_STATE_H
+#ifndef MTC_PLACES_STATE_H
+    #define MTC_PLACES_STATE_H
 
     #include <stdatomic.h>
 
     #include "places_row.h"
 
-static inline void c23_places_come(const c23_places_row_t *row)
+static inline void mtc_places_come(const mtc_places_row_t *row)
 {
     char was = '@';
 
@@ -39,7 +39,7 @@ static inline void c23_places_come(const c23_places_row_t *row)
         ;
 }
 
-static inline void c23_places_finish(const c23_places_row_t *row)
+static inline void mtc_places_finish(const mtc_places_row_t *row)
 {
     char was = '@';
 
@@ -48,8 +48,8 @@ static inline void c23_places_finish(const c23_places_row_t *row)
         ;
 }
 
-[[nodiscard]] static inline bool c23_places_is_ended(
-    const c23_places_row_t *row)
+[[nodiscard]] static inline bool mtc_places_is_ended(
+    const mtc_places_row_t *row)
 {
     char state = atomic_load_explicit(row->state, memory_order_acquire);
 

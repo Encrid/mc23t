@@ -60,7 +60,7 @@ ON_TOP = re.compile(r'(?:\s*\b(?:const|volatile|restrict|__restrict)\b)+$|^(?:co
 DECLARED = '[[maybe_unused]] static typeof(*%(n)s) %(p)s%(n)s;\n'
 SAVED = '#pragma push_macro("%(n)s")\n#undef %(n)s\n'
 NAMED = '#define %(n)s %(p)s%(n)s\n'
-COUNTING = 'c23b_l_'
+COUNTING = 'mtc_l_'
 SPACES = ('NamespaceDecl',)
 CLASSES = ('CXXRecordDecl', 'ClassTemplateSpecializationDecl', 'ClassTemplatePartialSpecializationDecl')
 OUTSIDE = (*SPACES, *CLASSES, 'TranslationUnitDecl', 'LinkageSpecDecl', 'ClassTemplateDecl')
@@ -72,23 +72,23 @@ WRITER = r'''#ifndef __wasm__
 [[gnu::constructor]] static void %(p)sbegin(void)
 {
     char %(p)sname[] = "began %(name)s";
-    const char *%(p)sinto = getenv("C23_LEAKS");
+    const char *%(p)sinto = getenv("MTC_LEAKS");
 
     if (%(p)sinto)
-        c23_counts_put_line(%(p)sinto, %(p)sname, sizeof(%(p)sname) - 1);
+        mtc_counts_put_line(%(p)sinto, %(p)sname, sizeof(%(p)sname) - 1);
 }
 
 [[gnu::destructor]] static void %(p)swrite(void)
 {
-    char %(p)sline[C23_COUNTS_ROOM(%(length)du, %(slots)du)];
+    char %(p)sline[MTC_COUNTS_ROOM(%(length)du, %(slots)du)];
 
-    c23_counts_write(%(p)sline, "%(name)s", %(p)s%(kept)s, %(slots)du);
+    mtc_counts_write(%(p)sline, "%(name)s", %(p)s%(kept)s, %(slots)du);
 }
 #endif
 '''
 AREA = '''#include "%s/%s"
-[[gnu::section("c23b"), gnu::used]] static const unsigned c23b_no_branches[1] = {};
-[[gnu::section("c23l"), gnu::used]] static const long long c23b_no_counts[1] = {};
+[[gnu::section("mtcb"), gnu::used]] static const unsigned mtc_no_branches[1] = {};
+[[gnu::section("mtcl"), gnu::used]] static const long long mtc_no_counts[1] = {};
 ''' % (RUNTIME, tools_table()['counting_code']['files'][0])
 
 

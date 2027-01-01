@@ -26,7 +26,7 @@ from core.tool_commands import compiler_env
 
 SHOWS = ('-D_GNU_SOURCE', '-E', '-dD')
 FRONTS = (('cc', '.c'), ('c++', '.cpp'))
-WORD, FREE = re.compile(r'\b__\w+'), 'c23b_free_%d'
+WORD, FREE = re.compile(r'\b__\w+'), 'mtc_free_%d'
 ASKED = '#if !__has_builtin(%s) && __is_identifier(%s)\n' + FREE + '\n#endif\n'
 READ = '#if __has_include(<%s>)\n#include <%s>\n#endif\n'
 
