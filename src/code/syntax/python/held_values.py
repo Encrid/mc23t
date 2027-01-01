@@ -32,8 +32,6 @@ binary      A text answers `%` itself, and never asks the other side.
 rows_of     Some functions make rows with 1 value from each source, as zip.
 VIEWS       A view of a table is no table. It has a class of its own, and no
             row tells of that one. An operator with a view gives a set.
-is_later    A line does not see the function that only a later line defines. In
-            a loop it can.
 ALIKE       These methods of a text give a text of the same class. A method of
             no list here gives an object of no known class.
 """
@@ -76,7 +74,6 @@ ALIKE = ('capitalize', 'casefold', 'center', 'expandtabs', 'format', 'format_map
          'upper', 'zfill')
 BARE = (*TEXTS, 'int', 'float', 'bool', 'complex', 'bytearray', 'range', 'slice')
 ROW, TEXT = 'row', frozenset({(MADE, 'str', None)})
-LOOPING = ast.For, ast.AsyncFor, ast.While
 READS_CODE = 'eval', 'exec'
 SAME = 'copy.copy', 'copy.deepcopy', 'dataclasses.replace', 'functools.wraps', 'staticmethod', 'classmethod'
 FIRSTS = 'next', 'min', 'max'
@@ -114,21 +111,12 @@ class Values(Possible):
     def name(self, node, scope):
         if not isinstance(node.ctx, ast.Load):
             return NOTHING
-        found = {one for one in self.looked(self.renamed.get(node, node.id), scope) if not self.is_later(
-            one, node, scope)}
+        found = self.looked(self.renamed.get(node, node.id), scope)
         for one in found:
             if one[0] == GIVEN and one[1] != scope.key:
                 self.note(self.lent, (scope.key, one[2]), {one[1]})
         self.freed(node, found)
         return found
-
-    def is_later(self, value, node, scope):
-        made = self.inner[value[1]] if value[0] == FUNCTION else None
-        if not made or made.around is not scope or made.node.lineno <= node.lineno:
-            return False
-        while node and not isinstance(node, LOOPING):
-            node = self.parents.get(node)
-        return node is None
 
     def freed(self, node, values):
         above = self.parents.get(node)
