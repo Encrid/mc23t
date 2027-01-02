@@ -6,7 +6,7 @@
 name = "check shows each fault 1 time, and says what it read"
 run = ["{python}", "tests/projects/rule.py", "checks/all_shown", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [80, 160]
+cost = [49, 174]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]

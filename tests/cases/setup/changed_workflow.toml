@@ -6,6 +6,6 @@
 name = "a workflow that somebody changed by hand is found"
 run = ["{python}", "tests/projects/rule.py", "setup/changed_workflow", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [22, 192]
+cost = [21, 201]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "setup/changed_workflow", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

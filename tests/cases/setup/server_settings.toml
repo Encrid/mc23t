@@ -6,6 +6,6 @@
 name = "each wrong setting of the repository on the server is found"
 run = ["{python}", "tests/projects/rule.py", "setup/server_settings", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [8, 138]
+cost = [11, 160]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "setup/server_settings", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

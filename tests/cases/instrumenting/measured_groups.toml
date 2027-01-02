@@ -6,6 +6,6 @@
 name = "a run of some groups judges only the files that no other group tests, and names the rest"
 run = ["{python}", "tests/projects/rule.py", "instrumenting/measured_groups", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [27, 107]
+cost = [31, 119]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "instrumenting/measured_groups", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

@@ -6,6 +6,6 @@
 name = "the folders use each other only in the direction that the project states, and never in a circle"
 run = ["{python}", "tests/projects/rule.py", "checks/folder_order", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [14, 96]
+cost = [10, 64]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "checks/folder_order", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

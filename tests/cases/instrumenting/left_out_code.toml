@@ -6,6 +6,6 @@
 name = "the report leaves out each side that only a fault made on purpose can reach, and no other"
 run = ["{python}", "tests/projects/rule.py", "instrumenting/left_out_code", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [12, 94]
+cost = [16, 109]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "instrumenting/left_out_code", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

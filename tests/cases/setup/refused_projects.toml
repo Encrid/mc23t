@@ -6,6 +6,6 @@
 name = "a project that new cannot make well is refused before new writes a file"
 run = ["{python}", "tests/projects/rule.py", "setup/refused_projects", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [10, 106]
+cost = [10, 102]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "setup/refused_projects", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

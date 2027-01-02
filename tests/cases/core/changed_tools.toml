@@ -6,7 +6,7 @@
 name = "a planted fault runs, also right after another fault of the same file"
 run = ["{python}", "tests/projects/rule.py", "core/changed_tools", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [45, 348]
+cost = [44, 325]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]

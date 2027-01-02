@@ -6,7 +6,7 @@
 name = "the shares of a run have each case together exactly 1 time"
 run = ["{python}", "tests/projects/rule.py", "testing/shared_runs", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [32, 428]
+cost = [37, 439]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]

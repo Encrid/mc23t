@@ -6,6 +6,6 @@
 name = "a command tells the same in each run"
 run = ["{python}", "tests/projects/rule.py", "core/same_order", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [32, 186]
+cost = [38, 158]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "core/same_order", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }
