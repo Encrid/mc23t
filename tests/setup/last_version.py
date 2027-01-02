@@ -22,10 +22,9 @@ before        A planted fault stands only in the files of this version. So for t
               claims OF_LAST, this version is the last one too. It is the main
               branch of a repository of its own, and the branch there has 1
               commit more.
-SMALL         1 rule of the next version. All of them would take minutes, and
-              each of them starts in the same way. In the guard of Windows, a
-              rule cannot start a different one, since it can make no link to a
-              folder. So ADDED, a case of 1 line, takes its place there.
+ADDED         The case of the next version that runs. It is no rule, since a rule
+              cannot start a different one: the guard of Windows lets it make no
+              link to a folder, and a Linux can refuse a guard in a guard.
 TOLD          A last version that runs no case can end well too. So the output must
               have the name of the case, and say that it ended as written.
 COMMANDS      No drawn input changes what fetch, build and check do. So 1 of 2
@@ -35,7 +34,6 @@ COMMANDS      No drawn input changes what fetch, build and check do. So 1 of 2
 holds         Draws the word that ADDED prints.
 """
 import io
-import platform
 import subprocess
 import sys
 import tarfile
@@ -47,9 +45,7 @@ from projects.put_files import put_text
 from projects.tools import CODE
 from setup.git_repository import GIT, fresh_variables, git_done, git_run, need_git
 
-LINUX = platform.system() != 'Windows'
 RUNS = 'the last version runs %s on the next one'
-SMALL = 'only an author who signed the agreement passes, and each one who signed does'
 NAMED = 'the last version runs a case of the next one'
 ADDED = '''[[case]]
 name = "%s"
@@ -60,7 +56,7 @@ claims = { status = 0, line = ["%s"] }
 false = { run = ["{python}", "-c", "print('no word')"], breaks = "line" }
 '''
 FETCH, BUILD, CHECK = ('fetch',), ('build',), ('check',)
-TEST = 'test', '-k', SMALL if LINUX else NAMED
+TEST = 'test', '-k', NAMED
 COMMANDS = (FETCH, BUILD, TEST), (FETCH, CHECK)
 LAST, TOLD = 'the repository has the last version', 'the last version tells how the case of the next one ended'
 OF_LAST = LAST, TOLD
