@@ -5,6 +5,8 @@
 
 COMMANDS      The words that a person types. Each other tool has its own name
               as the command.
+is_tool       A text of a file can hold a main too, as the first files of a
+              new project do. The main of commands is for all tools.
 tool_command  A tool runs in a process of its own, so it reads its own options.
 compiler_env  A compiler gets only the folders of PATH that it needs.
 whole_path    Gives a step of the build the PATH of the user again.
@@ -13,6 +15,7 @@ status        Windows gives a crash as a large number. Its hexadecimal form is
 run           Ends the tool with the full command and its output, if the
               command fails. Windows starts no command of 32,768 characters.
 """
+import ast
 import os
 import re
 import subprocess
@@ -27,9 +30,14 @@ COMMANDS = {'fetch': ['fetch'], 'build': ['build'], 'pack': ['build', '--pack'],
             'cla': ['contributor_agreement'], 'message': ['commit_messages', '--hook']}
 
 
+def is_tool(path):
+    return any(isinstance(one, ast.FunctionDef) and one.name == 'main' and not one.args.args
+               for one in ast.parse(path.read_text(encoding='utf-8')).body)
+
+
 def tool_path(tool):
     found = SOURCE.rglob(tool + '.py') if re.fullmatch('[a-z0-9_]+', tool) else ()
-    return next((path for path in found if '\ndef main(' in path.read_text(encoding='utf-8')), None)
+    return next(filter(is_tool, found), None)
 
 
 def status(code):
