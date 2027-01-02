@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 from building.slang.shader_interface import STARTS, entries_in
+from core.arguments import read_options
 from core.own_writes import data_written
 
 NAME = 'glslang_validateSPIRV'
@@ -44,7 +45,8 @@ def need_started(name, code):
 
 
 def main():
-    validator, output, *objects = sys.argv[1:]
+    given = read_options([('validator', {}), ('output', {}), ('objects', {'nargs': '*'})])
+    validator, output, objects = given.validator, given.output, given.objects
     if len(objects) != 1:
         sys.exit('shader_output.py: %s has %d sources, and a program of Slang has 1. The other files are modules: '
                  'import them' % (Path(output).name, len(objects)))
