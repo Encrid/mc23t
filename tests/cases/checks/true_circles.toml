@@ -6,45 +6,80 @@
 name = "each function of Python that runs again while it runs is named, and no other one"
 run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [165, 1330]
+cost = [213, 1697]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]
-name = "part 1 of 8"
-run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "1/8"]
+name = "part 1 of 15"
+run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "1/15"]
 breaks = "lacks"
 
 [[case.false]]
-name = "part 2 of 8"
-run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "2/8"]
+name = "part 2 of 15"
+run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "2/15"]
 breaks = "lacks"
 
 [[case.false]]
-name = "part 3 of 8"
-run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "3/8"]
+name = "part 3 of 15"
+run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "3/15"]
 breaks = "lacks"
 
 [[case.false]]
-name = "part 4 of 8"
-run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "4/8"]
+name = "part 4 of 15"
+run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "4/15"]
 breaks = "lacks"
 
 [[case.false]]
-name = "part 5 of 8"
-run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "5/8"]
+name = "part 5 of 15"
+run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "5/15"]
 breaks = "lacks"
 
 [[case.false]]
-name = "part 6 of 8"
-run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "6/8"]
+name = "part 6 of 15"
+run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "6/15"]
 breaks = "lacks"
 
 [[case.false]]
-name = "part 7 of 8"
-run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "7/8"]
+name = "part 7 of 15"
+run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "7/15"]
 breaks = "lacks"
 
 [[case.false]]
-name = "part 8 of 8"
-run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "8/8"]
+name = "part 8 of 15"
+run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "8/15"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 9 of 15"
+run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "9/15"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 10 of 15"
+run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "10/15"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 11 of 15"
+run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "11/15"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 12 of 15"
+run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "12/15"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 13 of 15"
+run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "13/15"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 14 of 15"
+run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "14/15"]
+breaks = "lacks"
+
+[[case.false]]
+name = "part 15 of 15"
+run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}", "faults", "15/15"]
 breaks = "lacks"

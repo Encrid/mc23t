@@ -306,6 +306,7 @@ cost = [12, 340]
 
 - The first number is for the good form, and the second one for all its false variants. Both are seconds.
 - All costs come from 1 kind of machine. The line `its cases took` of a run gives them: the first number with no `--break`, and the second one with it. The cases of 1 file divide the time.
+- 2 machines of 1 kind can have different speeds, and each share of CI gets its own machine. So divide each time by the speed of its machine. A step that does the same work in each share shows that speed, for example `fetch` with an empty cache.
 - If 1 case of a project states a cost, each case must state one. A run with `--share` stops if a case has none.
 - At its end, such a run names the groups whose time is far from their cost. This is no fault. Write the new numbers then.
 

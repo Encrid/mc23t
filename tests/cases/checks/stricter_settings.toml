@@ -6,6 +6,6 @@
 name = "a setting can make a check only stricter"
 run = ["{python}", "tests/projects/rule.py", "checks/stricter_settings", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [7, 24]
+cost = [6, 17]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "checks/stricter_settings", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

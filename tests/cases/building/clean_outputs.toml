@@ -6,6 +6,6 @@
 name = "an output holds no code and no place on the disk that nobody asked for"
 run = ["{python}", "tests/projects/rule.py", "building/clean_outputs", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [30, 36]
+cost = [26, 69]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "building/clean_outputs", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

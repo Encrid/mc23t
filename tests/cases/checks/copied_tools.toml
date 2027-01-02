@@ -6,6 +6,6 @@
 name = "a copy of a tool in a project is found, also with a change or a new name"
 run = ["{python}", "tests/projects/rule.py", "checks/copied_tools", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [12, 16]
+cost = [14, 20]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "checks/copied_tools", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

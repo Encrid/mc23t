@@ -6,6 +6,6 @@
 name = "a command with a broken input names it and does not crash"
 run = ["{python}", "tests/projects/rule.py", "core/broken_inputs", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [13, 52]
+cost = [14, 45]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "core/broken_inputs", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

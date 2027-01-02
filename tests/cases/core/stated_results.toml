@@ -6,6 +6,6 @@
 name = "a command, a setting or an option does what its page states"
 run = ["{python}", "tests/projects/rule.py", "core/stated_results", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [120, 125]
+cost = [78, 115]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "core/stated_results", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

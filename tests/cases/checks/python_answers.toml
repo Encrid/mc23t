@@ -6,6 +6,6 @@
 name = "a function of Python that the lists name gives no value"
 run = ["{python}", "tests/projects/rule.py", "checks/python_answers", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [18, 216]
+cost = [27, 203]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "checks/python_answers", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }
