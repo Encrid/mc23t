@@ -15,14 +15,28 @@ placed   The case places a file that is in no folder of the tests. A new text
          of it makes the true variant red.
          The same files with other tools are judged again too.
 CASES    So many cases for each way, so each seed has each of them.
+again    A case with seeds tells in a file each time that its true variant runs.
+         `test` runs it, and a green run counts for --break with the same words.
+         1 of 2 seeds does this with each share of 2, as CI does. A red run and
+         one with other seeds do not count for it. What the program shows is
+         outside of the project, so the tools do not see that it changed. An
+         output has no claim here: it changes only with a source or a tool, and
+         the build puts the right one back.
 """
+import tomllib
+
 from projects.claims import claim, need_refusal
 from projects.drawn_cases import SPEAKER, WORDS
 from projects.languages import LANGUAGES
-from projects.small_projects import HERE, draw_project
+from projects.put_files import put_text
+from projects.small_projects import HERE, draw_project, files_of
 from projects.toml_text import toml_text
 
 JUDGED = 'other tools make the true variant run again'
+KEPT = 'a true variant that passed in test does not run again'
+RED, SEEDS = 'a true variant that failed in test runs again', 'a pass with other seeds does not count'
+TRUES, MAIN = 'testing/true_variants.py', 'tests/cases/main.toml'
+SHARES = ('--share', '1/2'), ('--share', '2/2')
 FAULTS = {
     'a false variant that breaks another claim counts': (
         'testing/claims.py', 'if named and named[0] in false or not named and', 'if named or', 'another claim counts'),
@@ -40,7 +54,10 @@ FAULTS = {
         "for path in files_listed(root) if path.startswith(('tests/', 'tools/'))]",
         'a changed file that a case places makes its true variant run again'),
     'a true variant passed with the tools of before': (
-        'testing/true_variants.py', "{TOOLS: code_mark('testing')}", '{}', JUDGED)}
+        'testing/true_variants.py', "{TOOLS: code_mark('testing')}", '{}', JUDGED),
+    'the stated seeds make another case of it': (TRUES, "key not in ('name', STATED)", "key != 'name'", KEPT),
+    'the seeds are no part of the case': (TRUES, "('name', STATED)", "('name', STATED, 'seeds')", SEEDS),
+    'a true variant that failed counts as one that passed': (TRUES, 'if passed:', 'if True:', RED)}
 CASES = 2
 
 
@@ -91,7 +108,8 @@ WAYS = {lines: 'the lines do not count', status: 'the status does not count', bo
 
 
 PLACED = 'a changed file that a case places makes its true variant run again'
-CLAIMS = *WAYS.values(), PLACED, JUDGED, 'the run of false variants ends with 1'
+AGAIN = RED, KEPT, SEEDS
+CLAIMS = *WAYS.values(), PLACED, JUDGED, *AGAIN, 'the run of false variants ends with 1'
 
 
 def drawn(draw, way):
@@ -136,11 +154,46 @@ def placed(draw, world, project, speaker):
             need_refusal(said, PLACED, name, 'proves no claim, since the true variant fails too: ')
 
 
+def told_each(draw, word, place):
+    first = '{python}', '{root}/' + SPEAKER, 'seeds={seeds}'
+    return {'name': draw.word(), 'run': [*first, 'add=%s' % (place / 'heard.txt'), 'show=%s' % (place / 'shown.txt'),
+                                         'end=0'],
+            'seeds': draw.order(range(1, 9))[:2], 'cost': [1, 1], 'claims': {'status': 0, 'line': ['shown ' + word]},
+            'false': [{'name': draw.word(), 'run': [*first, 'say=' + draw.word(), 'end=0'], 'breaks': 'line'}
+                      for _ in range(2)]}
+
+
+def again(draw, world, project, speaker):
+    word, place = draw.word(), world.place.resolve()
+    cases = [{**case, 'cost': [1, 1]} for case in tomllib.loads(files_of(project)[MAIN])['case']]
+    root = world.folder('again', project.changed(more=(
+        (SPEAKER, speaker), (MAIN, toml_text({'code': ['src/*/*'], 'case': cases})),
+        ('tests/cases/told.toml', toml_text({'case': [told_each(draw, word, place)]})))))
+
+    def need_runs(name, runs, first=(), words=(), red=False):
+        put_text(place / 'shown.txt', draw.word() + ' of it' if red else word)
+        for more in ((*first, *words), (*words, '--break')):
+            (place / 'heard.txt').unlink(missing_ok=True)
+            said = world.run(root, 'test', *more)
+            claim(said.status == red, '%s: %s: %d: %s' % (name, ' '.join(more), said.status, said.text[-1500:]))
+        claim((place / 'heard.txt').is_file() == runs, '%s: with %s: %s' % (name, ' '.join(words), said.text[-1500:]))
+
+    if world.aimed in ('', RED):
+        need_runs(RED, True, red=True)
+    for words in draw.order(SHARES if int(draw.seed) % 2 else [()]) if world.aimed in ('', KEPT) else ():
+        need_runs(KEPT, False, words=words)
+    if world.aimed in ('', SEEDS):
+        put_text(root / 'readme.md', '# %s\n' % draw.word())
+        need_runs(SEEDS, True, first=('--seeds', str(1 + draw.below(4))))
+
+
 def holds(draw, world):
     project = draw_project(draw.inner('project'), languages=draw.some(LANGUAGES, 1)[:1])
     speaker = (HERE / 'tests' / 'projects' / 'speaker.py').read_text(encoding='utf-8')
     if world.aimed in ('', JUDGED):
         judged(draw.inner('judged'), world, project, speaker)
+    if world.aimed in ('', *AGAIN):
+        again(draw.inner('again'), world, project, speaker)
     if world.aimed in ('', PLACED):
         placed(draw.inner('placed'), world, project, speaker)
     cases = [(way, *drawn(draw, way)) for way in draw.order([*WAYS] * CASES)]

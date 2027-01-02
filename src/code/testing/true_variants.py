@@ -12,6 +12,10 @@ stamp_of  The sizes and the times of the outputs and of each file of the
           passed counts until 1 of them changes. A run
           with --break builds more outputs, and those change nothing. The code
           of the tools judges a case, so it counts too.
+variant_key
+          The name of the case and the field STATED are no part of it. `test`
+          adds this field to a case with seeds, and --break does not. A run
+          with other seeds is another variant.
 fails     Runs the true variant 1 time for all faults of the case.
 """
 import contextlib
@@ -24,6 +28,7 @@ from pathlib import Path
 from core.file_classes import files_listed
 from core.files import read_whole, write_whole
 from core.own_code import code_mark
+from testing.case_seeds import STATED
 from testing.cases import run_of
 
 FILE, TOOLS = 'passed.json', 'the code of the tools'
@@ -52,7 +57,7 @@ def is_same(old, new, out):
 
 
 def variant_key(group, case):
-    kept = {key: value for key, value in run_of(case, False).items() if key != 'name'}
+    kept = {key: value for key, value in run_of(case, False).items() if key not in ('name', STATED)}
     if 'rows' in kept:
         kept['rows'] = [{key: value for key, value in row.items() if key != 'name'} for row in kept['rows']]
     return hashlib.sha256(json.dumps([group, kept], sort_keys=True).encode()).hexdigest()
