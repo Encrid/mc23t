@@ -28,21 +28,19 @@ long_words
          More words than a command of Windows can have. The compiler of C# gets
          such a command, and so does zig, in a kind of the project. A build
          also has one if its store has a long path or if it has many sources.
-copied_cache
+no_new_runtime
          The folder o of the cache of zig has what zig compiled for each
          project, so the C runtimes. The rule gives 1 target a processor that
          no other run has, so the first cache has no runtime for it. The cache
-         is a copy, so no other rule gets this runtime from here. zig locks a
-         file of the folder h while it reads it, for each rule that runs now.
-         Windows then refuses the copy. That file stays out, and fetch makes
-         again what it names. The seeds
-         share the store of this copy, so 1 of them waits. The fault of
-         --debug changes the processor of this machine in place of it. It is on
-         Linux only, since that runtime takes minutes for Windows.
+         is a copy, so no other rule gets this runtime from here. A file that
+         another rule uses now stays out, and fetch makes again what it names.
+         The seeds share the store of this copy, so 1 of them waits. The fault
+         of --debug changes the processor of this machine in place of it. It is
+         on Linux only, since that runtime takes minutes for Windows.
 without_grapher
          The cache of this machine has the program that runs a graph, so a fetch
-         that makes none would stay hidden. The fault of that claim gets a copy
-         without it: each list that names its source, and each folder that has
+         that makes none would stay hidden. The fault of that claim takes it out
+         of the copy: each list that names its source, and each folder that has
          it. Only that fault needs such a copy, since fetch makes the program
          again in 90 to 120 s.
 new_objects
@@ -58,14 +56,13 @@ import platform
 import time
 import tomllib
 import zipfile
-from pathlib import Path
 
 from core.own_writes import cleared
 from fetching.unpack import one_run
 from projects.claims import claim
 from projects.languages import LANGUAGES
-from projects.put_files import put_copy, put_folder, put_text
-from projects.rule import copied_or_left, need_zero
+from projects.put_files import put_text
+from projects.rule import need_zero, put_cache
 from projects.small_projects import draw_project
 from projects.toml_text import toml_text
 
@@ -262,16 +259,13 @@ def wrong_of(files, texts, rows, target):
             yield '%s.%s' % (kind, language), wrong
 
 
-def without_grapher(folder, names):
-    at = Path(folder)
-    return [one for one in names if (at / one / 'maker.exe').is_file() or (at / one / 'maker').is_file()
-            or at.name == 'h' and (at / one).is_file() and MAKER in (at / one).read_bytes()]
-
-
-def copied_cache(real, cache, left_out):
-    for name in ('h', 'b', 'o', 'z'):
-        put_folder(real / name, cache / name, copy_function=copied_or_left if name == 'h' else put_copy,
-                   ignore=left_out)
+def without_grapher(cache):
+    for path in (cache / 'h').iterdir():
+        if path.is_file() and MAKER in path.read_bytes():
+            cleared(path)
+    for path in (cache / 'o').iterdir():
+        if (path / 'maker.exe').is_file() or (path / 'maker').is_file():
+            cleared(path)
 
 
 def linked_project(draw):
@@ -304,7 +298,9 @@ def no_new_runtime(draw, world):
     real, world.tools = changed.store / 'zig-cache', changed.with_store('own_cache')
     store = world.tools.store
     cleared(store / 'zig-cache')
-    copied_cache(real, store / 'zig-cache', without_grapher if world.aimed == GRAPHER else None)
+    put_cache(real, store / 'zig-cache')
+    if world.aimed == GRAPHER:
+        without_grapher(store / 'zig-cache')
     world.need_good(world.folder('bare'), 'fetch', '--toolchain')
     for name, *words in [(GRAPHER,), *((MADE, '--target', one) for one in draw.order(TARGETS)), (DEBUG, '--debug')]:
         if world.aimed not in ('', name):

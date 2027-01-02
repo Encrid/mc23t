@@ -60,9 +60,13 @@ STORES   Optional. More stores, and which of the SHARED folders each one lacks.
 cache_copied
          zig compiles its own programs 1 time for each cache, and that takes
          minutes. So the store of the rules starts with a copy of the cache. A
-         tool with a fault can change only the copy. The lists in `h` come
-         first, since each one names files of the others. A list that a build
-         holds is not ready, so the copy leaves it out.
+         tool with a fault can change only the copy.
+put_cache
+         Copies a cache that a build can use now. The lists in `h` come first,
+         since each one names files of the others. zig locks a list, and also
+         what it read of a source in `z`, and Windows then refuses the copy.
+         zig makes both again, so such a file stays out. Who looks for
+         something in a cache reads the copy, since nobody locks that one.
 warmed   zig compiles the program that runs a graph 1 time for each cache, and
          that takes 8 seconds. So each folder starts with that program, and with
          nothing of its own project. Windows gives a folder no new name while a
@@ -318,16 +322,19 @@ def copied_or_left(source, place):
         Path(place).unlink(missing_ok=True)
 
 
+def put_cache(real, cache):
+    for name in ('h', 'b', 'o', 'z'):
+        if (real / name).is_dir():
+            put_folder(real / name, cache / name, copy_function=copied_or_left if name in 'hz' else put_copy)
+
+
 def cache_copied(cache):
     if cache.is_dir():
         return
     fresh, real = own_name(cache), store_folder() / 'zig-cache'
     fresh.mkdir(parents=True)
     try:
-        for name in ('h', 'b', 'o', 'z'):
-            if (real / name).is_dir():
-                copy = copied_or_left if name == 'h' else put_copy
-                put_folder(real / name, fresh / name, copy_function=copy)
+        put_cache(real, fresh)
         with contextlib.suppress(OSError):
             os.rename(fresh, cache)
     finally:
