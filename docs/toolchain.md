@@ -63,7 +63,7 @@ These options are for `test`:
 | `--group <group>` | Runs 1 group of cases. |
 | `-k <text>` | Runs the cases with this text in their name. |
 | `--share <n>/<m>` | Runs share `n` of `m`, so `m` machines can test a project together. Each case is in exactly 1 share, with its false variants. The `cost` of the cases divides them: `docs/cases.md`. A share with no case for its machine is a fault: take fewer shares. The run stops without LLVM if a case of the share needs it and this machine has sanitizers. `fetch` with the same share gets it. |
-| `--break` | Runs the false variants. Each one must fail. If the true variant did not pass with the same files, it runs first and must pass. |
+| `--break` | Runs the false variants. Each one must fail. If the true variant did not pass with the same files and seeds, it runs first and must pass. |
 | `--masks <n>` | Mixes the false rows of a table in more ways. |
 | `--branches` | Fails if a branch of the code did not run, or if a case is not as written. It gives no report if the time limit ended a case. |
 | `--leaks` | Fails if a case keeps what the code took, or is not as written. Fails if a file that ran told no counts, or if no case runs a counted file. With `--branches`, 1 run and 1 build give both reports. |
