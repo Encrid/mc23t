@@ -20,6 +20,9 @@ ASKS     Gives each tool each of these options, in 1 process. The first read of
          one that looks for the target and takes none.
 TOLD     A command that also lacks a word can name that one in place of the
          option.
+PINNED   A tool of others that only an option of fetch gets. A machine can lack
+         it, and then a tool stops before it reads its options. So a path that
+         does not exist stands for it on each machine.
 FEW      A fault of each refusal shows with few options.
 STARTED  The commands that the tools start: those of each gate.
 KNOWN LIMIT
@@ -95,10 +98,13 @@ from core import arguments as options
 from core import variables
 from core.folders import SOURCE
 from core.locks import folders_left
+from core.settings import pinned_folder
 from core.tool_commands import COMMANDS, is_tool
 from core.tool_runs import options_of, run_tool
+from fetching import pins
 
-asked, waits, real, real_read, real_target = [], [], options.arguments, options.read_options, variables.target_of
+asked, waits, real, real_read = [], [], options.arguments, options.read_options
+real_target, real_pinned = variables.target_of, pins.pinned
 
 
 class Used(BaseException):
@@ -143,8 +149,13 @@ def target_of(config, args):
     return real_target(config, args)
 
 
+def pinned(config, name):
+    pin = config['pins'][name]
+    return pinned_folder(pin) / 'none' / name if 'option' in pin else real_pinned(config, name)
+
+
 argparse.Namespace, options.arguments, options.read_options = Given, arguments, read_options
-variables.target_of = target_of
+variables.target_of, pins.pinned = target_of, pinned
 tools = {path.stem: [path.stem] for path in sorted(SOURCE.rglob('*.py')) if is_tool(path)}
 rows, takes = [], []
 for command, (tool, *first) in {**tools, **COMMANDS}.items():
