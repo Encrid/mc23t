@@ -6,7 +6,7 @@
 name = "this machine builds each language and each kind for each of the 4 targets"
 run = ["{python}", "tests/projects/rule.py", "building/all_targets", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [96, 447]
+cost = [74, 272]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]

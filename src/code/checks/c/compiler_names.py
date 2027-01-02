@@ -35,7 +35,7 @@ from building.c.intrinsic_names import intrinsics_in
 from building.c.predefined_macros import all_macros
 from building.c.system_names import macros_inside, names_inside
 from building.project_parts import artifacts
-from core.arguments import arguments
+from core.arguments import OF_BUILD, arguments
 from core.file_classes import CODE, none_of, taken
 from core.languages import language_named
 from core.report import report
@@ -100,7 +100,7 @@ def macros_stated(config):
 
 
 def main():
-    args = arguments()
+    args = arguments(*OF_BUILD)
     paths = taken(args.root, *READS)
     if not paths:
         return report([], 0, absent=none_of(READS[1]))

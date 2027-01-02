@@ -6,6 +6,6 @@
 name = "a program that a case leaves with a clean environment makes the run red, and no other case has the fault"
 run = ["{python}", "tests/projects/rule.py", "testing/lone_programs", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [19, 53]
+cost = [19, 35]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "testing/lone_programs", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

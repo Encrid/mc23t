@@ -18,7 +18,7 @@ circles_of   Python and the include guard of C both hide a circle. Each circle
 """
 import graphlib
 
-from core.arguments import arguments
+from core.arguments import OF_BUILD, arguments
 from core.file_classes import TEST, classes
 from core.languages import LANGUAGES, language_module
 from core.report import die, report
@@ -87,7 +87,7 @@ def faults(args, levels, paths):
 
 
 def main():
-    args = arguments()
+    args = arguments(*OF_BUILD)
     root = args.root
     levels = config_of(root).get('check', {}).get('layers', [])
     if not all(isinstance(level, list) and level for level in levels):

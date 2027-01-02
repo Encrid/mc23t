@@ -6,7 +6,7 @@
 name = "the place of the project changes nothing"
 run = ["{python}", "tests/projects/rule.py", "core/any_place", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [88, 443]
+cost = [71, 222]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]

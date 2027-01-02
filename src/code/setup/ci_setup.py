@@ -39,7 +39,7 @@ def packages_of(settings):
 
 
 def main():
-    args = arguments()
+    args = arguments('--target')
     settings = config_of(args.root)
     target = args.target or this_target(settings['targets'])
     row = settings['targets'].get(target) or die('no machine runs the target %s' % target)

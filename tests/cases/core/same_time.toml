@@ -6,7 +6,7 @@
 name = "runs at the same time give the same as one after the other"
 run = ["{python}", "tests/projects/rule.py", "core/same_time", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [77, 323]
+cost = [67, 138]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]

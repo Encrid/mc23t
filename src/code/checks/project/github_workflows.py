@@ -57,6 +57,10 @@ lines_outside The lines that are no text of a block. A tab and a colon are good
 refused_faults
               A key of the file, of a job or of a step with a wrong name. Or
               a job in `needs` that is not there.
+shown_faults  A tool refuses an option that it does not take. In a workflow,
+              that shows only when GitHub runs it, and no test runs a release.
+folded        A run with no | has its lines as 1 line. Each letter keeps its
+              place, so a fault keeps its line.
 skipping_faults
               An edit of a pull request starts a workflow again. For GitHub, a
               job that an `if` then skips is the last answer.
@@ -75,6 +79,7 @@ import collections
 import itertools
 import re
 
+from checks.documents.document_links import wrong_commands
 from checks.project.github_settings import CALLED, OWN
 from checks.project.given_files import AGREED, CALLERS, FOLDER
 from core.arguments import arguments
@@ -354,6 +359,22 @@ def refused_faults(path, text):
     return ['%s:%d: GitHub refuses this file: %s' % (path, *one) for one in said]
 
 
+def folded(text):
+    depth, parts = None, []
+    for line in text.split('\n'):
+        inside = depth is not None and line.startswith(' ' * (depth + 1))
+        parts.append((' ' if inside else '\n') + line)
+        if line.strip() and not inside:
+            stated = KEY.match(line)
+            joins = stated and stated['key'] == 'run' and not (stated['value'] or '').startswith('|')
+            depth = len(stated['before']) if joins else None
+    return ''.join(parts)[1:]
+
+
+def shown_faults(path, text):
+    return ['%s:%d: %s' % (path, text.count('\n', 0, at) + 1, what) for at, what in wrong_commands(folded(text))]
+
+
 def triggers_of(text):
     lines = [re.sub(r'(?:^|\s)#.*', '', line).rstrip() for line in text.splitlines()]
     begins = [at for at, line in enumerate(lines) if STARTS.fullmatch(line)]
@@ -395,7 +416,8 @@ def main():
     root = arguments().root
     texts = {path: (root / path).read_text(encoding='utf-8') for path in sorted(classes(root)) if READ.fullmatch(path)}
     unread = [fault for path, text in texts.items()
-              for fault in unread_faults(path, text) + (refused_faults(path, text) if WORKFLOW.fullmatch(path) else [])]
+              for fault in unread_faults(path, text) + shown_faults(path, text)
+              + (refused_faults(path, text) if WORKFLOW.fullmatch(path) else [])]
     if not holds_tools(root):
         return report(unread, len(texts), 'files of GitHub', absent='the project has no file of GitHub')
     unread += [fault for path in texts for fault in ending_faults(path)]

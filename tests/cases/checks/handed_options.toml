@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Enkrid
+#
+# SPDX-License-Identifier: AGPL-3.0-only
+
+[[case]]
+name = "check gives the target and each --set to its checks"
+run = ["{python}", "tests/projects/rule.py", "checks/handed_options", "{seeds}", "{build}", "{case}"]
+seeds = [1, 2]
+cost = [22, 69]
+claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
+false = { run = ["{python}", "tests/projects/rule.py", "checks/handed_options", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

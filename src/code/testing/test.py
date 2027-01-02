@@ -29,7 +29,7 @@ from building.build_graph import made
 from building.build_setup import prepared, ready
 from building.old_outputs import forget_old, output_names
 from building.project_parts import parts_config
-from core.arguments import arguments
+from core.arguments import OF_BUILD, arguments
 from core.locks import folder_held
 from core.machine import SYSTEM
 from core.own_writes import cleared, data_written
@@ -207,9 +207,11 @@ def failing_of(args, config, values, groups, both=False):
 def given(args):
     if args.masks is not None and not args.broken:
         die('--masks sets the worlds of the tables of --break: give --break too')
+    if args.unmeasured and not (args.branches or args.leaks):
+        die('--unmeasured is for --branches and --leaks: give one of them too')
     if args.seeds is not None and (args.broken or args.branches or args.leaks or args.built):
         die('--seeds adds seeds to a run of the cases: it takes no --break, --branches, --leaks or --build')
-    if args.seeds is not None and not 1 <= args.seeds <= 100000:
+    if args.seeds is not None and args.seeds > 100000:
         die('--seeds is a count of seeds from 1 to 100000')
     if args.share is not None and (args.group or args.part or args.k or args.branches or args.leaks):
         die('--share runs a part of all groups, and no measure is whole then: '
@@ -219,8 +221,8 @@ def given(args):
 
 
 def options():
-    return arguments(('-k', str, 'append'), ('--copies', int), ('--rounds', int), ('--workers', int),
-                     ('--masks', str), ('--seeds', int), ('--share', str), broken='--break',
+    return arguments(*OF_BUILD, ('--group', str, 'append'), ('-k', str, 'append'), ('--copies', int), ('--rounds', int),
+                     ('--workers', int), ('--masks', str), ('--seeds', int), ('--share', str), broken='--break',
                      toolchain='--toolchain', branches='--branches', leaks='--leaks', built='--build',
                      unmeasured='--unmeasured')
 

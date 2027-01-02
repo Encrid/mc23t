@@ -48,7 +48,7 @@ def repinned(root, commit):
 
 
 def main():
-    asked, root = read_options([('commit', {'nargs': '?'})], prog='project.py pin', allow_abbrev=False), start_root()
+    asked, root = read_options([('commit', {'nargs': '?'})], prog='project.py pin'), start_root()
     if holds_tools(root):
         die('these are the tools themselves, and they name no commit')
     if asked.commit:

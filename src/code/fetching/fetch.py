@@ -119,7 +119,8 @@ def pins_needed(config, args):
 
 
 def main():
-    args = arguments('--share', toolchain='--toolchain', llvm='--llvm', tests='--tests')
+    args = arguments('--target', '--debug', '--sanitize', '--out', '--set', '--share',
+                     toolchain='--toolchain', llvm='--llvm', tests='--tests')
     if not SYSTEM.long_paths():
         print(SHORT)
     args.tests = args.tests or args.toolchain

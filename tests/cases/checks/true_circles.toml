@@ -6,7 +6,7 @@
 name = "each function of Python that runs again while it runs is named, and no other one"
 run = ["{python}", "tests/projects/rule.py", "checks/true_circles", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [213, 1697]
+cost = [151, 1008]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]

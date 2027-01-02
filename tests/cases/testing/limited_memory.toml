@@ -6,6 +6,6 @@
 name = "a rule whose programs take too much memory ends, and proves nothing"
 run = ["{python}", "tests/projects/rule.py", "testing/limited_memory", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [17, 127]
+cost = [11, 90]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "testing/limited_memory", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

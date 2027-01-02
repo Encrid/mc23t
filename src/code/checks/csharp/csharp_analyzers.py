@@ -33,7 +33,7 @@ from pathlib import Path
 
 from building.build_setup import ready
 from building.csharp.compile_groups import read_csharp, csharp_groups_of
-from core.arguments import arguments
+from core.arguments import OF_BUILD, arguments
 from core.file_classes import CODE, none_of, taken
 from core.own_writes import text_written
 from core.report import die, report
@@ -127,7 +127,7 @@ def filled_lines(config, values):
 
 
 def main():
-    args = arguments()
+    args = arguments(*OF_BUILD)
     if not taken(args.root, *READS):
         return report([], 0, absent=none_of(READS[1]))
     config, values = ready(args)

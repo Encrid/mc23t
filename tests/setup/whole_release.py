@@ -94,7 +94,7 @@ FAULTS = {
         FLOW, 'gate --jobs --into "$INTO" --gate test', 'gate --jobs --into "$INTO" --gate sanitize',
         TARGETS),
     'the tag names no part': (
-        'core/arguments.py', 'if tag and tag.group(1):', 'if False:', STEPS),
+        'building/build.py', '(tagged(tag) if tag else [])', '[]', STEPS),
     'a release lacks a target and nobody says it': (
         'building/pack.py', '        if missing:\n', '        zips = {each: one for each, one in zips.items() '
         'if one.is_file()}\n        if False:\n', LOST),

@@ -24,7 +24,7 @@ from building.build_setup import ready
 from building.code_of_others import license_files, unlisted
 from building.project_parts import views
 from checks.project.given_files import compared
-from core.arguments import arguments
+from core.arguments import OF_BUILD, arguments
 from core.file_classes import TEST, classes
 from core.files import LICENSE
 from core.folders import SOURCE
@@ -104,7 +104,7 @@ def faults(root, config, values, files):
 
 
 def main():
-    args = arguments()
+    args = arguments(*OF_BUILD)
     root, (config, values) = args.root, ready(args)
     files = {path for path, (one, _) in classes(root).items() if one != TEST}
     lost = [fault for view in views(config, None) for fault in unlisted(config, view, values)]

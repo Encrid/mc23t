@@ -28,7 +28,7 @@ def main(root):
     own_group()
     command, given = sys.argv[1] if len(sys.argv) > 1 else '', sys.argv[2:]
     tool, *first = COMMANDS.get(command, [command])
-    stated = read_options([('--root', {'type': Path})], given, some=True, allow_abbrev=False, add_help=False).root
+    stated = read_options([('--root', {'type': Path})], given, some=True, add_help=False).root
     if stated:
         need_project(stated.resolve())
     keep_inside((stated or root).resolve(), tool != 'clean')

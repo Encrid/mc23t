@@ -56,8 +56,8 @@ FAULTS = {
         'core/report.py', '    for fault in faults:\n', '    for fault in faults[:1]:\n',
         SHOWN),
     'the checks have no order': (
-        'checks/check.py', 'in zip(tools, pool.map(lambda tool: checked(tool, args, servers), tools)):',
-        'in sorted(zip(tools, pool.map(lambda tool: checked(tool, args, servers), tools)), '
+        'checks/check.py', 'in zip(tools, pool.map(lambda tool: checked(tool, args, servers, words), tools)):',
+        'in sorted(zip(tools, pool.map(lambda tool: checked(tool, args, servers, words), tools)), '
         'key=lambda one: hash(one[0])):',
         ORDER),
     'a check that ends its process is green': (

@@ -85,7 +85,7 @@ def refused_calls(text, names):
 
 
 def main():
-    args = arguments()
+    args = arguments('--target', '--out', '--set')
     root = args.root
     settings = config_of(root)
     paths = [path for path, (one, _) in classes(root).items() if one != TEST]

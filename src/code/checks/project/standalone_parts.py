@@ -18,17 +18,18 @@ from core.own_writes import cleared, linked_folder
 from core.report import die, report
 from core.settings import config_of
 from core.tool_commands import tool_command
+from core.variables import outputs_of
 
 FOLDER = 'alone'
 
 
-def alone(root, build, target, part):
+def alone(args, build, target, part):
     out = build / FOLDER
     cleared(out)
     out.mkdir(parents=True)
     linked_folder(build / 'third_party', out / 'third_party')
-    done = subprocess.run(tool_command('build') + ['--pack', '--root', str(root), '--target', target, '--part', part,
-                                              '--out', str(out)],
+    words = ['--pack', '--root', str(args.root), '--target', target, '--part', part, '--out', str(out)]
+    done = subprocess.run(tool_command('build') + words + ['--set=' + one for one in args.set],
                           capture_output=True, encoding='utf-8', errors='replace')
     cleared(out, sure=False)
     lines = (done.stdout + done.stderr).strip().splitlines() or ['no output']
@@ -37,13 +38,13 @@ def alone(root, build, target, part):
 
 
 def main():
-    args = arguments()
+    args = arguments('--out', '--set')
     settings = config_of(args.root)
     parts = sorted(settings.get('parts', {}))
     if not parts:
         return report([], 0, 'parts', 'the project has no part')
-    build = (args.out or args.root / settings['build']['folder']).resolve()
+    build = outputs_of(settings, args)
     if not (build / 'third_party').is_dir():
         die('%s is not there: run fetch first' % (build / 'third_party').as_posix())
     report([fault for part in parts for target in settings['targets'] for fault in alone(
-        args.root, build, target, part)], len(parts), 'parts')
+        args, build, target, part)], len(parts), 'parts')

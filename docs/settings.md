@@ -313,7 +313,7 @@ Use it for what only the system can give, for example the driver of a display. A
 | `refuse` | Optional. Files with the names of the calls that the code cannot make, 1 on each line. |
 | `retired` | Optional. A table of words that the project no longer uses, each with the word to write, or an empty text. |
 | `tags` | Optional. More tags for the blocks of code in the documents. |
-| `more` | Optional. The own checks of the project, as paths in `tools/`. `check` starts each one with `--root <folder>`, and it fails if its status is not 0. |
+| `more` | Optional. The own checks of the project, as paths in `tools/`. `check` starts each one with `--root <folder>`, `--target <target>` and a `--set <name>=<value>` for each one of its own, and it fails if its status is not 0. If its answer depends on the target, it reads `--target`. |
 
 ### Layers
 

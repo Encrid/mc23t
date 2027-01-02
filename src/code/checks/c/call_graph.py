@@ -26,7 +26,7 @@ from pathlib import Path
 
 from building.build_setup import ready
 from building.c.code_trees import code_of
-from core.arguments import arguments
+from core.arguments import OF_BUILD, arguments
 from core.file_classes import CODE, none_of, taken
 from core.report import report
 from syntax.c.called_names import OWN, UNKNOWN, key_of
@@ -161,7 +161,7 @@ def name_untold(root, untold):
 
 
 def main():
-    args = arguments()
+    args = arguments(*OF_BUILD)
     if not taken(args.root, *READS):
         return report([], 0, absent=none_of(READS[1]))
     config, values = ready(args)

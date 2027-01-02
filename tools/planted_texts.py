@@ -32,11 +32,10 @@ import sys
 import tomllib
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parents[1]
 PLAIN = (ast.Constant, ast.Name, ast.BinOp, ast.operator, ast.Tuple, ast.expr_context)
-TOOLS, TESTS = HERE / 'src' / 'code', HERE / 'tests'
+TOOLS = Path(__file__).resolve().parents[1] / 'src' / 'code'
 PLACE = re.compile(r'(?:[\w.-]{1,99}/){0,20}[\w.-]{1,99}', re.A)
-USED = 'projects.rule', 'core.report'
+USED = 'core.report', 'core.arguments'
 RUNNER, ALL, PART = 'tests/projects/rule.py', 'faults', 'part'
 
 
@@ -54,19 +53,19 @@ def loaded(rule):
     return {tuple(fault[:2]) for faults in tables for fault in faults.values()}
 
 
-def standing(rule, tree):
+def standing(rule, tree, tools):
     found = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Tuple) and len(node.elts) > 2 and isinstance(node.ctx, ast.Load):
             file, old = (value_of(one, rule) for one in node.elts[:2])
-            if isinstance(file, str) and isinstance(old, str) and PLACE.fullmatch(file) and (TOOLS / file).is_file():
+            if isinstance(file, str) and isinstance(old, str) and PLACE.fullmatch(file) and (tools / file).is_file():
                 found.add((file, old))
     return found
 
 
-def lost(rule, path, tree):
-    for file, old in sorted(loaded(rule) | standing(rule, tree)):
-        place = TOOLS / file
+def lost(rule, path, tree, tools):
+    for file, old in sorted(loaded(rule) | standing(rule, tree, tools)):
+        place = tools / file
         times = place.read_text(encoding='utf-8').count(old) if place.is_file() else 0
         if times != 1:
             yield '%s: a planted fault finds its text %d times in src/code/%s: %s' % (path, times, file, old)
@@ -85,9 +84,9 @@ def variants_of(case):
     return [(one.get('run', []), 'systems' in one) for one in (false if isinstance(false, list) else [false])]
 
 
-def runs_of_all():
+def runs_of_all(tests):
     good, false = {}, {}
-    for path in sorted((TESTS / 'cases').glob('*/*.toml'), key=Path.as_posix):
+    for path in sorted((tests / 'cases').glob('*/*.toml'), key=Path.as_posix):
         for case in tomllib.loads(path.read_text(encoding='utf-8')).get('case', []):
             if RUNNER in case.get('run', []):
                 good.setdefault(case['run'][2], []).append((case['run'], 'systems' in case))
@@ -141,18 +140,23 @@ def good_parts(rule, runs, rules):
 
 
 def main():
-    sys.path[:0] = [str(TESTS), str(TESTS / 'projects'), str(TOOLS)]
-    rules, core_report = (importlib.import_module(name) for name in USED)
-    faults, count, known, (good, false) = [], 0, {}, runs_of_all()
-    for path in sorted(TESTS.glob('*/*.py'), key=Path.as_posix):
+    sys.path.insert(0, str(TOOLS))
+    core_report, options = (importlib.import_module(name) for name in USED)
+    root = options.arguments(*options.FOR_CHECKS).root
+    tests = root / 'tests'
+    sys.path[:0] = [str(tests), str(tests / 'projects')]
+    rules = importlib.import_module('projects.rule')
+    faults, count, known, (good, false) = [], 0, {}, runs_of_all(tests)
+    for path in sorted(tests.glob('*/*.py'), key=Path.as_posix):
         tree = ast.parse(path.read_text(encoding='utf-8'))
         if any(isinstance(one, ast.Assign) and getattr(one.targets[0], 'id', '') == 'FAULTS' for one in tree.body):
-            name, count = path.relative_to(TESTS).with_suffix('').as_posix(), count + 1
+            name, count = path.relative_to(tests).with_suffix('').as_posix(), count + 1
             rule = importlib.import_module(name.replace('/', '.'))
             core_report.need_nothing(rules.named(rule), 'named')
-            faults += lost(rule, path.relative_to(HERE).as_posix(), tree)
-            faults += shared(rule, path.relative_to(HERE).as_posix(), known)
-            faults += ['%s: %s' % (path.relative_to(HERE).as_posix(), one)
+            place = path.relative_to(root).as_posix()
+            faults += lost(rule, place, tree, root / 'src' / 'code')
+            faults += shared(rule, place, known)
+            faults += ['%s: %s' % (place, one)
                        for one in (*in_parts(rule, name, false.get(name, []), rules),
                                    *good_parts(rule, good.get(name, []), rules))]
     core_report.report(faults, count, 'rules')

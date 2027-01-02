@@ -6,6 +6,6 @@
 name = "the last version of my_toolchain builds, checks and tests the next one"
 run = ["{python}", "tests/projects/rule.py", "setup/last_version", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [95, 247]
+cost = [92, 114]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "setup/last_version", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

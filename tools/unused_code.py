@@ -17,8 +17,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parents[1]
-TOOLS = HERE / 'src' / 'code'
+TOOLS = Path(__file__).resolve().parents[1] / 'src' / 'code'
 
 
 def names_made(statement):
@@ -44,9 +43,10 @@ def used(statement):
 
 def main():
     sys.path.insert(0, str(TOOLS))
-    report = importlib.import_module('core.report').report
-    paths = [HERE / 'project.py'] + [path for found in ((HERE / 'tools').glob('*.py'), TOOLS.rglob('*.py'))
-                                     for path in sorted(found, key=Path.as_posix)]
+    report, options = importlib.import_module('core.report').report, importlib.import_module('core.arguments')
+    root = options.arguments(*options.FOR_CHECKS).root
+    found_in = (root / 'tools').glob('*.py'), (root / 'src' / 'code').rglob('*.py')
+    paths = [root / 'project.py'] + [path for found in found_in for path in sorted(found, key=Path.as_posix)]
     files = {}
     for path in paths:
         body = ast.parse(path.read_text(encoding='utf-8')).body
@@ -54,7 +54,7 @@ def main():
     far, faults = Counter(word for body in files.values() for *_, words in body for word in words), []
     for path, body in files.items():
         near = Counter(word for _, words, _ in body for word in words)
-        faults += ['%s:%d: no code uses %s: remove it' % (path.relative_to(HERE).as_posix(), one.lineno, name)
+        faults += ['%s:%d: no code uses %s: remove it' % (path.relative_to(root).as_posix(), one.lineno, name)
                    for one, own, others in body for name in names_made(one)
                    if near[name] == (name in own) and far[name] == (name in others)]
     sys.exit(report(faults, len(files), 'files'))

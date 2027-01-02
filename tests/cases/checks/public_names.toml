@@ -6,6 +6,6 @@
 name = "each public name with no document is found, and no other"
 run = ["{python}", "tests/projects/rule.py", "checks/public_names", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [3, 11]
+cost = [2, 6]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "checks/public_names", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

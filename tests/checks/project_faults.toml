@@ -380,3 +380,67 @@ name = "a library for others that links one for the tests"
 check = "stated_names"
 files = { "src/none_a/Start.cs" = "namespace NoneA;\n\npublic static class Start\n{\n}\n", "src/none_b/Next.cs" = "namespace NoneB;\n\npublic static class Next\n{\n}\n", ".toolchain/config/none_a.toml" = "[[artifact]]\nname = \"none_a\"\nkind = \"library\"\ntest = true\nsources = [\"src/none_a/*.cs\"]\n\n[[artifact]]\nname = \"none_b\"\nkind = \"library\"\nsources = [\"src/none_b/*.cs\"]\nlink = [\"{out}/none_a.dll\"]\n" }
 said = "the artifact none_b links none_a, which is only for the tests"
+
+[[row]]
+name = "a page that gives a command an option that it does not take"
+check = "document_links"
+files = { "docs/page.md" = "# The page\n\nRun `python project.py check --only layers --part core`.\n" }
+said = "docs/page.md:3: the command check takes no --part"
+
+[[row]]
+name = "a page that gives the name of a command an option that it does not take"
+check = "document_links"
+files = { "docs/page.md" = "# The page\n\nRun `gate --target <target>`.\n" }
+said = "docs/page.md:3: the command gate takes no --target"
+
+[[row]]
+name = "a page with good commands in each form"
+check = "document_links"
+files = { "docs/page.md" = "# The page\n\nRun `python project.py check --only layers --target <target>`, then `join --tag <tag>` and `git push --tags`. Run `python project.py test -k \"a --none\"`, `python project.py check --help` or `test -f license`.\n\nUse python project.py check here. A --none of it is no option.\n\n```\npython project.py fetch && git diff --exit-code\n```\n" }
+
+[[row]]
+name = "a page that gives build the option of pack"
+check = "document_links"
+files = { "docs/page.md" = "# The page\n\nRun `python project.py build --pack`.\n" }
+said = "docs/page.md:3: the command build takes no --pack"
+
+[[row]]
+name = "a page with a wrong option in a block of code"
+check = "document_links"
+files = { "docs/page.md" = "# The page\n\n```\npython project.py pack --debug\n```\n" }
+said = "docs/page.md:4: the command pack takes no --debug"
+
+[[row]]
+name = "a workflow with good commands in each form"
+check = "github_workflows"
+files = { ".github/workflows/own.yml" = "name: own\non: push\njobs:\n  one:\n    runs-on: ubuntu-26.04\n    steps:\n      - run: python project.py fetch && git diff --exit-code\n      - run: python3 project.py check --commits \"a..b\" || git log --oneline\n      - run: python project.py check | tee --append said.txt; git diff --stat\n      - run: |\n          rows=$(python \"$HOME/project.py\" gate --jobs --into \"main\") --none\n          python project.py pack --tag \"$(git describe --tags)\" \\\n            --target x86_64-linux-gnu # --none\n      - run: >\n          python project.py pack\n          --tag v1.2.3\n" }
+
+[[row]]
+name = "a workflow with python3"
+check = "github_workflows"
+files = { ".github/workflows/own.yml" = "name: own\non: push\njobs:\n  one:\n    runs-on: ubuntu-26.04\n    steps:\n      - run: python3 project.py pack --debug\n" }
+said = ".github/workflows/own.yml:7: the command pack takes no --debug"
+
+[[row]]
+name = "a workflow with a path in quotes"
+check = "github_workflows"
+files = { ".github/workflows/own.yml" = "name: own\non: push\njobs:\n  one:\n    runs-on: ubuntu-26.04\n    steps:\n      - run: python \"$HOME/project.py\" pack --debug\n" }
+said = ".github/workflows/own.yml:7: the command pack takes no --debug"
+
+[[row]]
+name = "a workflow with a command of 2 lines"
+check = "github_workflows"
+files = { ".github/workflows/own.yml" = "name: own\non: push\njobs:\n  one:\n    runs-on: ubuntu-26.04\n    steps:\n      - run: |\n          python project.py pack \\\n            --debug\n" }
+said = ".github/workflows/own.yml:8: the command pack takes no --debug"
+
+[[row]]
+name = "a workflow with a run that joins its lines"
+check = "github_workflows"
+files = { ".github/workflows/own.yml" = "name: own\non: push\njobs:\n  one:\n    runs-on: ubuntu-26.04\n    steps:\n      - run: >\n          python project.py pack\n          --debug\n" }
+said = ".github/workflows/own.yml:8: the command pack takes no --debug"
+
+[[row]]
+name = "a workflow that gives a command an option that it does not take"
+check = "github_workflows"
+files = { ".github/workflows/own.yml" = "name: own\non: push\njobs:\n  one:\n    runs-on: ubuntu-26.04\n    steps:\n      - run: python project.py join --target x --tag v1.2.3\n" }
+said = ".github/workflows/own.yml:7: the command join takes no --target"

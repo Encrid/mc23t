@@ -6,6 +6,6 @@
 name = "a tool with no version for this machine says so, and no other version takes its place"
 run = ["{python}", "tests/projects/rule.py", "fetching/no_version", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [7, 16]
+cost = [6, 7]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "fetching/no_version", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

@@ -100,7 +100,7 @@ FAULTS = {
         "program_end([program.as_posix()], clean, clean.with_name('proof.txt'), 600)", ENDS_IN),
     'a package can leave a program behind': (STARTS, '    if left:\n', '    if False:\n', BEHIND),
     'a package can be a build with --debug': (
-        'building/build.py', '    if args.debug and (args.pack or args.join):\n', '    if False:\n', PLAIN),
+        'building/build.py', "'--pack': ('--target',", "'--pack': ('--debug', '--target',", PLAIN),
     'a capital letter sorts as a small one': (
         'core/files.py', 'key=Path.as_posix', 'key=lambda path: path.as_posix().lower()', SORTED),
     'a capital letter of a settings file sorts as a small one': (
@@ -286,7 +286,7 @@ def plain(world, name):
     right = zipped.read_bytes()
     for words in (('pack', '--debug'), ('pack', '--sanitize'), ('join', '--debug'), ('join', '--sanitize')):
         said = world.run(root, *words)
-        claim(said.status == 1 and 'a package has only the build of a release' in said.text
+        claim(said.status == 1 and words[1] + '; it takes ' in said.text
               and zipped.is_file() and zipped.read_bytes() == right, '%s: %s: %d: %s' % (
                   PLAIN, ' '.join(words), said.status, said.text[-900:]))
 
