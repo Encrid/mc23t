@@ -22,15 +22,20 @@ contents    What an object of Python holds. The node that makes it names it, so
             a table has 1 content under all its names.
 stores      The steps that put a value into a place or a table.
 in_time     A line has no value that only later lines of its own function put
-            there. A name or a table of its own is new in each run. Each other
-            place can still have the value of the run before. So the last round
-            gives UNKNOWN there.
+            there. But the next run can still find it. So `late` has each step
+            that lost a value, and no one asks here if the place is new.
+with_later  The same flow, but these values stay. What only they show is
+            counted and never silent, so no reader has to know about it. A
+            wrong answer of is_later can only make a count of a fault. Only
+            sets get values. A table with lists is always made again as a
+            whole, so the first flow stays as it is.
+here        The step that asks for a value now. A reader that comes after the
+            flow sets it too. So it asks from the line that it reads.
 is_later    The order of 2 lines says nothing if a loop has both. A generator
             can run later than its line. A call can give what it just put.
-outside     A table that goes anywhere but into a name of its own function can
-            still be there in the next run. So it is not new in each one. `add`
-            sees each such place: a table, a field, an argument or a result.
-            A table in a table of the same function counts as outside too.
+standing    The body of a class runs at the line of the class. So does a lambda
+            that its own line calls or takes for a decorator, if it is no
+            generator. So their lines also stand in the function around them.
 homes       The function that makes the table. There the table holds what this
             call gives it, and each other place sees the values of all calls.
 GIVEN       An argument has the value of its call. The function that gives it
@@ -60,13 +65,15 @@ import ast
 import builtins
 import collections
 import collections.abc
+import copy
 import dataclasses
 import heapq
 import io
 
 from syntax.python.class_orders import class_orders
 from syntax.python.scopes import (
-    INNER, PYTHON, fields_begun, found_by, imports_in, loop_names, names_defined, names_of_scope, scope_nodes)
+    INNER, PYTHON, fields_begun, found_by, imports_in, is_generator, loop_names, names_defined, names_of_scope,
+    scope_nodes)
 
 UNKNOWN, NONE, THEIRS, NOTHING = ('unknown',), ('none',), ('made', 'an object of Python', None), frozenset()
 FUNCTION, OURS, OBJECT, SELF, SUPER = 'function', 'class', 'object', 'self', 'super'
@@ -97,6 +104,7 @@ def sites_of(values):
 
 class Flow:
     def __init__(self, trees, acts):
+        self.ordered, self.here, self.late = True, None, set()
         self.nodes, self.scopes, self.inner, self.steps, self.acts = {}, {}, {}, [], acts
         self.types, self.parents, self.keys, self.files, self.homes, self.reader = {}, {}, {}, {}, {}, None
         self.dotted, self.renamed, self.numbers, self.begun = {}, {}, {}, {}
@@ -111,6 +119,9 @@ class Flow:
         self.emptied()
         self.classes_set({})
         self.filled(self.first_steps())
+        self.ended()
+
+    def ended(self):
         while not self.last or self.grown() != self.bases:
             self.classes_set(self.grown())
             self.emptied()
@@ -125,8 +136,8 @@ class Flow:
         self.facts, self.places, self.contents, self.given, self.answers, self.yields = {}, {}, {}, {}, {}, {}
         self.hidden, self.loose, self.makers, self.free, self.foreign, self.fields = {}, {}, {}, {}, {}, {}
         self.joined_to, self.closed, self.wants, self.unclear, self.lent, self.readers = {}, {}, {}, {}, {}, {}
+        self.stores = {}
         self.blind, self.kinds, self.key_rows, self.runs, self.can_run, self.begun_with = {}, {}, {}, {}, {}, {}
-        self.stores, self.outside = {}, {}
         self.asked, self.changed, self.mixed, self.wide, self.unsure = set(), set(), set(), set(), set()
         self.last, self.noted, self.added, self.crowds, self.closers = False, {}, {}, [], {}
 
@@ -137,6 +148,20 @@ class Flow:
         for key, orders in self.orders.items():
             for one in dict.fromkeys(above for order in orders for above in order if above[0] != PYTHON):
                 self.below[one].append(key)
+
+    def with_later(self):
+        other, places = copy.copy(self), {}
+        for name, table in vars(self).items():
+            if isinstance(table, (dict, set)):
+                one = {*table} if isinstance(table, set) else {
+                    key: {*value} if isinstance(value, set) else value for key, value in table.items()}
+                setattr(other, name, one)
+                places[id(table)] = id(one)
+        other.readers = {(places[table], key): steps for (table, key), steps in other.readers.items()}
+        other.ordered, other.noted, other.added, other.crowds = False, {}, {}, []
+        other.filled(self.late)
+        other.ended()
+        return other
 
     def first_steps(self):
         named = {node for _, node, _ in self.steps if isinstance(node, CLASSES) or isinstance(
@@ -199,7 +224,7 @@ class Flow:
             self.now, self.later = sorted(self.later), set()
             self.queued = {*self.now}
             while self.now:
-                self.at = heapq.heappop(self.now)
+                self.at = self.here = heapq.heappop(self.now)
                 self.queued.discard(self.at)
                 self.asked, self.changed = set(), set()
                 scope, node, act = self.steps[self.at]
@@ -262,9 +287,6 @@ class Flow:
         values = self.rooted(values)
         if table is self.places or table is self.contents:
             self.note(self.stores, key, {(one, self.at) for one in values if one[0] in PUT})
-        for site in sites_of(values) if table is not self.facts else ():
-            if table is not self.places or key[0] != self.home_of(site):
-                self.note(self.outside, site, {True})
         if not values <= table.get(key, NOTHING):
             self.added.setdefault((id(table), key), (table, key, set()))[2].update(values)
 
@@ -278,24 +300,39 @@ class Flow:
     def read(self, *nodes):
         return NOTHING.union(*(self.got(self.facts, node) for node in nodes if node))
 
-    def in_time(self, key, values, is_own):
+    def in_time(self, key, values):
         steps = {}
         for one, at in self.got(self.stores, key):
             steps.setdefault(one, []).append(at)
         later = {one for one, every in steps.items() if one in values and all(map(self.is_later, every))}
-        self.unsure.update([self.at] if later else ())
-        runs_again = self.last and later and not is_own and not isinstance(self.steps[self.at][0].node, ast.Module)
-        return values - later | ({UNKNOWN} if runs_again else NOTHING)
+        self.late.update([self.here] if later else ())
+        return values - later if self.ordered else values
+
+    def standing(self, at):
+        scope, node, _ = self.steps[at]
+        found = [(scope, node)]
+        while self.runs_at_once(scope.node):
+            scope, node = scope.around, scope.node
+            found.append((scope, node))
+        return found
+
+    def runs_at_once(self, top):
+        above = self.parents.get(top)
+        return isinstance(top, ast.ClassDef) or not is_generator(top) and (
+            getattr(above, 'func', None) is top or top in getattr(above, 'decorator_list', ()))
 
     def is_later(self, at):
-        (scope, node, _), (other, made, _) = self.steps[self.at], self.steps[at]
-        if scope is not other or at == self.at or made is scope.node:
+        if self.here in (None, at):
             return False
-        reads, puts = self.around(node, scope), self.around(made, scope)
-        if any(isinstance(one, ast.GeneratorExp) or isinstance(one, LOOPS) and one in puts for one in reads):
+        made = {scope.key: node for scope, node in self.standing(at)}
+        levels = [(made.get(scope.key), scope, self.around(node, scope)) for scope, node in self.standing(self.here)]
+        both = [(reads, self.around(one, scope)) for one, scope, reads in levels if one not in (None, scope.node)]
+        if not both or any(isinstance(one, ast.GeneratorExp) for *_, reads in levels for one in reads) or any(
+                isinstance(one, LOOPS) and one in puts for reads, puts in both for one in reads):
             return False
+        reads, puts = both[0]
         first, last = (next((one for one in every if isinstance(one, ast.stmt)), every[-1]) for every in (reads, puts))
-        return made in reads or (first.lineno, first.col_offset) < (last.lineno, last.col_offset)
+        return puts[0] in reads or (first.lineno, first.col_offset) < (last.lineno, last.col_offset)
 
     def around(self, node, scope):
         found = [node]
@@ -321,9 +358,8 @@ class Flow:
     def held(self, site):
         site = self.root(site)
         scope = self.inner.get(self.home_of(site)) if site not in self.mixed else None
-        is_own = bool(scope) and scope.key == self.reader and not self.got(self.outside, site)
         values = self.got(self.contents, site)
-        values = values if site in self.mixed else self.in_time(site, values, is_own)
+        values = values if site in self.mixed else self.in_time(site, values)
         return self.seen(values, scope if scope and scope.key == self.reader else None)
 
     def rooted(self, values):

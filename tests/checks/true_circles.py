@@ -29,6 +29,10 @@ compared These calls are the ones that the reader gives, and no other one. If a
 FEWER    A run with a fault draws only 1 part of so many. The kept programs find
          the known faults, and the good form looks for a new one with all of them.
          A fault of FIRST is found with no line of an object that is unsure.
+LOOSE    The same reader, but no line comes after another one. So it finds also
+         each circle that only the order of the lines ends. Each of these is a
+         fault of the good reader, or 1 of its lines is counted. So a wrong
+         answer about the order is never silent.
 SAME     The reader gets the files 2 times, and Python orders its sets in 2 ways.
 Kept     A program of true_circles.toml. It has the form of a drawn one. If the
          lines show each of its calls, none is counted.
@@ -38,7 +42,8 @@ TABLES   The names in the tables of the reader. drawn_asks gives each one a call
          and the class with all methods must hear from each one.
 orders   drawn_orders puts a new function into the place of an old one. In which
          order the lines run says if that is a circle.
-bodies   drawn_bodies calls a function in the body of a class inside it.
+bodies   drawn_bodies calls a function in the body of a class inside it, or a
+         function that an other line puts there.
 givers   drawn_givers lets Python call a function of ours with a function.
 MIXED    mixed_programs gives right programs of each form, and no one runs them. The
          reader answers for each one. If it ends by an error, that is a fault.
@@ -76,7 +81,8 @@ OWN, HEARD = 'the reader runs no file of the project', 'each name in the tables 
 ENDS = 'almost each drawn call ends'
 EVERY = 'a function of Python that no table has can call each method of an object'
 RIGHT = 'the reader ends by itself for each right program'
-CLAIMS = NAMED, LOST, WRONG, JOINED, SLOW, FIRST, SAME, SHOWN, OWN, HEARD, EVERY, ENDS, RIGHT
+STAYS = 'a circle that only the order of the lines ends is counted'
+CLAIMS = NAMED, LOST, WRONG, JOINED, SLOW, FIRST, SAME, SHOWN, OWN, HEARD, EVERY, ENDS, RIGHT, STAYS
 FLOW, HELD, MEMBERS, USES, ASKED, ORDERS, SCOPES, POSSIBLE, BACKS, DROPPED = ('syntax/python/%s.py' % name for name in (
     'value_flow', 'held_values', 'value_members', 'function_calls', 'asked_methods', 'class_orders',
     'scopes', 'possible_calls', 'library_calls', 'dropped_results'))
@@ -186,6 +192,23 @@ FAULTS = {
         HELD, '\n                    and isinstance(one.target, ast.Name)]', ']', "has no attribute 'id'", RIGHT),
     'a line has each function that a later line puts there': (
         FLOW, 'in values and all(map(self.is_later, every))}', 'in values and not every}', WRONG),
+    'nobody reads the values again that a later line puts there': (
+        USES, 'if self.graph.late:', 'if False:', STAYS),
+    'a circle that only a later line makes is silent': (
+        USES, 'later = self.only_late() if self.late else ()', 'later = ()', STAYS),
+    'the body of a class has no order with the function around it': (
+        FLOW, 'return isinstance(top, ast.ClassDef) or not', 'return not', WRONG),
+    'a class in a class has no order with the function around both': (
+        FLOW, 'while self.runs_at_once(scope.node):', 'if self.runs_at_once(scope.node):', WRONG),
+    'a lambda that its own line calls has no order with that line': (
+        FLOW, "getattr(above, 'func', None) is top or ", '', WRONG),
+    'a lambda that is a decorator has no order with its line': (
+        FLOW, " or top in getattr(above, 'decorator_list', ())", '', WRONG),
+    'nobody reads the calls that only the next run does not explain': (
+        USES, '*(self.late.untold_calls() if self.late else ())', '*()', LOST),
+    'the next run finds no function in a name of its own': (
+        FLOW, '[self.here] if later else ()',
+        '[self.here] if later and (key in self.homes or key[0] != self.steps[self.at][0].key) else ()', STAYS),
     'the body of a class in a function belongs to none': (
         USES, 'nodes += scope_nodes(one) if isinstance(one, ast.ClassDef) else []', 'pass', NAMED),
     'nobody counts an argument that only Python gives': (
@@ -195,13 +218,18 @@ FAULTS = {
     'what functools.partial calls stands at no line': (
         HELD, 'self.bound_to(one, rest), node, rest)', 'self.bound_to(one, rest), rest, rest)', LOST),
     'a table that a function makes is new in each run': (
-        FLOW, ' and not self.got(self.outside, site)', '', LOST),
-    '2 parts of 1 line have no order': (FLOW, 'return made in reads or ', 'return ', WRONG),
+        FLOW, '[self.here] if later else ()', '[self.here] if later and key not in self.homes else ()', LOST),
+    '2 parts of 1 line have no order': (FLOW, 'return puts[0] in reads or ', 'return ', WRONG),
     'the order of 2 lines counts in a loop too': (
-        FLOW, ' or isinstance(one, LOOPS) and one in puts for', ' for', NAMED),
-    'a generator runs at its line': (FLOW, 'isinstance(one, ast.GeneratorExp) or ', '', NAMED),
+        FLOW, 'isinstance(one, LOOPS) and one in puts for', 'False for', NAMED),
+    'only the loop next to both lines takes the order away': (
+        FLOW, 'for reads, puts in both for one in reads)', 'for reads, puts in both[:1] for one in reads)', NAMED),
+    'a generator runs at its line': (FLOW, 'isinstance(one, ast.GeneratorExp) for', 'False for', NAMED),
+    'only a generator next to both lines runs later': (
+        FLOW, 'for *_, reads in levels for one in reads)', 'for reads, _ in both[:1] for one in reads)', NAMED),
+    'a lambda with a yield runs at its line': (FLOW, 'not is_generator(top) and (', '(', NAMED),
     'nobody counts what a second run of the function finds': (
-        FLOW, '({UNKNOWN} if runs_again else NOTHING)', 'NOTHING', LOST),
+        FLOW, 'self.late.update([self.here] if later else ())', 'pass', LOST),
     'of the tables that come together, a random one stays': (
         FLOW, 'return self.numbers[site], words', "return hash('%s' % self.numbers[site]), words", SAME)}
 TURNS = '', 'shared', '', 'many', '', 'shared', '', ''
@@ -283,15 +311,8 @@ for name, places in json.load(open('names.json')).items():
     found[name] = sorted(again), sorted(edges)
 print(json.dumps(found))
 ''' % (ENDLESS, *(DEPTH,) * 4)
-READER = '''import ast
-import json
-import os
-import sys
-import threading
-import time
-from pathlib import Path
+PARSED = NEW + '''
 
-%s
 class Newer(ast.NodeTransformer):
     def visit_Call(self, node):
         self.generic_visit(node)
@@ -303,6 +324,16 @@ def parsed(path):
     return Newer().visit(ast.parse(path.read_text()))
 
 
+'''
+READER = '''import ast
+import json
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+
+%s
 sys.path.insert(0, sys.argv[1])
 from syntax.python.function_calls import Calls, function_circles
 
@@ -331,8 +362,33 @@ for name in {*json.load(open('names.json'))} - {*sys.argv[2:]}:
     found[name] = circles, told, edges, *counts
 begun[1] = time.process_time()
 print(json.dumps(found))
-''' % (NEW, LONGEST, LONGEST, ENDLESS_ONE)
+''' % (PARSED, LONGEST, LONGEST, ENDLESS_ONE)
 
+LOOSE = '''import ast
+import json
+import sys
+from pathlib import Path
+
+%s
+sys.path.insert(0, sys.argv[1])
+from syntax.python.function_calls import Calls, function_circles
+from syntax.python.value_flow import Flow
+
+is_later, found = Flow.is_later, {}
+for name in {*json.load(open('names.json'))} - {'gaps'}:
+    trees = {path.name: parsed(path) for path in sorted(Path('.').glob(name + '_*.py'))}
+    trees['limit.py'] = ast.parse(Path('limit.py').read_text())
+    Flow.is_later = is_later
+    calls = Calls(trees)
+    told, sure = {one[:2] for one in (*calls.untold(), *calls.blind())}, [{*one} for one in function_circles(calls)]
+    Flow.is_later = lambda *_: False
+    calls = Calls(trees)
+    lines = [(circle, {(key[0], calls.lines[key, one].lineno) for key in circle for one in calls.uses[key] & {*circle}})
+             for circle in function_circles(calls)]
+    found[name] = [(circle, sorted(each)) for circle, each in lines if told.isdisjoint(each) and not any(
+        one.issuperset(circle) for one in sure)]
+print(json.dumps(found))
+''' % PARSED
 MIXED = '''import sys
 
 sys.path[:0] = sys.argv[1:3]
@@ -429,15 +485,15 @@ def drawn_asks(draw, aimed, tables):
 def drawn(draw, aimed, tables):
     count, kinds = (COUNT // FEWER, KINDS // FEWER) if aimed else (COUNT, KINDS)
     programs = [Program(draw.inner(str(at)), 'p%d' % at, circle=at % 3 != 2)
-                for at in range(count if aimed in ('', NAMED, LOST, WRONG) else 0)]
+                for at in range(count if aimed in ('', NAMED, LOST, WRONG, STAYS) else 0)]
     kinds = [Kin(draw.inner('kin %d' % at), 'k%d' % at, unsure=at % 4 == 3, shape=TURNS[at % 8] if at else 'long')
              for at in range(kinds if aimed in ('', FIRST, SAME, SHOWN) else 0)]
     kept = map(Kept, ROWS)
     twins = Program(draw.inner('twins'), 'twins', circle=False, twins=True)
     asks = drawn_asks(draw, aimed, tables) if aimed in ('', FIRST, HEARD) else []
-    orders = drawn_orders(draw) if aimed in ('', NAMED, LOST, WRONG) else []
-    givers = drawn_givers(draw) if aimed in ('', LOST, WRONG, SHOWN) else []
-    bodies = drawn_bodies() if aimed in ('', NAMED, WRONG, SHOWN) else []
+    orders = drawn_orders(draw) if aimed in ('', NAMED, LOST, WRONG, STAYS) else []
+    givers = drawn_givers(draw) if aimed in ('', LOST, WRONG, SHOWN, STAYS) else []
+    bodies = drawn_bodies() if aimed in ('', NAMED, LOST, WRONG, SHOWN, STAYS) else []
     every = [*programs, *orders, *bodies, *givers, *kinds, *asks, *kept]
     every += [twins, Program(draw.inner('crowd'), 'crowd', circle=False, crowd=True)]
     twice = [name for name, count in collections.Counter(one.name for one in every).items() if count > 1]
@@ -546,6 +602,9 @@ def holds(draw, world):
     if world.aimed in ('', SAME):
         read.append({**read[0], **answered(world.tools, place, [*words, 'asks1', 'gaps'], 'the reader', 2)})
     wrong = [*ends, *faults_of(programs, truth, read[0], read[-1])]
+    loose = answered(
+        world.tools, place, [LOOSE, home], 'the reader with no order') if world.aimed in ('', STAYS) else {}
+    wrong += ['%s: %s in %s' % (STAYS, loose[one.name], text_of(one)) for one in programs if loose.get(one.name)]
     _, told, sure, *_ = read[0]['gaps'] if asked else [()] * 3
     wrong += ['%s: %s' % (EVERY, one) for one in (gaps.missed(sure, told) if asked else ())]
     claim(not wrong, *wrong)

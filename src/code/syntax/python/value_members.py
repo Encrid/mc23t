@@ -175,7 +175,7 @@ class Members(Flow):
     def looked(self, name, scope):
         place = self.place_of(name, scope)
         if place:
-            return self.seen(self.in_time(place, self.got(self.places, place), place[0] == scope.key), scope)
+            return self.seen(self.in_time(place, self.got(self.places, place)), scope)
         return {(MADE, 'str', None)} if name in ('__file__', '__name__') else \
             {(LIBRARY, name)} if hasattr(builtins, name) else NOTHING
 
@@ -288,7 +288,7 @@ class Members(Flow):
 
     def held_by(self, place, value, scope):
         found, asked = self.one_of(self.got(self.begun_with, place)), set()
-        for one in self.seen(self.in_time(place, self.got(self.places, place), False), scope):
+        for one in self.seen(self.in_time(place, self.got(self.places, place)), scope):
             node = self.inner[one[1]].node if one[0] == FUNCTION else None
             found |= self.held(one[2]) if one[:2] == (MADE, 'functools.partialmethod') else NOTHING
             asked |= self.run_through(one, 'fget')
@@ -311,7 +311,7 @@ class Members(Flow):
         for value in values:
             if value[0] == MODULE:
                 place = (value[1], '', 0), name
-                found |= self.seen(self.in_time(place, self.got(self.places, place), False), scope)
+                found |= self.seen(self.in_time(place, self.got(self.places, place)), scope)
             elif value[0] in (OURS, OBJECT, SELF, SUPER):
                 places, lacks = self.members_of(value, name, fields=True)
                 lacks = lacks and (self.last or name not in self.stated)

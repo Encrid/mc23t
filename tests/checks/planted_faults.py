@@ -278,8 +278,18 @@ FAULTS = {
     'Python: a name has each function that it ever gets': (
         'syntax/python/value_flow.py', 'in values and all(map(self.is_later, every))}', 'in values and not every}',
         ROW % ('a name has the function that stood there before', 'python_counts')),
+    'Python: what 1 run shows is so in each run': (
+        'syntax/python/function_calls.py', 'for one in sure if one in later]', 'for one in sure]',
+        ROW % ('the function that a line calls is a different one in the next run', 'python_counts')),
+    'Python: nobody counts what only the next run shows': (
+        'syntax/python/function_calls.py', '*(one for one in {*sure} ^ {*later} if one[:2] not in lines)', '',
+        COUNTED % 'python_counts'),
+    'Python: a fault takes the count of a different call on its line': (
+        'syntax/python/function_calls.py', 'for one in unproven}', 'for one in (*unproven, *sure)}',
+        COUNTED % 'python_counts'),
     'Python: a call of Python gives only what stood there before it': (
-        'syntax/python/value_flow.py', 'at == self.at or ', '', COUNTED % 'python_counts'),
+        'syntax/python/value_flow.py', 'if self.here in (None, at):', 'if self.here is None:',
+        FOUND % ("P8 'PlantTree.__iter__' can reach itself use a loop", 'python_values')),
     'Python: a call hands on a function, and nobody asks who calls it': (
         'syntax/python/possible_calls.py', '        self.note(self.runs if sure else self.can_run, node, keys)\n',
         '        self.note(self.can_run, node, keys)\n',
