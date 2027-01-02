@@ -6,6 +6,6 @@
 name = "the build refuses a shader that no tool of ours can start"
 run = ["{python}", "tests/projects/rule.py", "building/started_shaders", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [18, 39]
+cost = [6, 10]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "building/started_shaders", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

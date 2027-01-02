@@ -25,8 +25,7 @@ import importlib
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parents[1]
-TOOLS, DOOR, SYSTEMS = HERE / 'src' / 'code', 'core/own_writes.py', '/systems/'
+TOOLS, DOOR, SYSTEMS = Path(__file__).resolve().parents[1] / 'src' / 'code', 'core/own_writes.py', '/systems/'
 NAMES = {'rmtree', 'unlink', 'removedirs', 'rmdir', 'rename', 'renames', 'write_text', 'write_bytes', 'move',
          'copyfile', 'copy2', 'copytree', 'symlink', 'symlink_to', 'hardlink_to', 'chmod', 'lchmod', 'truncate',
          'extractall', 'extract', 'move_into', 'copy_into'}
@@ -69,12 +68,13 @@ def given_away(path, tree):
 
 def main():
     sys.path.insert(0, str(TOOLS))
-    core_report = importlib.import_module('core.report')
-    faults, paths = [], [path.relative_to(TOOLS).as_posix() for path in sorted(TOOLS.rglob('*.py'), key=Path.as_posix)]
+    core_report, options = (importlib.import_module(name) for name in ('core.report', 'core.arguments'))
+    tools = options.arguments(*options.FOR_CHECKS).root / 'src' / 'code'
+    faults, paths = [], [path.relative_to(tools).as_posix() for path in sorted(tools.rglob('*.py'), key=Path.as_posix)]
     for path in paths:
         if path == DOOR or SYSTEMS in path:
             continue
-        tree = ast.parse((TOOLS / path).read_text(encoding='utf-8'))
+        tree = ast.parse((tools / path).read_text(encoding='utf-8'))
         faults += ['src/code/%s:%d: %s can write outside of our folders: call a function of %s' % (
             path, line, name, DOOR) for line, name in dict.fromkeys(writes(tree))]
         faults += ['src/code/%s:%d: only a tool of setup/ gives a file to a project' % (path, line)

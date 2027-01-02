@@ -5,8 +5,9 @@
 Python and of our code is longer than most checks.
 
 It reads 1 line for each check: the name of the tool, and its words. All that
-the check says goes to the output. Then ENDED and the status come, and nothing
-else has the letter 0. If a check ends the process, the output ends too.
+the check says goes to the output. Then ENDED, the status and the options that
+the checks took come, and nothing else has the letter 0. If a check ends the
+process, the output ends too.
 
 requests A program that a check starts gets the input of this process. So the
          requests go to another handle, and the input is empty.
@@ -18,7 +19,7 @@ import os
 import sys
 import traceback
 
-from core.arguments import arguments
+from core.arguments import FOR_CHECKS, TAKEN, arguments, hand_on
 from core.locks import folders_left
 from core.tool_runs import need_turned, run_tool
 
@@ -33,14 +34,15 @@ def requests():
 
 
 def main():
-    root = arguments().root
+    args = arguments(*FOR_CHECKS)
+    hand_on(args)
     for line in requests():
         tool, *words = json.loads(line)
         try:
-            status = run_tool(tool, ['--root', str(root), *words])
+            status = run_tool(tool, ['--root', str(args.root), *words])
         except Exception:
             traceback.print_exc()
             status = 1
         folders_left()
         sys.stderr.flush()
-        print('%s%d' % (ENDED, status), flush=True)
+        print('%s%d %s' % (ENDED, status, ' '.join(sorted(TAKEN))), flush=True)

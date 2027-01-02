@@ -6,7 +6,7 @@
 name = "a program needs only the package, and it has each file and license, also in the zip of all targets"
 run = ["{python}", "tests/projects/rule.py", "building/packages", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [58, 569]
+cost = [37, 295]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]

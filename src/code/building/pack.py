@@ -61,7 +61,7 @@ from core.own_writes import cleared, data_written, need_own, put_whole, zip_extr
 from core.report import die
 from core.settings import config_of, project_name
 from core.stated_claims import claims_checked
-from core.variables import expand, expanded, located, target_of, this_target, variables
+from core.variables import expand, expanded, located, outputs_of, this_target
 
 NOT_HERE = 'did not start here, and a machine of %s has to start it'
 NOTE, NO_DATE, UNIX = 'package.txt', (1980, 1, 1, 0, 0, 0), 3
@@ -269,7 +269,7 @@ def joined_whole(zips, archive):
 
 def join(args):
     config = config_of(args.root)
-    builder = Path(variables(config, args, target_of(config, args), '')['build'])
+    builder = outputs_of(config, args)
     for part in args.part or []:
         name = part_table(config, part)['name']
         zips = {each: builder / ('%s-%s.zip' % (name, each)) for each in config['targets']}

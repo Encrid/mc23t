@@ -5,6 +5,11 @@
 
 run_tool  Runs the tool in this process. A tool that ends with a text writes it
           to the errors and gives 1, as Python does.
+options_of
+          The options that a command takes: its tool tells them when it refuses
+          one. So no other place lists them. A program of the build has none.
+          An option that is given can change what else the command takes.
+
 refused_file
           A file that the system refuses is no fault of a tool, so the person
           gets its name and the reason.
@@ -14,10 +19,13 @@ output_read
 need_turned
           The stream then reads or writes at the place of the handle.
 """
+import contextlib
 import importlib
+import io
 import os
 import sys
 
+from core.arguments import TELLS
 from core.folders import SOURCE
 from core.report import die, need_nothing
 from core.tool_commands import COMMANDS, tool_path
@@ -38,6 +46,15 @@ def run_tool(tool, given, named=False):
     except OSError as error:
         return refused_file(path.name, error)
     return 0
+
+
+def options_of(command, given=()):
+    tool, *first = COMMANDS.get(command, [command])
+    before, said = sys.argv, io.StringIO()
+    with contextlib.redirect_stderr(said):
+        status = run_tool(tool, [*first, '--none', *given])
+    sys.argv = before
+    return said.getvalue().partition(TELLS)[2].split() if status else []
 
 
 def refused_file(tool, error):

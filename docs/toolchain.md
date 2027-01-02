@@ -14,7 +14,7 @@ A PC with Windows needs long paths: give the value `LongPathsEnabled` of `HKLM\S
 | `fetch` | Gets zig and the sources, and writes the hooks of git: one checks each commit message, the other runs `check` before a push. |
 | `build` | Builds each artifact, and makes the deliverable. |
 | `pack` | Builds, makes the zip and proves that a program can use it. In the zip, `package.txt` gives the name, the target and the version. The version is `--tag`, or `none`. |
-| `join` | Makes 1 zip of the zips of all targets of a part. They must have 1 version, and that is `--tag` if you state it. |
+| `join` | Makes 1 zip of the zips of all targets of a part. They must have 1 version, and that is `--tag` if you state it. In a project with parts, `--part` or the tag names the part. |
 | `test` | Builds, and runs the cases. |
 | `check` | Runs each check, and reads the case files as `test` does. Then it names the groups to run for the change. |
 | `clean` | Removes the outputs. It keeps the sources, and the seeds that failed. |
@@ -29,12 +29,17 @@ A PC with Windows needs long paths: give the value `LongPathsEnabled` of `HKLM\S
 
 ## Options
 
+A tool refuses each option that it does not use, and tells those that it takes. So no option is lost with no word.
+It also refuses a value that means nothing: an unknown target or variable, an empty text, or a count below 1.
+
+`check` gives the target and each `--set` to all of its checks that use them. It fails if none of them does.
+
 | Option | Result |
 | --- | --- |
 | `--root <folder>` | Works on the project in this folder. |
 | `--target <target>` | Builds for this target. The default is this machine. |
 | `--part <part>` | Works on 1 part and what it uses. It can come more than 1 time. |
-| `--tag <tag>` | Takes the part from the tag of a release. |
+| `--tag <tag>` | Takes the part and the version from the tag of a release. For `pack` and `join`. |
 | `--debug` | Uses the values of `[debug]`: no optimization, and all debug information. |
 | `--out <folder>` | Puts the output there. The default is `build`. |
 | `--set <name>=<value>` | Changes a variable for this run. |
@@ -71,7 +76,7 @@ These options are for `test`:
 | `--rounds <n>`, `--workers <n>` | How often the cases run, and how many at the same time. |
 | `--copies <n>` | How many copies of each case run at the same time. The default is in [the cases](cases.md#runs-at-the-same-time). |
 | `--build` | Builds all that the tests need, and runs no case. With `-k` or `--group`, it builds what those cases need. |
-| `--unmeasured` | Lets `--branches` and `--leaks` pass if the groups measure no file. `check` prints it for a change of documents alone. |
+| `--unmeasured` | Lets `--branches` and `--leaks` pass if the groups measure no file. `gate` gives it to them for a change of documents alone. |
 
 ## The outputs
 

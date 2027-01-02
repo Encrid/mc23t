@@ -6,6 +6,6 @@
 name = "a program takes a free core first, also beside the programs of other runs"
 run = ["{python}", "tests/projects/rule.py", "core/free_processors", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [29, 81]
+cost = [24, 42]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "core/free_processors", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

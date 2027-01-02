@@ -27,7 +27,7 @@ LANGUAGE = ('slang',)
 
 
 def main():
-    args = arguments()
+    args = arguments('--out', '--set')
     paths = taken(args.root, (CODE, TEST), LANGUAGE)
     if not paths:
         return report([], 0, absent=none_of(LANGUAGE))

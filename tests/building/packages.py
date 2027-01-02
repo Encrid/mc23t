@@ -70,6 +70,7 @@ APART = 'a part that links another one names it in its uses'
 NOTED = 'the package says its name, its target, and no version without a tag'
 MINE = 'pack refuses a file with the name of its own'
 GIVEN = 'the proof gets the headers and the archives that the project names for it'
+NO_PART = 'join in a project with parts needs a part'
 JOINED, JOINED_MODE = 'the zip of all targets has each file', 'the zip of all targets has the modes'
 LICENSED = 'the package has the license of each code of others'
 SAME = 'each entry of a zip is the same on each machine'
@@ -78,12 +79,13 @@ SHAPED = 'the project of the rule has each shape of a package'
 OTHERS = 'a build of 1 part leaves the files of the others'
 CLAIMS = (LESS, FAILED, STARTS, LACKS, EXTRA, MODE, BYTES, AGAIN, BARE, TWICE, RESERVED, ALONE, OURS, APART, NOTED,
           MINE,
-          GIVEN, SAME, VERSIONS, HALF, JOINED, JOINED_MODE, LICENSED, SHAPED, OTHERS)
+          GIVEN, SAME, VERSIONS, HALF, JOINED, JOINED_MODE, LICENSED, SHAPED, OTHERS, NO_PART)
 OPENS = 'return (!fopen("%s", "r") || '
-LATER = LESS, APART, BARE, TWICE, MINE, OTHERS
+LATER = LESS, APART, BARE, TWICE, MINE, OTHERS, NO_PART
 FAULTS = {
     '22: a build of 1 part knows only its own files': (
         'building/build.py', 'output_names(config_of(args.root), values)', 'output_names(config, values)', OTHERS),
+    'a join of no part is green': ('building/build.py', "(tag or command == '--join') and", 'tag and', NO_PART),
     '42: a part builds with each part of the project': (
         'building/project_parts.py', 'found, waiting = set(), list(parts)',
         "found, waiting = set(), list(config.get('parts', {}))", APART),
@@ -433,6 +435,7 @@ def with_parts(draw, world, kit):
             ((AGAIN,), lambda: packed_again(world, kit, root, here, pack)),
             ((LESS, FAILED, STARTS), lambda: enough(world, kit, root, pack)),
             ((OTHERS,), lambda: beside(world, kit, root)),
+            ((NO_PART,), lambda: need_refusal(world.run(root, 'join'), NO_PART, 'join with --part')),
             ((APART,), lambda: apart(world, kit, root)),
             ((BARE, TWICE, MINE), lambda: lacking(world, kit))):
         if judges(world, *claims):

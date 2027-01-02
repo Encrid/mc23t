@@ -141,7 +141,7 @@ def new_options():
         ('folder', {'type': Path}),
         *((name, {'required': True}) for name in ('--repository', '--holder', '--license')),
         ('--language', {'choices': known, 'required': True, 'action': 'append'})],
-        prog='project.py new', allow_abbrev=False)
+        prog='project.py new')
 
 
 def quoted_words(command, name):

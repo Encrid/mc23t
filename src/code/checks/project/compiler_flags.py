@@ -139,7 +139,7 @@ def uncompiled(config, root, compiled):
 
 
 def main():
-    args = arguments()
+    args = arguments('--out', '--set')
     config, found = config_of(args.root), classes(args.root)
     met, compiled, count, memo, top = {}, set(), 0, {}, args.root.as_posix() + '/'
     for built in builds_of(args, config):

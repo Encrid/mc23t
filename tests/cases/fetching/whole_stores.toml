@@ -6,6 +6,6 @@
 name = "a changed setting of fetch gives the files that it names, and no change gives none"
 run = ["{python}", "tests/projects/rule.py", "fetching/whole_stores", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [27, 147]
+cost = [23, 93]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "fetching/whole_stores", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

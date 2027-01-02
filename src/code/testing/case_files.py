@@ -21,7 +21,7 @@ costs_checked  A project with no shares states no cost. If 1 case states one, a
 from pathlib import Path
 
 from building.build_setup import ready
-from core.arguments import arguments
+from core.arguments import OF_BUILD, arguments
 from core.report import die, report
 from core.settings import case_tables
 from core.shares import NEEDS
@@ -232,6 +232,6 @@ def read_cases(config, values, folder, broken=False):
 
 
 def main():
-    config, values = ready(arguments())
+    config, values = ready(arguments(*OF_BUILD))
     groups = read_cases(config, values, config['test'].get('cases', 'tests/cases'))
     report([], sum(len(cases) for _, cases in groups), 'cases')

@@ -17,8 +17,7 @@ import importlib
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parents[1]
-TOOLS = HERE / 'src' / 'code'
+TOOLS = Path(__file__).resolve().parents[1] / 'src' / 'code'
 LISTS, ORDERS = {'glob', 'rglob', 'iterdir'}, {'sorted', 'min', 'max'}
 PASSES = {'list', 'tuple', 'set', 'frozenset', 'reversed', 'filter', 'iter', *ORDERS}
 WHOLE = (ast.List, ast.Tuple, ast.Set, ast.Starred, ast.IfExp, ast.BinOp, ast.BoolOp)
@@ -69,13 +68,14 @@ def lone_sorts(tree):
 
 def main():
     sys.path.insert(0, str(TOOLS))
-    report = importlib.import_module('core.report').report
-    folders = TOOLS, HERE / 'tools', HERE / 'tests'
+    report, options = importlib.import_module('core.report').report, importlib.import_module('core.arguments')
+    root = options.arguments(*options.FOR_CHECKS).root
+    folders = [root / name for name in ('src/code', 'tools', 'tests')]
     paths = ['project.py'] + sorted(
-        path.relative_to(HERE).as_posix() for folder in folders for path in folder.rglob('*.py'))
+        path.relative_to(root).as_posix() for folder in folders for path in folder.rglob('*.py'))
     faults = ['%s:%d: this sort of paths has 1 order on Windows and another on Linux: give it key=Path.as_posix' % (
         path, line) for path in paths
-              for line in sorted({*lone_sorts(ast.parse((HERE / path).read_text(encoding='utf-8')))})]
+              for line in sorted({*lone_sorts(ast.parse((root / path).read_text(encoding='utf-8')))})]
     sys.exit(report(faults, len(paths), 'files'))
 
 

@@ -7,6 +7,6 @@ name = "clang_tidy finds the read of a null pointer in C and in C++ on each targ
 run = ["{python}", "tests/projects/rule.py", "checks/null_pointers", "{seeds}", "{build}", "{case}"]
 needs = ["llvm"]
 seeds = [1, 2]
-cost = [6, 47]
+cost = [5, 31]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "checks/null_pointers", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

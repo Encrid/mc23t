@@ -7,6 +7,6 @@ name = "our functions of memory give the same as those of the system for each le
 run = ["{python}", "tests/projects/rule.py", "building/replaced_functions", "{seeds}", "{build}", "{case}"]
 systems = ["x86_64-windows-gnu"]
 seeds = [1, 2]
-cost = [12, 64]
+cost = [16, 18]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "building/replaced_functions", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

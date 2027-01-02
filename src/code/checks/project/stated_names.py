@@ -34,7 +34,7 @@ from building.pack import bare_headers, unproved_package
 from building.package_programs import programs_left
 from building.project_parts import artifacts, views
 from building.step_inputs import output_of
-from core.arguments import arguments
+from core.arguments import OF_BUILD, arguments
 from core.file_classes import CODE, TEST, taken
 from core.files import files
 from core.languages import LANGUAGES, language_module
@@ -141,7 +141,7 @@ def of_cases(config, root):
 
 
 def main():
-    args = arguments()
+    args = arguments(*OF_BUILD)
     config, values = ready(args)
     root = Path(values['root'])
     words = {word for path in taken(root, (CODE, TEST))

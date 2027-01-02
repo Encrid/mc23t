@@ -20,6 +20,8 @@ gate_faults   Each gate of CI runs its commands. A branch of the releases has al
 PROJECTS      The name of each one, if it has only Python, and if it has
               releases. With none, it has 1 branch, and that branch gets the
               gates of both. A person then names no branch.
+page_faults   A change of a page alone. No group then measures a file, so the command
+              that measures gets a word for it, and each other one refuses that.
 person_faults A person gets the commands of all gates of that branch, for each
               branch. The project of Python has fewer jobs, and no command of
               its own.
@@ -52,8 +54,9 @@ RESULT, NAME = 'the last job is green only after a green gate', 'the last job ha
 ONLY = 'the only branch of a project gets each gate'
 TOLD = 'a gate for a branch that is not there names each branch of the project 1 time'
 LISTED = 'a list of jobs that fails makes its step red'
+PAGES = 'only a command that measures may measure no file'
 MACHINE, STEPS = 'each job is on a machine of its target', 'each step of a good project is green'
-CLAIMS = (ROWS, RUNS, FETCHES, PERSON, RED, AFTER, LAST, RESULT, NAME, ONLY, TOLD, LISTED, MACHINE, STEPS, GIT,
+CLAIMS = (ROWS, RUNS, FETCHES, PERSON, RED, AFTER, LAST, RESULT, NAME, ONLY, TOLD, LISTED, PAGES, MACHINE, STEPS, GIT,
           *READABLE)
 FAULTS = {
     'a gate runs only for the first target': (
@@ -73,7 +76,9 @@ FAULTS = {
     'a gate with a sanitizer runs where there is none': (
         'setup/gate.py', "and ('needs' not in gate or row[gate['needs']])", '', ROWS),
     'a gate runs no group of cases': (
-        'setup/gate.py', 'words[:-1] + groups', 'words[:-1]', RUNS),
+        'setup/gate.py', 'words[:-1] + [one', 'words[:-1] + [one[:0]', RUNS),
+    'each command may measure no file': (
+        'setup/gate.py', ' if one != NO_FILE or MEASURES & {*words}]', ']', PAGES),
     'CI gets no LLVM for its gate': (
         CI, "run: python project.py fetch --tests ${{ matrix.gate == 'sanitize' && '--llvm' || '' }}",
         'run: python project.py fetch --tests', FETCHES),
@@ -141,6 +146,7 @@ class Case:
     into: str
     base: str
     head: str
+    page: str
     targets: tuple
     only_python: bool
 
@@ -192,9 +198,10 @@ def cases_of(draw, world, kind, branches, targets):
     repository(root)
     base = committed(root, 'the first one', texts=texts)
     head = committed(root, 'the second one', base, texts=changed)
+    page = committed(root, 'the third one', head, texts={**changed, 'docs/page.md': '# The page\n'})
     pointed(root, 'mine', {'heads/mine': head, **{'heads/' + one: base for one in branches.values()}})
     need_git(root, 'read-tree', 'HEAD')
-    return [Case(root, side, into, base, head, tuple(targets), only_python) for side, into in branches.items()]
+    return [Case(root, side, into, base, head, page, tuple(targets), only_python) for side, into in branches.items()]
 
 
 def row_faults(case, rows):
@@ -235,6 +242,16 @@ def person_faults(world, case, mine, calls):
     if said.status or sorted(ran) != sorted(wanted):
         yield '%s: into %s it is %s, and not %s: %s' % (
             ONLY if alone else PERSON, case.side, ran, wanted, said.text[-1000:])
+
+
+def page_faults(world, case, mine, calls):
+    said = world.run(case.root, 'gate', '--into', case.into, '--commits', '%s..%s' % (case.head, case.page))
+    more = {'base': case.head, 'head': case.page}
+    wanted = [one + ' --unmeasured' * ('--branches' in one) for row in mine for one in dataclasses.replace(
+        case, **more).commands(row['gate'], row['target'])]
+    ran = commands_run(calls)
+    if said.status or sorted(ran) != sorted(wanted):
+        yield '%s: it is %s, and not %s: %s' % (PAGES, ran, wanted, said.text[-1000:])
 
 
 def told_faults(world, case, name):
@@ -279,6 +296,7 @@ def wrong_parts(world, workflow, case, jobs, calls):
             ((FETCHES, STEPS), last, lambda: fetch_faults(workflow, case, rows, calls)),
             ((RUNS, STEPS), last, lambda: gate_faults(workflow, case, mine, calls)),
             ((ONLY if case.side == ALONE else PERSON,), True, lambda: person_faults(world, case, mine, calls)),
+            ((PAGES,), last, lambda: page_faults(world, case, mine, calls)),
             ((TOLD,), case.side == ALONE, lambda: told_faults(world, case, 'no_branch')),
             ((RED, AFTER), first, lambda: red_faults(workflow, case, mine, calls)),
             ((LAST, RESULT, NAME, LISTED), first, lambda: last_faults(workflow, case))):

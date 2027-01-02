@@ -6,6 +6,6 @@
 name = "1 process runs many checks, and no check sees that"
 run = ["{python}", "tests/projects/rule.py", "checks/shared_processes", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [32, 139]
+cost = [30, 47]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "checks/shared_processes", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

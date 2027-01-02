@@ -18,8 +18,11 @@ strings     Each text of a table, at any depth.
 filled_text A row is a text, the place where the reading goes on, and the
             variables above it. A text with no variables above it is done.
 under       A variable that holds itself has no text.
+need_stated A wrong name on the command line. A setting with no sign has no
+            value, and not an empty one.
 this_target None: no target of the project runs on this machine.
 target_of   The target of a command: the named one, or the one of this machine.
+outputs_of  The folder of all outputs.
 dist        The deliverable of 1 target.
 out         The scratch of 1 target: each artifact, and what the tests make.
 jobs_of     At most 1 job for each processor, and for each job_memory of free
@@ -111,16 +114,27 @@ def this_target(targets):
     return next((name for name, row in targets.items() if row['runs_on'] == machine), None)
 
 
+def need_stated(config, args):
+    if args.target and args.target not in config['targets']:
+        die('no target %s; the targets: %s' % (args.target, ' '.join(config['targets'])))
+    for setting in args.set:
+        name, sign, _ = setting.partition('=')
+        if not sign or name not in config.get('variables', {}):
+            die('--set %s: %s' % (setting, '[variables] has no ' + name if sign else 'write <name>=<value>'))
+
+
 def target_of(config, args):
-    target = args.target or this_target(config['targets'])
-    if target not in config['targets']:
-        die('no target %s; the targets: %s' % (target or 'runs on %s %s: name one with --target' % (
-            platform.system(), platform.machine()), ' '.join(config['targets'])))
-    return target
+    return args.target or this_target(config['targets']) or die(
+        'no target runs on %s %s: name one with --target; the targets: %s' % (
+            platform.system(), platform.machine(), ' '.join(config['targets'])))
+
+
+def outputs_of(config, args):
+    return (args.out or args.root / config['build']['folder']).resolve()
 
 
 def variables(config, args, target, zig):
-    build = (args.out or args.root / config['build']['folder']).resolve()
+    build = outputs_of(config, args)
     folder_made(build)
     sub = target + ('-debug' if args.debug else '') + ('-sanitize' if getattr(args, 'sanitize', False) else '')
     values = {'root': args.root.as_posix(), 'build': build.as_posix(), 'home': this_target(config['targets']) or '',
@@ -135,8 +149,6 @@ def variables(config, args, target, zig):
         values.update(config.get('debug', {}))
     for setting in args.set:
         name, _, value = setting.partition('=')
-        if name not in own:
-            die('--set %s: [variables] has no %s' % (setting, name))
         values[name] = value
     jobs = str(values['jobs'])
     if not jobs.isdigit() or int(jobs) < 1:

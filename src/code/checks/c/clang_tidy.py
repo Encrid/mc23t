@@ -22,7 +22,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from building.build_setup import prepared, ready
+from building.build_setup import ready
 from building.c.syntax_tree_steps import dump_jobs
 from building.c.zig_headers import system_of
 from building.project_parts import artifacts
@@ -32,6 +32,7 @@ from core.file_classes import CODE, taken
 from core.languages import HEADERS
 from core.other_builds import builds_apart
 from core.report import die, report
+from core.settings import config_of
 from fetching.pins import pinned
 
 DEMAND = 'its archive is large, and 1 job of CI can analyze each target'
@@ -102,18 +103,18 @@ def name_unread(root, read, apart):
 
 
 def main():
-    args = arguments()
-    config, values = prepared(args)
-    root = Path(values['root'])
+    args = arguments('--part', '--debug', '--sanitize', '--out', '--set')
+    config, root, width = config_of(args.root), args.root, 1
     clang = pinned(config, 'llvm')
     tidy = clang.with_name('clang-tidy' + clang.suffix).as_posix()
     jobs, apart = [], {}
     for target in config['targets']:
         args.target = target
         mine, chosen = ready(args)
+        width = chosen['jobs']
         jobs += tidy_jobs(mine, chosen, chosen['zig'])
         apart.update(built_apart(mine, chosen))
-    with concurrent.futures.ThreadPoolExecutor(values['jobs']) as pool:
+    with concurrent.futures.ThreadPoolExecutor(width) as pool:
         found = sorted(set(fault for faults in pool.map(lambda job: faults_of(tidy, root, *job), jobs)
                            for fault in faults))
     read = {source for source, _ in jobs}

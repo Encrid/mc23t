@@ -15,7 +15,7 @@ from pathlib import Path
 from building.build_setup import ready
 from building.c.code_trees import code_of
 from checks.c.call_graph import line_of
-from core.arguments import arguments
+from core.arguments import OF_BUILD, arguments
 from core.file_classes import CODE, none_of, taken
 from core.report import report
 
@@ -23,7 +23,7 @@ READS = ((CODE,), ('c', 'cxx'))
 
 
 def reported(fact, form, left_out=lambda root, path, what: False):
-    args = arguments()
+    args = arguments(*OF_BUILD)
     paths = taken(args.root, *READS)
     if not paths:
         return report([], 0, absent=none_of(READS[1]))

@@ -105,7 +105,7 @@ FAULTS = {
 ROW = re.compile(r'^\| `([a-z]+)(?: <\w+>)?` \|', re.M)
 TOOLS = 'new', 'pin', 'gate'
 EXCLUDED = (('--masks', '2'), ('--branches', '--break'), ('--leaks', '--copies', '2'), ('--seeds', '2', '--break'),
-            ('--build', '--break'), ('--branches', '--rounds', '2'))
+            ('--build', '--break'), ('--branches', '--rounds', '2'), ('--unmeasured',))
 MAKE = '''import sys
 from pathlib import Path
 

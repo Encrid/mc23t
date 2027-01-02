@@ -81,7 +81,7 @@ FAULTS_OF = {'Linux': {
         'self.pid in (one, row.leader):\n            return OTHERS', STOPPED)}}
 INPUT = re.compile(r'(?<![\w.])stdin=(?!subprocess\.(?:DEVNULL|PIPE)\b).*|\b(?:pass_fds|close_fds)\b.*|'
                    r'(?:\.|\bimport\b.*)\bset(?:_handle)?_inheritable\b.*')
-ENDED = re.compile(r'(.*?)\0ended (\d+)\n', re.S)
+ENDED = re.compile(r'(.*?)\0ended (\d+)[ \w-]*\n', re.S)
 READER = '''
 
 def main():

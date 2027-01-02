@@ -6,6 +6,6 @@
 name = "a refused call fails at the place that the plan names, and only there"
 run = ["{python}", "tests/projects/rule.py", "instrumenting/refused_calls", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [31, 164]
+cost = [27, 130]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "instrumenting/refused_calls", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

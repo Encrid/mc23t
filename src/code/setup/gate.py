@@ -18,13 +18,15 @@ languages, needs
           A gate can be for some languages only, or for the targets that have a
           value for 1 key.
 commands  A gate that needs groups does not run if no group tests the change.
+          One that measures no file can pass only if the command measures.
+TAKES     The rows are the same for each range of commits.
 main      --jobs writes the rows for the CI, and runs nothing. A command that
           fails does not stop the next one, so 1 run shows all faults.
 """
 import json
 import subprocess
 
-from core.arguments import arguments
+from core.arguments import arguments, mode_in
 from core.file_classes import languages_in
 from core.git import base, changed_files
 from core.own_writes import text_written
@@ -32,6 +34,8 @@ from core.report import die
 from core.settings import branches_of, config_of, tools_table
 from core.tool_commands import tool_command
 from core.variables import this_target
+
+TAKES, NO_FILE, MEASURES = {'--jobs': (), '': ('--commits',)}, '--unmeasured', {'--branches', '--leaks'}
 
 
 def job_rows(config, languages, into, only):
@@ -66,7 +70,7 @@ def commands(name, target, commits, groups):
         if '{groups}' not in words:
             found.append([word.format(target=target, commits=commits) for word in words])
         elif groups:
-            found.append(words[:-1] + groups)
+            found.append(words[:-1] + [one for one in groups if one != NO_FILE or MEASURES & {*words}])
     return found
 
 
@@ -76,15 +80,15 @@ def ran(root, words):
 
 
 def main():
-    args = arguments('--into', '--commits', ('--gate', str, 'append'), jobs='--jobs')
+    args = arguments('--into', *TAKES[mode_in(TAKES)], ('--gate', str, 'append'), jobs='--jobs')
     config = config_of(args.root)
     into = args.into or branches_of(config)['work']
     rows = job_rows(config, languages_in(args.root), into, args.gate)
     if args.jobs:
         print(json.dumps(rows))
         return
-    target = args.target or this_target(config['targets'])
-    names = [row['gate'] for row in rows if row['target'] == target] or die('no gate runs on %s' % target)
+    target = this_target(config['targets'])
+    names = [row['gate'] for row in rows if row['target'] == target] or die('no gate is for this machine')
     shared = base(args.root, into)
     commits = args.commits or (shared + '..HEAD' if shared else die('no branch %s: name --commits' % into))
     options = [option for name in names for option in tools_table()['gates'][name].get('fetch', ())]

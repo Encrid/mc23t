@@ -26,11 +26,11 @@ import datetime
 import hashlib
 import json
 import os
-import sys
 import urllib.error
 import urllib.parse
 import urllib.request
 
+from core.arguments import read_options
 from core.report import die
 
 DEMAND = 'it is a command, and it writes to the repository on GitHub'
@@ -147,8 +147,9 @@ def decided(words):
 
 
 def main():
-    if sys.argv[1:2] == ['--decide']:
-        return decided(sys.argv[2:])
+    words = read_options([('--decide', {'nargs': '+'})]).decide
+    if words:
+        return decided(words)
     event = json.load(open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8'))
     found = pulls(event)
     if not found:

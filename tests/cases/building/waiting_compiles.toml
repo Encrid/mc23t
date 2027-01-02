@@ -6,7 +6,7 @@
 name = "a source that the build makes is compiled when its maker has written it"
 run = ["{python}", "tests/projects/rule.py", "building/waiting_compiles", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [70, 405]
+cost = [84, 254]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 
 [[case.false]]

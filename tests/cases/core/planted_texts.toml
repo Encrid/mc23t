@@ -6,6 +6,6 @@
 name = "each planted fault finds its text, and its case runs it 1 time"
 run = ["{python}", "tests/projects/rule.py", "core/planted_texts", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [15, 226]
+cost = [13, 142]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "core/planted_texts", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }

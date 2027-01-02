@@ -22,7 +22,7 @@ from building.c.given_trees import INCLUDED, Given
 from building.c.intrinsic_names import INTRINSICS
 from building.project_parts import artifacts
 from building.step_inputs import planned
-from core.arguments import arguments
+from core.arguments import OF_BUILD, arguments
 from core.file_classes import CODE, TEST, none_of, taken
 from core.other_builds import builds_apart
 from core.report import report
@@ -64,7 +64,7 @@ def refused_headers(root, path, folders):
 
 
 def main():
-    args = arguments()
+    args = arguments(*OF_BUILD)
     paths = taken(args.root, *READS)
     if not paths:
         return report([], 0, absent=none_of(READS[1]))

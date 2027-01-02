@@ -56,6 +56,42 @@ FAULTS = {
     'an artifact that ships links what only the tests have': (
         'checks/project/stated_names.py', '    found += tests_linked(config, values)\n', '',
         'a library for others that links one for the tests'),
+    'a command in a page can have each option': (
+        'checks/documents/document_links.py', 'for one in given\n                    if',
+        'for one in ()\n                    if',
+        'a page that gives a command an option that it does not take'),
+    'only the whole form of a command is read': (
+        'checks/documents/document_links.py', ', *SHORT.finditer(text)]', ']',
+        'a page that gives the name of a command an option that it does not take'),
+    'a command in a workflow can have each option': (
+        'checks/project/github_workflows.py', ' + shown_faults(path, text)\n', '\n',
+        'a workflow that gives a command an option that it does not take'),
+    'a text in quotes is more than 1 word': (
+        'checks/documents/document_links.py', r"""(?:"(?:\\.|[^"\\\n])*"|'[^'\n]*'|""", r"""(?:["']|""",
+        'a page with good commands in each form'),
+    'what comes after a command is a part of it': (
+        'checks/documents/document_links.py', r"""[^\s"'`|&;()\\])+)""", r"""[^\s"'`\\])+)""",
+        'a workflow with good commands in each form'),
+    'a text after the name of a command gives it options': (
+        'checks/documents/document_links.py', 'wrong_commands(raw, True)', 'wrong_commands(raw)',
+        'a page with good commands in each form'),
+    'an option of the system is one of a command': (
+        'checks/documents/document_links.py', "if whole or one.startswith('--')]", ']',
+        'a page with good commands in each form'),
+    'an option with a command of its own is good': (
+        'checks/documents/document_links.py', ' or (*tool, one) in OWNED)', ')',
+        'a page that gives build the option of pack'),
+    'only 1 name of Python starts a command': (
+        'checks/documents/document_links.py', r'\bpython[\d.]*', r'\bpython', 'a workflow with python3'),
+    'only a path with no quotes starts a command': (
+        'checks/documents/document_links.py', r""""[^"\n]*\bproject\.py"|'""", "'",
+        'a workflow with a path in quotes'),
+    'a command ends with its line': (
+        'checks/documents/document_links.py', r'(?:[ \t]|\\\n)+((?:', r'[ \t]+((?:',
+        'a workflow with a command of 2 lines'),
+    'a run that joins its lines is read line by line': (
+        'checks/project/github_workflows.py', 'wrong_commands(folded(text))', 'wrong_commands(text)',
+        'a workflow with a run that joins its lines'),
     'a question that git cannot answer has no files': (
         'core/git.py', '    if done.returncode not in fine:', '    if False:', UNREAD),
     'a file that git does not know yet is not read': (

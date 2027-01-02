@@ -15,7 +15,7 @@ from building.build_setup import ready
 from building.c.code_trees import code_of
 from checks.c.call_graph import faults, graph_of, line_of, name_untold
 from checks.cxx.files_of_artifacts import library_headers, marked_types
-from core.arguments import arguments
+from core.arguments import OF_BUILD, arguments
 from core.file_classes import CODE, none_of, taken
 from core.report import report
 from syntax.cxx.constructs import DERIVED
@@ -30,7 +30,7 @@ def own_calls(trees, demanded):
 
 
 def main():
-    args = arguments()
+    args = arguments(*OF_BUILD)
     paths = taken(args.root, *READS)
     if not paths:
         return report([], 0, absent=none_of(READS[1]))

@@ -7,6 +7,7 @@ of a pull request.
 The hook of git runs it before a commit is made. It cannot see a flag of the
 command line, so CI checks again what git recorded.
 
+MODES            Each run reads from 1 place, and takes no option for another.
 own_span         Only the commits that neither branch holds. A branch cannot
                  repair a commit that is already there.
 message_of       Reads the message as git will record it, without the lines
@@ -23,13 +24,14 @@ import re
 import shutil
 from pathlib import Path
 
-from core.arguments import arguments
+from core.arguments import arguments, mode_in
 from core.git import answer, commit_named, one_line, repository
 from core.report import die, report
 from core.settings import branches_of, config_of
 
 SCISSORS = ' ------------------------ >8 ------------------------'
 AUTO = '#;@!$%^&|:'
+MODES = '--hook', '--message', '--event'
 STEPS = ('CHERRY_PICK_HEAD', 'REVERT_HEAD')
 LINE = re.compile(r'(\w+)\([^()\s]+\): (\S.*)')
 
@@ -153,17 +155,16 @@ def own_span(root, branches):
 
 
 def main():
-    args = arguments('--commits', '--event', '--message', '--hook')
-    if args.hook is not None and (args.commits, args.event, args.message) != (None, None, None):
-        die('--hook <file> is the run of the hook commit-msg, and takes no --commits, --event or --message')
-    if args.message is not None or args.hook is not None:
-        flag, path = ('--hook', args.hook) if args.hook is not None else ('--message', args.message)
-        if not path or not Path(path).is_file():
-            die("%s names no file of a commit message: '%s'" % (flag, path))
-        message, noted = message_of(path, args.root, args.hook is not None)
+    mode = mode_in(MODES)
+    args = arguments(mode or '--commits')
+    given = vars(args)[mode[2:] or 'commits']
+    if mode in MODES[:2]:
+        if not Path(given).is_file():
+            die("%s names no file of a commit message: '%s'" % (mode, given))
+        message, noted = message_of(given, args.root, mode == '--hook')
         return report(noted + faults(message, config_of(args.root)['commit_messages']), 1, 'commit message')
-    if args.event is not None:
-        with open(args.event, encoding='utf-8') as file:
+    if mode:
+        with open(given, encoding='utf-8') as file:
             event = json.load(file)
         return report(pull_request_faults(event, config_of(args.root)['commit_messages']), 1, 'pull request')
     if not shutil.which('git'):

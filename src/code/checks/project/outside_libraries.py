@@ -19,7 +19,7 @@ from pathlib import Path
 
 from building.build_setup import ready
 from checks.project.layers import place_of
-from core.arguments import arguments
+from core.arguments import OF_BUILD, arguments
 from core.file_classes import CODE, classes, taken
 from core.languages import LANGUAGES, language_module
 from core.report import report
@@ -71,7 +71,7 @@ def spread_of(levels, name, users, paths):
 
 
 def main():
-    args = arguments()
+    args = arguments(*OF_BUILD)
     paths, (config, values) = taken(args.root, (CODE,)), ready(args)
     paths = [path for path in paths if path.startswith(('src/', 'include/'))]
     holders, users = holders_of(args.root, config, paths), {}

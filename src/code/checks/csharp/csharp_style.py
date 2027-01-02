@@ -18,7 +18,7 @@ from pathlib import Path
 
 from building.build_setup import ready
 from building.csharp.compile_groups import read_csharp
-from core.arguments import arguments
+from core.arguments import OF_BUILD, arguments
 from core.file_classes import CODE, TEST, none_of, taken
 from core.folders import SOURCE
 from core.headers import rows_with
@@ -88,7 +88,7 @@ def comments(config, values, paths):
 
 
 def main():
-    args = arguments()
+    args = arguments(*OF_BUILD)
     paths = taken(args.root, *READS)
     if not paths:
         return report([], 0, absent=none_of(READS[1]))

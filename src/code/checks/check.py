@@ -16,8 +16,12 @@ every_check Each tool in checks/ with a main. No list names them, so none can
 DEMAND      A tool with this name gives the reason why check does not run it.
 own_checks  The checks of the project. They run after ours, and never in place
             of one.
+own_words   What each of them gets: the root, the target and each --set. A
+            machine of no target stops here, before the first check.
 main        With --only, it runs the named checks. REMOTE is a check only with
-            --remote.
+            --remote. Each check takes the --target and the --set that it
+            names. If no check takes one, the answer would be that of a run
+            with no such option, so that is a fault.
 """
 import concurrent.futures
 import contextlib
@@ -29,16 +33,17 @@ import sys
 from pathlib import Path
 
 from checks.check_server import ENDED
-from core.arguments import arguments
+from core.arguments import FOR_CHECKS, HANDED, arguments, hand_on
 from core.folders import SOURCE
 from core.languages import LANGUAGES
 from core.own_writes import put_data
 from core.report import die
 from core.settings import config_of
 from core.tool_commands import status, tool_command
+from core.variables import target_of
 
 DEMAND = re.compile(r'^DEMAND = ', re.M)
-REMOTE = 'github_settings'
+REMOTE, MESSAGES = 'github_settings', 'commit_messages'
 
 
 def every_check():
@@ -64,16 +69,18 @@ def chosen_checks(args):
     unknown = [name for name in named if name not in [*every, REMOTE]]
     if unknown:
         die('no check %s; the checks: %s' % (unknown[0], ' '.join(every)))
+    if args.commits and MESSAGES not in named:
+        die('--commits is for the check %s, and --only does not name it' % MESSAGES)
     return named + [REMOTE] * bool(args.remote and REMOTE not in named)
 
 
 class Servers:
     def __init__(self, args):
-        self.args, self.free, self.every, self.told = args, queue.SimpleQueue(), [], []
+        self.args, self.free, self.every, self.told, self.taken = args, queue.SimpleQueue(), [], [], set()
 
     def started(self):
-        server = subprocess.Popen([*tool_command('check_server'), '--root', str(self.args.root)], stdin=subprocess.PIPE,
-                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        server = subprocess.Popen([*tool_command('check_server'), '--root', str(self.args.root), *HANDED],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.every.append(server)
         return server
 
@@ -91,6 +98,8 @@ class Servers:
             said.append(text)
             if ended:
                 self.free.put(server)
+                code, *names = code.split()
+                self.taken.update(names)
                 return int(code), ''.join(said)
         self.told.append(server)
         return 1, '%sthe process of the check ended with %s\n' % (''.join(said), status(server.wait()))
@@ -106,25 +115,39 @@ class Servers:
         return found
 
 
-def checked(tool, args, servers):
+def own_words(tools, args):
+    if not any(tool.endswith('.py') for tool in tools):
+        return []
+    return ['--root', str(args.root), '--target', target_of(config_of(args.root), args),
+            *(word for one in args.set for word in ('--set', one))]
+
+
+def checked(tool, args, servers, words):
     if not tool.endswith('.py'):
-        more = ['--commits', args.commits] if tool == 'commit_messages' and args.commits else []
+        more = ['--commits', args.commits] if tool == MESSAGES and args.commits else []
         return servers.answer_to(tool, *more)
-    done = subprocess.run([sys.executable, str(args.root / tool), '--root', str(args.root)], stdout=subprocess.PIPE,
+    servers.taken.update(FOR_CHECKS)
+    done = subprocess.run([sys.executable, str(args.root / tool), *words], stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT)
     return done.returncode, done.stdout.decode('utf-8', 'replace').replace('\r\n', '\n')
 
 
 def main():
-    args = arguments('--commits', ('--only', str, 'append'), remote='--remote')
+    args = arguments(*FOR_CHECKS, '--commits', ('--only', str, 'append'), remote='--remote')
+    hand_on(args)
     tools, failed, servers = chosen_checks(args), [], Servers(args)
+    words = own_words(tools, args)
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        for tool, (code, said) in zip(tools, pool.map(lambda tool: checked(tool, args, servers), tools)):
+        for tool, (code, said) in zip(tools, pool.map(lambda tool: checked(tool, args, servers, words), tools)):
             print('%s\n%s' % (tool, said), end='', flush=True)
             failed += [tool] if code else []
     for late in servers.end_servers():
         print('a process of the checks ended with %s' % late)
         failed.append('check_server')
+    unread = [word for word in HANDED if word.partition('=')[0] not in servers.taken]
+    if unread:
+        print('no check that ran takes %s' % ' '.join(unread))
+        failed.append('the options of check')
     if failed:
         die('failed: ' + ' '.join(failed))
     print('every check passes')

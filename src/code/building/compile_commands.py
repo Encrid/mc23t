@@ -34,7 +34,7 @@ def builds_of(args, config):
     more = None
     for target in config['targets']:
         for debug, sanitize in BUILDS if config['targets'][target]['sanitize'] else BUILDS[:2]:
-            given = argparse.Namespace(**{**vars(args), 'debug': debug, 'sanitize': sanitize, 'set': []})
+            given = argparse.Namespace(**{**vars(args), 'debug': debug, 'sanitize': sanitize})
             values = variables(config, given, target, 'zig')
             more = language_values(config, values) if more is None else more
             values.update(more, clang='clang' if sanitize else None, paths=path_defines(config))

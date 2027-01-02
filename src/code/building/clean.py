@@ -8,18 +8,22 @@ main        Keeps the sources, so the next build downloads nothing. It keeps
 all         Removes the whole folder, as after a new copy of the project. The
             store stays, since other projects use it. The lock goes last, so no
             run builds in the folder before that.
+TAKES       A source can go to a place that a variable names. To remove all,
+            no variable is needed. No form needs a target.
 kept_places A source can have a folder for each target.
 removed     Keeps a folder that holds a kept folder, and removes the rest.
 """
 import os
 from pathlib import Path
 
-from core.arguments import arguments
+from core.arguments import arguments, mode_in
 from core.locks import LOCK, folder_free, lock_removed
 from core.own_writes import cleared, is_link
 from core.report import die
 from core.settings import config_of
-from core.variables import located, target_of, variables
+from core.variables import located, outputs_of, variables
+
+TAKES = {'--all': (), '': ('--set',)}
 
 
 def kept_places(config, args, build):
@@ -43,10 +47,9 @@ def removed(folder, kept):
 
 
 def main():
-    args = arguments(everything='--all')
+    args = arguments('--out', *TAKES[mode_in(TAKES)], everything='--all')
     config = config_of(args.root)
-    values = variables(config, args, target_of(config, args), '')
-    build = Path(values['build']).resolve()
+    build = outputs_of(config, args)
     if not build.is_dir():
         return print('nothing to clean: %s is not there' % build.as_posix())
     lock = folder_free(build)

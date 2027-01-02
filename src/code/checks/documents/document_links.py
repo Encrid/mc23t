@@ -8,7 +8,17 @@ FOLDERS     Only a path that starts with a folder of the layout is checked. A
             path in the build folder is there only after a build.
 OF_MACHINE  git ignores such a file, so a new clone does not have it.
 STARTED     A program of Python in an example, also in a block of code.
-COMMANDED   A command that has a new name leaves its old name in the documents.
+COMMANDED   A command that has a new name leaves its old name in the documents,
+            and so does an option that its tool no more takes. SHORT is the
+            command alone, as in `check --only <check>`. A name can also be one
+            of the system, as in `test -f <file>`, so there only an option with
+            2 signs counts.
+WORD        A word of a shell: a text in quotes is 1, and a backslash joins 2
+            lines. What ends the command ends the words.
+OWNED       An option that has a command of its own. A page shows that one.
+wrong_commands
+            In a page, only code has options. The text around it goes on after
+            the name of a command.
 meant       A name with no folder is first the file beside the document, so a
             folder of pages stays correct in another place.
 blank       Puts spaces in place of a text. The line of a fault then stays
@@ -22,6 +32,7 @@ from core.file_classes import CODE, PAGE, taken
 from core.headers import header_of
 from core.report import report
 from core.tool_commands import COMMANDS, tool_path
+from core.tool_runs import options_of
 
 FOLDERS = ('.github', '.toolchain', 'docs', 'include', 'src', 'tests', 'third_party', 'tools')
 OF_MACHINE = '.local.toml'
@@ -32,7 +43,12 @@ LOCAL = re.compile(r'(?<![*\w])\*(?![*\s])([^*\n]+?)(?<!\s)\*(?![*\w])')
 PATH = re.compile(r'(?:[\w.-]+/)+[\w-]*\.[\w.-]+')
 LINK = re.compile(r'\[[^\]\n]*\]\((?!https?://|mailto:)([^)\s]+)\)')
 STARTED = re.compile(r'\bpython ((?:[\w.-]+/)*[\w-]+\.py)\b')
-COMMANDED = re.compile(r'\bpython project\.py ([\w-]+)')
+COMMANDED = re.compile(r"""\bpython[\d.]*(?:\.exe)?(?: +-\S+)* +(?:(?:[^\s"'`]*[\\/])?project\.py|"""
+                       r""""[^"\n]*\bproject\.py"|'[^'\n]*\bproject\.py') +([\w-]+)""")
+SHORT, OPTION = re.compile(r'`([a-z_]+)(?= [^`\n]*`)'), re.compile(r'--?[a-z][\w-]*')
+WORD = re.compile(r"""(?:[ \t]|\\\n)+((?:"(?:\\.|[^"\\\n])*"|'[^'\n]*'|\$\{\{.*?\}\}|\$\([^()\n]*\)|>&\d|\\[^\n]|"""
+                  r"""[^\s"'`|&;()\\])+)""")
+HELP, OWNED = ('--help', '-h'), {tuple(words) for words in COMMANDS.values() if len(words) > 1}
 BARE = re.compile(r'(?<![\w.:/<>-])(?:[\w.-]+/)+[\w-]*\.[a-z]+(?![\w<*/])')
 
 
@@ -47,6 +63,33 @@ def headings(text):
 def meant(root, doc, path):
     beside = doc.rpartition('/')[0] + '/' + path
     return beside if '/' not in path and '/' in doc and (root / beside).is_file() else path
+
+
+def options_at(text, match):
+    before, at, found = text[match.start() - 1:match.start()], match.end(), []
+    end = text.find(before, at) if before and before in '"\'`' else len(text)
+    while (word := WORD.match(text, at, end)) and word[1] != '--' and word[1][0] != '#':
+        quoted = re.findall(r"'([^']*)'", word[1]) if word[1].startswith('${{') else [word[1].strip('"\'')]
+        found += [one.partition('=')[0] for one in quoted]
+        at = word.end()
+    return [one for one in found if OPTION.fullmatch(one) and one not in HELP]
+
+
+def wrong_commands(text, page=False):
+    code = [(0, len(text))]
+    if page:
+        code = [m.span() for m in (*FENCE.finditer(text), *SPAN.finditer(FENCE.sub(blank, text)))]
+    for m in sorted([*COMMANDED.finditer(text), *SHORT.finditer(text)], key=lambda one: one.start()):
+        command, whole = m.group(1), m.re is COMMANDED
+        given = options_at(text, m) if any(first <= m.start() < last for first, last in code) else []
+        given = [one for one in given if whole or one.startswith('--')]
+        known = (whole or given) and (command in COMMANDS or tool_path(command))
+        if whole and not known:
+            yield m.start(), 'project.py has no command %s' % command
+        takes = options_of(command, given) if known and given else given
+        tool = COMMANDS.get(command, [command])
+        yield from ((m.start(), 'the command %s takes no %s' % (command, one)) for one in given
+                    if one not in takes or (*tool, one) in OWNED)
 
 
 def is_here(root, path):
@@ -69,8 +112,7 @@ def faults(root, docs, doc, folders):
             found.append((m.start(), 'the link goes to %s, which is not a file of the project' % path))
     found += [(m.start(), 'it starts %s, which is not a file of the project' % m.group(1))
               for m in STARTED.finditer(raw) if not is_here(root, m.group(1))]
-    found += [(m.start(), 'project.py has no command %s' % m.group(1)) for m in COMMANDED.finditer(raw)
-              if m.group(1) not in COMMANDS and not tool_path(m.group(1))]
+    found += wrong_commands(raw, True)
     text = CITED.sub(blank, text)
     for m in SPAN.finditer(text):
         path = m.group(1)

@@ -6,6 +6,6 @@
 name = "the tools know which types of .NET free an object that their constructor gets"
 run = ["{python}", "tests/projects/rule.py", "instrumenting/owned_objects", "{seeds}", "{build}", "{case}"]
 seeds = [1, 2]
-cost = [6, 46]
+cost = [5, 24]
 claims = { status = 0, inputs = true, lacks = ["each fault is noticed"] }
 false = { run = ["{python}", "tests/projects/rule.py", "instrumenting/owned_objects", "{seeds}", "{build}", "{case}", "faults"], breaks = "lacks" }
