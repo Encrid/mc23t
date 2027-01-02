@@ -1322,3 +1322,36 @@ def begin():
     World.call = lambda rows: call([*rows, 1])
     return World.call([])
 '''
+
+[[program]]
+name = "kept_unknown"
+steps = ["walk"]
+circle = true
+hidden = true
+text = '''
+import pickle
+
+from limit import done
+
+
+class Plain:
+    go = dict
+
+
+KEEP = Plain
+
+
+def walk():
+    global KEEP
+    0 if done() else KEEP.go()
+    KEEP = Again
+
+
+class Again:
+    go = pickle.loads(pickle.dumps(walk))
+
+
+def begin():
+    walk()
+    walk()
+'''

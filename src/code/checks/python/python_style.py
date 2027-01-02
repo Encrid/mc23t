@@ -54,6 +54,7 @@ is_system_test   An import can stand in an if that asks for the system.
 import ast
 import builtins
 import collections
+import functools
 import itertools
 import re
 import symtable
@@ -65,7 +66,7 @@ from core.languages import LANGUAGES
 from core.report import report
 from core.settings import config_of, tools_table
 from syntax.python.dropped_results import lone_calls
-from syntax.python.function_calls import Calls, function_circles
+from syntax.python.function_calls import Calls, function_circles, told_always
 from syntax.python.imports import own_names
 from syntax.python.library_calls import asked_names, asked_of_files, owners_of, stated_names
 from syntax.python.scopes import found_by, imports_in, modules_of, own_nodes
@@ -348,7 +349,8 @@ def main():
     tools = {path: trees[path] for path in taken(root, (CODE,), READS[1])}
     shared = {path: trees[path] for path in shared_of(trees) if path not in tools}
     found += unique_of(tools, trees) + unique_of(shared, trees) + lone_of(trees) + circles_told(calls)
-    (dropped, unshown), (named, uncertain) = lone_calls(calls), cased_names(calls, trees)
+    (dropped, unshown), (named, uncertain) = told_always(calls, lone_calls), told_always(
+        calls, functools.partial(cased_names, trees=trees))
     found += named + [(path, line, 'P9', what) for path, line, what in dropped]
     print(UNTOLD % (len(list(calls.untold())), len(list(calls.blind())), len(unshown), len(uncertain)))
     report(['%s:%d: %s %s' % fault for fault in sorted(found)], len(paths), absent=none_of(READS[1]))

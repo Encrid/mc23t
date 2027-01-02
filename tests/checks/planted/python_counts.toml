@@ -573,7 +573,7 @@ class Plant:
 [[plants]]
 name = "a name has the function that stood there before"
 faults = []
-counts = [0, 0, 0]
+counts = [0, 1, 0]
 changes = [["plant.py", "PLANT_END = 1\n", '''
 if __name__ == '__main__':
     def plant_read(text):
@@ -969,4 +969,51 @@ def plant_held():
         held.enter_context(plant_bare())
         held.enter_context(plant_bare_inside())
         held.enter_context(plant_given_inside())
+''']]
+
+[[plants]]
+name = "the function that a line calls is a different one in the next run"
+faults = []
+counts = [0, 0, 2]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+KEPT = {}
+WENT = {}
+TOLD = {}
+
+
+def plant_gives():
+    return 2
+
+
+def plant_quiet():
+    TOLD['one'] = 1
+
+
+def plant_dropped():
+    kept = KEPT.get('go', plant_quiet)
+    kept()
+    KEPT['go'] = plant_gives
+
+
+def plant_taken():
+    kept = WENT.get('go', plant_quiet)
+    TOLD['two'] = kept()
+    WENT['go'] = plant_gives
+''']]
+
+[[plants]]
+name = "a line with a fault also has a call that is a different one in the next run"
+faults = [["P9", "plant.py", 14]]
+counts = [0, 0, 1]
+changes = [["plant.py", "PLANT_END = 1\n", '''
+KEPT = [print]
+
+
+def plant_gives():
+    return 2
+
+
+def plant_walk():
+    KEPT[0](); plant_gives()
+    KEPT[0] = plant_gives
 ''']]

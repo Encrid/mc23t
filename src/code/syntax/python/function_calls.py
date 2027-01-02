@@ -18,6 +18,11 @@ untold      The calls that no line explains. A call of an argument is none of
             them, as value_flow says at GIVEN.
 blind       The places where Python, or a value that is not sure, could run a
             function of ours. Each one is counted, and is no fault.
+late        The same calls with the values of `with_later`. A place that only
+            they show is counted. So is each step of a circle that is only
+            there.
+told_always A fault of a line needs it in both. If only 1 of them has it, the
+            line is counted.
 behind      An object of ours is the decorator of a function, and its `__get__`
             calls that function. The name of the field shows which one, so this
             is a proof for each object apart.
@@ -42,8 +47,16 @@ LAZY = 'generator', 'map', 'filter', 'zip', 'enumerate', 'reversed'
 
 
 class Calls:
+    late = None
+
     def __init__(self, trees):
-        self.graph = held_values(trees)
+        self.set_from(held_values(trees))
+        if self.graph.late:
+            self.late = object.__new__(Calls)
+            self.late.set_from(self.graph.with_later())
+
+    def set_from(self, graph):
+        self.graph = graph
         self.nodes, self.scopes = self.graph.nodes, self.graph.scopes
         self.scope_of = {scope.node: scope for scope in self.graph.inner.values()}
         self.having = {}
@@ -54,11 +67,12 @@ class Calls:
             self.having.setdefault(name, set()).update(values)
         functions = [key for key in self.graph.inner if not isinstance(self.nodes.get(key), (ast.ClassDef, ast.Module))]
         self.inside = {key: self.nodes_run(self.graph.inner[key].node) for key in functions}
-        self.unsure = set()
+        self.unsure, self.lines = set(), {}
+        self.step_of = {node: at for at, (_, node, act) in enumerate(self.graph.steps) if act}
         self.runs_own = {key for key, nodes in self.inside.items() if any(
             isinstance(one, ast.Call) and ONE_OF in self.graph.read(one.func) for one in nodes)}
         self.uses = {key: self.used_by(key) for key in functions}
-        self.graph.reader = None
+        self.graph.reader = self.graph.here = None
 
     def nodes_run(self, top):
         nodes = [*scope_nodes(top)]
@@ -78,23 +92,29 @@ class Calls:
         return found | (self.graph.methods(values, '__call__') if called else set())
 
     def used_by(self, key):
-        nodes, top, self.graph.reader = self.inside[key], self.graph.inner[key].node, key
-        found = set()
-        for node in [top, *nodes]:
-            hidden = self.graph.hidden.get(node, NOTHING)
-            sure = {one for one in hidden if self.is_sure(node, one)}
-            self.unsure.update([(key, node)] if sure != hidden else ())
-            found |= sure | (self.behind(node) if not sure.isdisjoint(self.runs_own) else NOTHING)
-        for node in nodes:
-            for one in [node.func] if isinstance(node, ast.Call) else getattr(node, 'decorator_list', ()):
-                found |= self.shown(key, one, self.graph.read(one), called=True)
-            made = self.graph.read(node.exc) if isinstance(node, ast.Raise) and node.exc else NOTHING
-            found |= self.shown(key, node, {one for one in made if one[0] == OURS})
-            runs, is_open = self.graph.runs.get(node, NOTHING), not OPEN.isdisjoint(self.graph.read(getattr(
-                node, 'func', None)))
-            found |= NOTHING if is_open else runs
-            self.unsure.update([(key, node)] if self.graph.can_run.get(node) or runs and is_open else ())
+        found, top, self.graph.reader = set(), self.graph.inner[key].node, key
+        for node in [top, *self.inside[key]]:
+            self.graph.here = self.step_of.get(node)
+            mine = self.asked_at(key, node) | (self.called_at(key, node) if node is not top else NOTHING)
+            self.lines.update(((key, one), node) for one in mine - found)
+            found |= mine
         return found
+
+    def asked_at(self, key, node):
+        hidden = self.graph.hidden.get(node, NOTHING)
+        sure = {one for one in hidden if self.is_sure(node, one)}
+        self.unsure.update([(key, node)] if sure != hidden else ())
+        return sure | (self.behind(node) if not sure.isdisjoint(self.runs_own) else NOTHING)
+
+    def called_at(self, key, node):
+        made = self.graph.read(node.exc) if isinstance(node, ast.Raise) and node.exc else NOTHING
+        found = self.shown(key, node, {one for one in made if one[0] == OURS})
+        for one in [node.func] if isinstance(node, ast.Call) else getattr(node, 'decorator_list', ()):
+            found |= self.shown(key, one, self.graph.read(one), called=True)
+        runs, is_open = self.graph.runs.get(node, NOTHING), not OPEN.isdisjoint(self.graph.read(getattr(
+            node, 'func', None)))
+        self.unsure.update([(key, node)] if self.graph.can_run.get(node) or runs and is_open else ())
+        return found | (NOTHING if is_open else runs)
 
     def behind(self, node):
         values = self.graph.in_class(self.graph.read(node.value), node.attr) if isinstance(
@@ -130,6 +150,10 @@ class Calls:
         return bool(values) and all(one != UNKNOWN and one[0] != GIVEN for one in values)
 
     def untold(self):
+        told = [*self.untold_calls()]
+        return [*told, *{*(self.late.untold_calls() if self.late else ())}.difference(told)]
+
+    def untold_calls(self):
         for scope in self.scopes.values():
             for node in own_nodes(scope.node):
                 if not isinstance(node, ast.Call):
@@ -147,8 +171,18 @@ class Calls:
         yield from self.told_at(at for at, names in self.graph.unclear.items() if any(map(self.runs_alone, names)))
 
     def blind(self):
+        later = self.only_late() if self.late else ()
+        return {*self.places(), *(self.late.places() if self.late else ()), *(
+            (key[0], node.lineno, ast.unparse(node)) for key, node in later)}
+
+    def places(self):
         told = self.told_at(self.graph.blind) if self.graph.magic else ()
         return {*told, *((key[0], node.lineno, ast.unparse(node)) for key, node in self.unsure)}
+
+    def only_late(self):
+        uses = self.late.uses
+        return {(key, self.late.lines[key, one]) for circle in circles_in(uses) for key in circle
+                for one in uses[key] & circle - self.uses[key]}
 
     def told_at(self, places):
         for at in places:
@@ -232,6 +266,15 @@ def circles_in(uses):
     reached = {key: reached_from(key, uses) for key in uses}
     return {frozenset(one for one in seen if key in reached.get(one, ())) for key, seen in reached.items()
             if key in seen}
+
+
+def told_always(calls, told):
+    sure, counted = told(calls)
+    later, more = told(calls.late) if calls.late else (sure, counted)
+    unproven = {*counted, *more}
+    lines = {one[:2] for one in unproven}
+    return [one for one in sure if one in later], [
+        *unproven, *(one for one in {*sure} ^ {*later} if one[:2] not in lines)]
 
 
 def function_circles(calls):
